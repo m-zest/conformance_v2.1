@@ -1,0 +1,53 @@
+# Local models: the chat model and Llama Guard both run in Ollama on this machine,
+# so prompts never leave it. No cloud provider key is needed.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local-llm.yml up -d --build
+#
+# On a machine with an NVIDIA GPU add the GPU override as well:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local-llm.yml -f docker-compose.gpu.yml up -d --build
+#
+# The first start downloads the models (about 6.5 GB with the defaults). Follow it with:
+#   docker compose -f docker-compose.yml -f docker-compose.local-llm.yml logs -f ollama-pull
+#
+# Choose models in .env:
+#   LOCAL_CHAT_MODEL=llama3.1:8b      default. On a laptop without a GPU use llama3.2:3b or llama3.2:1b
+#   GUARD_LLM_MODEL=llama-guard3:1b   default. On a GPU llama-guard3:8b is more accurate
+#   GUARD_LLM_MODE=async              default. inline makes the gateway wait for the guard verdict (use a GPU)
+
+services:
+  ollama:
+    profiles: !reset []
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  ollama-pull:
+    profiles: !reset []
+    entrypoint:
+      - /bin/sh
+      - -c
+      - ollama pull ${LOCAL_CHAT_MODEL:-llama3.1:8b} && ollama pull ${GUARD_LLM_MODEL:-llama-guard3:1b}
+    depends_on: !override
+      ollama:
+        condition: service_healthy
+
+  gateway:
+    environment:
+      OPENAI_BASE_URL: http://ollama:11434/v1
+      OPENAI_API_KEY: ollama
+      GUARD_LLM_ENABLED: "true"
+      GUARD_LLM_BACKEND: ollama
+      GUARD_LLM_URL: http://ollama:11434
+      GUARD_LLM_MODEL: ${GUARD_LLM_MODEL:-llama-guard3:1b}
+      GUARD_LLM_MODE: ${GUARD_LLM_MODE:-async}
+      GUARD_LLM_TIMEOUT_SECONDS: ${GUARD_LLM_TIMEOUT_SECONDS:-20}
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  demo-app:
+    environment:
+      MODEL: ${LOCAL_CHAT_MODEL:-llama3.1:8b}
