@@ -178,12 +178,12 @@ What has been verified in this repository and what has not:
 | Item | Status |
 |---|---|
 | Backend test suite (`make test`, 36 tests) | Passing. Covers detection, the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, and both connectors against the simulator |
-| Full Docker Compose stack | Built and run end to end, including the sample tool and the dashboard |
+| Full Docker Compose stack | Built with `docker compose up -d --build` and run end to end on a Linux GPU server, including the sample tool and the dashboard |
 | Named entity detection | Run with Presidio and `en_core_web_sm` |
-| Real model providers | The proxy path is provider-agnostic and tested against the simulator, which implements the OpenAI and Anthropic wire formats. It has not been run against the live OpenAI, Azure or Anthropic APIs in this repository |
+| Real model providers | Run against a self-hosted OpenAI-compatible server (Llama 3.1 8B in Ollama). Not yet run against the live OpenAI, Azure or Anthropic APIs |
 | Microsoft 365 Copilot connector, live mode | Written against the Microsoft Graph documentation and tested against the simulator. Not yet run against a real tenant |
 | GitHub Copilot connector, live mode | Same: tested against the simulator only. GitHub revised its Copilot metrics API in 2026, so check the report path against the current REST reference (see the integrations guide) |
-| Llama Guard profile | The integration code is unit tested. The Ollama container and model were not started in the test environment |
+| Local models and Llama Guard | Run end to end on an NVIDIA RTX 6000 with `docker-compose.local-llm.yml` and `docker-compose.gpu.yml`: masked values never reached the model, Llama Guard 3 1B classified requests in about 40 ms, and unsafe requests raised alerts that were delivered |
 
 Run the first live connection of each kind with someone who can read the gateway log (`docker compose logs -f gateway`).
 
