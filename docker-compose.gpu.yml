@@ -1,0 +1,13 @@
+# Gives the Ollama container the machine's NVIDIA GPUs. Use together with docker-compose.local-llm.yml.
+# Requires the NVIDIA driver and the NVIDIA Container Toolkit on the host. Check with:
+#   docker run --rm --gpus all ubuntu nvidia-smi
+
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

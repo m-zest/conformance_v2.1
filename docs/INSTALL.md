@@ -156,6 +156,16 @@ docker compose --profile guard up -d
 
 This starts an Ollama container and downloads `llama-guard3:1b` (about 1.6 GB). The status appears under **Settings, Detection layers**. A CPU is enough for the 1B model in the default asynchronous mode. For inline mode or the larger models use a GPU host and point `GUARD_LLM_URL` at it. [DETECTION.md](DETECTION.md) explains when the guard model is worth enabling.
 
+### Local models instead of a cloud provider
+
+To keep prompts on your own hardware, run the chat model and Llama Guard in Ollama:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.local-llm.yml up -d --build
+```
+
+On a machine with an NVIDIA GPU and the NVIDIA Container Toolkit, add `-f docker-compose.gpu.yml`. The first start downloads the models (about 6.5 GB with the defaults). Wait until `ollama-pull` has exited before sending requests. Choose the models with `LOCAL_CHAT_MODEL` and `GUARD_LLM_MODEL` in `.env`. Without a GPU use a small chat model such as `llama3.2:3b`.
+
 ## 7. Operation
 
 ### Backups
