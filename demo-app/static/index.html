@@ -121,13 +121,19 @@ function addMessage(role, text, who) {
 }
 
 function addGovernance(wrap, meta, blocked) {
+  // The gateway sees the whole conversation. Report what was found in this message,
+  // and mention items from earlier messages separately.
   const tag = document.createElement("div");
-  let text = "Gateway: allowed";
+  const latest = meta.latest || 0;
+  const earlier = Math.max(0, (meta.findings || 0) - latest);
+  const plural = (n) => n + (n === 1 ? " sensitive item" : " sensitive items");
+  let text = "Gateway: allowed, nothing sensitive in this message";
   let cls = "gov";
   if (blocked) { text = "Gateway: blocked by policy"; cls += " blocked"; }
-  else if (meta.action === "masked") { text = "Gateway: " + meta.findings + " sensitive item(s) detected, masked before forwarding"; cls += " masked"; }
-  else if (meta.findings > 0 && meta.mode === "monitor") { text = "Gateway: " + meta.findings + " item(s) detected, monitor mode, forwarded unchanged"; cls += " monitor"; }
-  else if (meta.findings > 0) { text = "Gateway: " + meta.findings + " item(s) detected and logged"; cls += " monitor"; }
+  else if (latest > 0 && meta.mode === "monitor") { text = "Gateway: " + plural(latest) + " in this message, monitor mode, forwarded unchanged"; cls += " monitor"; }
+  else if (meta.masked_latest > 0) { text = "Gateway: " + plural(latest) + " in this message, " + meta.masked_latest + " masked before forwarding"; cls += " masked"; }
+  else if (latest > 0) { text = "Gateway: " + plural(latest) + " in this message, logged"; cls += " monitor"; }
+  if (!blocked && earlier > 0) text += ". Items from earlier messages masked again";
   tag.className = cls;
   tag.textContent = text;
   wrap.append(tag);

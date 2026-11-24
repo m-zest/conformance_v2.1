@@ -86,7 +86,7 @@ The key is accepted as `Authorization: Bearer <key>`, `x-api-key: <key>` or `api
 
 | Response | Meaning | What to do |
 |---|---|---|
-| Normal response | Allowed, or masked before forwarding | Nothing. The headers `x-conformance-action` and `x-conformance-findings` tell you what happened if you want to show it |
+| Normal response | Allowed, or masked before forwarding | Nothing. The headers `x-conformance-action` and `x-conformance-findings` tell you what happened if you want to show it. `x-conformance-findings-latest` and `x-conformance-masked-latest` count only the latest message, which is what to show a chat user, since earlier messages in the conversation are scanned again on every turn |
 | `403` with error type `policy_violation` | Blocked by policy | Show the message to the user. It names what to remove and includes a reference ID |
 | `401` | Key missing, wrong or revoked | Configuration problem |
 | `502` | The provider is unreachable from the gateway | Retry, then alert operations |

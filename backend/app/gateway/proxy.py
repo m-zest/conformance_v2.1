@@ -17,7 +17,7 @@ from ..config import settings
 from ..detection.engine import Redactor, engine
 from ..detection.model import entity_label
 from ..policy import apply_policy, policies
-from ..recorder import Record, recorder
+from ..recorder import Record, latest_turn, recorder
 from ..signing import TOKEN_HEADER, signer
 from .adapters import ADAPTERS, Adapter
 from .identity import AuthError, directory
@@ -77,9 +77,12 @@ class Gateway:
 
         guard_task = None
         if engine.guard.enabled and policy.rules.get("content_safety") != "allow":
-            last_user = next((s.text for s in reversed(segments) if s.role == "user" and s.text.strip()), "")
+            last_index, last_user = next(((i, s.text) for i, s in reversed(list(enumerate(segments)))
+                                          if s.role == "user" and s.text.strip()), (0, ""))
             if last_user and engine.guard.inline:
-                detected += await engine.guard.classify(last_user)
+                for f in await engine.guard.classify(last_user):
+                    f.segment = last_index
+                    detected.append(f)
             elif last_user:
                 guard_task = asyncio.create_task(engine.guard.classify(last_user))
 
@@ -92,7 +95,12 @@ class Gateway:
             record.error = "request exceeded MAX_SCAN_CHARS, older content was not scanned"
         if decision.would != "allow" and decision.enforced == "allow":
             record.would_action = decision.would
+        # Chat clients resend the whole conversation. These two headers count only the latest turn,
+        # so a client can tell the user what was found in the message they just sent.
+        latest = {i for i, _ in latest_turn(segments)}
         info = {"x-conformance-request-id": record.id, "x-conformance-findings": str(len(findings)),
+                "x-conformance-findings-latest": str(sum(1 for f in findings if f.segment in latest)),
+                "x-conformance-masked-latest": str(sum(1 for f in findings if f.segment in latest and f.action == "mask")),
                 "x-conformance-policy-mode": policy.mode}
 
         if decision.enforced == "block":
