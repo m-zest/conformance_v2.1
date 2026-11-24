@@ -359,8 +359,9 @@ export default function Inventory() {
                       <td style={{ maxWidth: 280 }}>
                         <div style={{ fontWeight: 500 }}>{i.name}</div>
                         <div className="sub truncate" title={`${i.department}, ${i.owner_name}, updated ${ago(i.updated_at)}`}>
-                          <span className="mono">{i.ref}</span> · {STAGE_LABEL[i.stage]} · {i.department || i.owner_name}
-                          {i.source === "request_form" && " · request form"}</div>
+                          <span className="mono">{i.ref}</span>
+                          {[STAGE_LABEL[i.stage], i.department || i.owner_name, i.source === "request_form" ? "request form" : ""]
+                            .filter(Boolean).map((part) => ` · ${part}`).join("")}</div>
                       </td>
                       <td className="nowrap"><RiskLabel risk={i.risk_class} /></td>
                       {i.reviews.map((r: any) => <td key={r.team} className="team-col"><ReviewBadge status={r.status} short /></td>)}
