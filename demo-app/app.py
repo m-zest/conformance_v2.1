@@ -76,6 +76,8 @@ async def chat(body: ChatBody, request: Request):
             async with client.stream("POST", f"{GATEWAY_URL}/v1/chat/completions", json=payload, headers=headers) as resp:
                 meta = {"action": resp.headers.get("x-conformance-action", ""),
                         "findings": int(resp.headers.get("x-conformance-findings", "0") or 0),
+                        "latest": int(resp.headers.get("x-conformance-findings-latest", "0") or 0),
+                        "masked_latest": int(resp.headers.get("x-conformance-masked-latest", "0") or 0),
                         "request_id": resp.headers.get("x-conformance-request-id", ""),
                         "mode": resp.headers.get("x-conformance-policy-mode", "")}
                 if resp.status_code != 200:

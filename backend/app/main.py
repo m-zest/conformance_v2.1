@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import delete, text
 
 from . import bootstrap
-from .api import admin, auth, copilot, insights
+from .api import admin, auth, copilot, insights, intake, inventory
 from .config import VERSION, settings
 from .connectors.scheduler import scheduler
 from .db import SessionLocal, engine as db_engine, init_models, utcnow
@@ -60,6 +60,9 @@ async def lifespan(_: FastAPI):
             for connector_id in scheduler.connectors:   # first import of the simulated vendor history
                 await scheduler.sync(connector_id)
             await work_the_inbox()
+    if settings.demo_mode:
+        from .demo.inventory_seed import seed_inventory
+        await seed_inventory()
     scheduler.start()
     maintenance = asyncio.create_task(_maintenance(), name="maintenance")
     if settings.using_default_admin_password:
@@ -81,6 +84,8 @@ app.include_router(auth.router)
 app.include_router(insights.router)
 app.include_router(admin.router)
 app.include_router(copilot.router)
+app.include_router(inventory.router)
+app.include_router(intake.router)
 
 
 @app.get("/healthz", include_in_schema=False)

@@ -30,7 +30,7 @@ def channels() -> list[dict]:
 
 
 def _link(alert: dict) -> str:
-    return f"{settings.dashboard_url}/alerts/{alert['id']}"
+    return alert.get("url") or f"{settings.dashboard_url}/alerts/{alert['id']}"
 
 
 def _text(alert: dict) -> str:
@@ -59,7 +59,7 @@ def _send_email(alert: dict) -> str:
     return f"sent to {len(settings.smtp_to)} recipient(s)"
 
 
-async def send(alert: dict, only: str | None = None) -> list[dict]:
+async def send(alert: dict, only: str | None = None, event: str = "alert.created") -> list[dict]:
     """Deliver one alert to every configured channel and record the outcome."""
     results: list[dict] = []
     jobs: list[tuple[str, object]] = []
@@ -80,7 +80,7 @@ async def send(alert: dict, only: str | None = None) -> list[dict]:
             jobs.append(("teams", _post(client, settings.teams_webhook_url, card)))
         if settings.alert_webhook_url and only in (None, "webhook"):
             jobs.append(("webhook", _post(client, settings.alert_webhook_url,
-                                          {"event": "alert.created", "alert": {**alert, "url": _link(alert)}})))
+                                          {"event": event, "alert": {**alert, "url": _link(alert)}})))
         if settings.smtp_host and settings.smtp_to and only in (None, "email"):
             jobs.append(("email", asyncio.to_thread(_send_email, alert)))
         outcomes = await asyncio.gather(*(job for _, job in jobs), return_exceptions=True)

@@ -1,7 +1,7 @@
 import { createContext, FormEvent, useCallback, useContext, useEffect, useState } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import {
-  Activity as ActivityIcon, Bell, Boxes, FlaskConical, KeyRound, LayoutDashboard, LogOut, Moon, ScrollText, Settings as SettingsIcon,
+  Activity as ActivityIcon, Bell, Boxes, ClipboardList, FlaskConical, KeyRound, LayoutDashboard, LogOut, Moon, ScrollText, Settings as SettingsIcon,
   ShieldCheck, SlidersHorizontal, Sparkles, Sun, Users,
 } from "lucide-react";
 import { api, useApi } from "./api";
@@ -13,6 +13,8 @@ import { People, Person } from "./pages/People";
 import Tools from "./pages/Tools";
 import Copilot from "./pages/Copilot";
 import Policies from "./pages/Policies";
+import Inventory from "./pages/Inventory";
+import RequestForm from "./pages/RequestForm";
 import Audit from "./pages/Audit";
 import SettingsPage from "./pages/Settings";
 
@@ -92,6 +94,7 @@ const NAV = [
     { to: "/copilot", text: "Copilot", icon: Sparkles },
   ] },
   { label: "Govern", items: [
+    { to: "/inventory", text: "AI inventory", icon: ClipboardList },
     { to: "/policies", text: "Policies", icon: SlidersHorizontal },
     { to: "/audit", text: "Audit", icon: ScrollText },
   ] },
@@ -161,6 +164,7 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
             <Route path="/people/:id" element={<Person />} />
             <Route path="/tools" element={<Tools />} />
             <Route path="/copilot" element={<Copilot />} />
+            <Route path="/inventory" element={<Inventory />} />
             <Route path="/policies" element={<Policies />} />
             <Route path="/audit" element={<Audit />} />
             <Route path="/settings" element={<SettingsPage />} />
@@ -183,6 +187,8 @@ export default function App() {
     window.addEventListener("conformance:signed-out", signedOut);
     return () => window.removeEventListener("conformance:signed-out", signedOut);
   }, [refresh]);
+  const location = useLocation();
+  if (location.pathname.startsWith("/request")) return <RequestForm />;   // public: no dashboard account needed
   if (me === undefined) return null;
   if (me === null) return <Login onSignedIn={setMe} />;
   const signOut = async () => {

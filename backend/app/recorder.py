@@ -62,7 +62,7 @@ class Record:
     guard_task: asyncio.Task | None = None
 
 
-def _tail(segments: list[Segment]) -> list[tuple[int, Segment]]:
+def latest_turn(segments: list[Segment]) -> list[tuple[int, Segment]]:
     """The new content of a request: everything after the last assistant turn."""
     last_assistant = max((i for i, s in enumerate(segments) if s.role == "assistant"), default=-1)
     tail = [(i, s) for i, s in enumerate(segments) if i > last_assistant and s.role in ("user", "tool")]
@@ -70,7 +70,7 @@ def _tail(segments: list[Segment]) -> list[tuple[int, Segment]]:
 
 
 def stored_prompt(rec: Record) -> tuple[str | None, int]:
-    tail = _tail(rec.segments)
+    tail = latest_turn(rec.segments)
     chars = sum(len(s.text) for s in rec.segments if s.role != "assistant")
     if settings.store_prompts == "none":
         return None, chars

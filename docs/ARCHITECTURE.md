@@ -165,6 +165,7 @@ Alert rules run when an interaction is recorded, for gateway traffic and for con
 | `ledger`, `ledger_head`, `audit_log` | Tamper-evident trail and administrative actions |
 | `connectors`, `copilot_seats`, `copilot_usage_daily` | Connector state and GitHub Copilot usage |
 | `admins` | Dashboard accounts |
+| `use_cases`, `use_case_reviews`, `use_case_comments` | AI inventory: use cases, one decision per review team, discussion and history |
 
 ## Privacy by design
 

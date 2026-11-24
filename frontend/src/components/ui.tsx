@@ -209,7 +209,7 @@ export function Modal(props: { title: string; onClose: () => void; children: Rea
   );
 }
 
-export function Field(props: { label: string; hint?: string; children: ReactNode }) {
+export function Field(props: { label: ReactNode; hint?: string; children: ReactNode }) {
   return (
     <label className="field">
       <span className="label">{props.label}</span>

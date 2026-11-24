@@ -110,8 +110,10 @@ For a pilot without the demo content, the simulator and the sample tool, use the
    - **Policies** has a "Test a prompt" box: paste any text to see what the detectors find and what each policy would do, without storing anything.
    - **Copilot** shows the Microsoft 365 Copilot and GitHub Copilot views, fed by the simulator in demo mode.
    - **Audit** has "Verify ledger", which recomputes the whole hash chain.
-3. **From the command line**, `./scripts/send-examples.sh` sends the same kinds of request with curl and prints the gateway's decision headers. The last step calls the model provider directly, without the gateway, and is rejected because it carries no compliance token.
-4. **Switch a policy to monitor mode** under Policies and repeat a sample prompt. It is now forwarded unchanged and reported as "Would mask" or "Would block". This is how a rollout starts.
+   - **AI inventory** lists every AI use case with each review team's decision and its live usage. "AI in use without approval" shows tools that have traffic but no approved use case.
+3. **Submit a request as an employee** at http://localhost:8080/request (no login). It appears in the AI inventory as a new request. Review it there, then check its status on the request page with the reference and email address.
+4. **From the command line**, `./scripts/send-examples.sh` sends the same kinds of request with curl and prints the gateway's decision headers. The last step calls the model provider directly, without the gateway, and is rejected because it carries no compliance token.
+5. **Switch a policy to monitor mode** under Policies and repeat a sample prompt. It is now forwarded unchanged and reported as "Would mask" or "Would block". This is how a rollout starts.
 
 ## Connect a real internal tool
 
@@ -157,7 +159,9 @@ For Claude Code, Codex, Microsoft 365 Copilot and GitHub Copilot see [docs/INTEG
 | Audit | Hash-chained ledger signed with ECDSA P-256, tamper detection, CSV and JSON export, administrative action log |
 | Signing | ES256 compliance token bound to the forwarded body, JWKS endpoint, verifier in `sdk/` |
 | Copilot | Microsoft 365 Copilot connector with content scanning, GitHub Copilot connector for seats and usage |
-| Dashboard | Overview, alerts, activity, people, tools, Copilot, policies, audit, settings. Light and dark themes |
+| AI inventory | Register of every AI use case with owner, purpose, data used, risk class, and a decision from each review team (Security, Privacy, Legal, Architecture by default). Linked to live usage, with a list of tools in use without approval. CSV export |
+| Request form | Public page at `/request` where employees submit an AI tool or use case, describe the personal data involved, and later check the review status with their reference |
+| Dashboard | Overview, alerts, activity, people, tools, Copilot, AI inventory, policies, audit, settings. Light and dark themes |
 | Operations | Docker Compose, Postgres, non-root containers, health checks, retention, role-based access |
 
 ## Documentation
@@ -178,12 +182,12 @@ What has been verified in this repository and what has not:
 | Item | Status |
 |---|---|
 | Backend test suite (`make test`, 36 tests) | Passing. Covers detection, the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, and both connectors against the simulator |
-| Full Docker Compose stack | Built and run end to end, including the sample tool and the dashboard |
+| Full Docker Compose stack | Built with `docker compose up -d --build` and run end to end on a Linux GPU server, including the sample tool and the dashboard |
 | Named entity detection | Run with Presidio and `en_core_web_sm` |
-| Real model providers | The proxy path is provider-agnostic and tested against the simulator, which implements the OpenAI and Anthropic wire formats. It has not been run against the live OpenAI, Azure or Anthropic APIs in this repository |
+| Real model providers | Run against a self-hosted OpenAI-compatible server (Llama 3.1 8B in Ollama). Not yet run against the live OpenAI, Azure or Anthropic APIs |
 | Microsoft 365 Copilot connector, live mode | Written against the Microsoft Graph documentation and tested against the simulator. Not yet run against a real tenant |
 | GitHub Copilot connector, live mode | Same: tested against the simulator only. GitHub revised its Copilot metrics API in 2026, so check the report path against the current REST reference (see the integrations guide) |
-| Llama Guard profile | The integration code is unit tested. The Ollama container and model were not started in the test environment |
+| Local models and Llama Guard | Run end to end on an NVIDIA RTX 6000 with `docker-compose.local-llm.yml` and `docker-compose.gpu.yml`: masked values never reached the model, Llama Guard 3 1B classified requests in about 40 ms, and unsafe requests raised alerts that were delivered |
 
 Run the first live connection of each kind with someone who can read the gateway log (`docker compose logs -f gateway`).
 

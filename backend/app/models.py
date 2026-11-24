@@ -302,3 +302,61 @@ class Setting(Base):
     __tablename__ = "settings"
     key: Mapped[str] = mapped_column(String(60), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class UseCase(Base):
+    """An AI use case in the company inventory."""
+
+    __tablename__ = "use_cases"
+    id: Mapped[str] = mapped_column(String(20), primary_key=True, default=new_id)
+    ref: Mapped[str] = mapped_column(String(16), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    purpose: Mapped[str] = mapped_column(Text, default="")
+    owner_name: Mapped[str] = mapped_column(String(160), default="")
+    owner_email: Mapped[str] = mapped_column(String(255), default="")
+    department: Mapped[str] = mapped_column(String(120), default="")
+    stage: Mapped[str] = mapped_column(String(16), default="proposed")       # proposed | pilot | production | retired
+    risk_class: Mapped[str] = mapped_column(String(16), default="unassessed")  # unassessed | minimal | limited | high | prohibited
+    ai_system: Mapped[str] = mapped_column(String(200), default="")
+    vendor: Mapped[str] = mapped_column(String(120), default="")
+    app_id: Mapped[str | None] = mapped_column(String(20), index=True)
+    audience: Mapped[str] = mapped_column(String(16), default="internal")    # internal | customers | public
+    data_categories: Mapped[list] = mapped_column(JSON, default=list)
+    pii_details: Mapped[str] = mapped_column(Text, default="")
+    automated_decisions: Mapped[bool] = mapped_column(Boolean, default=False)
+    expected_users: Mapped[str] = mapped_column(String(40), default="")
+    human_oversight: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(16), default="dashboard")  # dashboard | request_form
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    updated_by: Mapped[str] = mapped_column(String(255), default="")
+
+
+class UseCaseReview(Base):
+    """One review team's decision on a use case."""
+
+    __tablename__ = "use_case_reviews"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    use_case_id: Mapped[str] = mapped_column(ForeignKey("use_cases.id", ondelete="CASCADE"), index=True)
+    team: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    reviewer: Mapped[str | None] = mapped_column(String(255))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    note: Mapped[str] = mapped_column(Text, default="")
+
+    __table_args__ = (UniqueConstraint("use_case_id", "team"),)
+
+
+class UseCaseComment(Base):
+    """Discussion and history of a use case: comments, review decisions and field changes."""
+
+    __tablename__ = "use_case_comments"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    use_case_id: Mapped[str] = mapped_column(ForeignKey("use_cases.id", ondelete="CASCADE"), index=True)
+    ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    author: Mapped[str] = mapped_column(String(255))
+    team: Mapped[str | None] = mapped_column(String(60))
+    kind: Mapped[str] = mapped_column(String(16), default="comment")  # comment | decision | change
+    text: Mapped[str] = mapped_column(Text, default="")
+
