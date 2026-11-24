@@ -388,3 +388,35 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .login-card { width: min(380px, 100%); padding: 28px; }
 .login-card form { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
 .login-card .btn { height: 36px; justify-content: center; }
+
+/* ---------- AI inventory and request form ---------- */
+.review-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.review-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: flex;
+  flex-direction: column; gap: 8px; min-width: 0; }
+.review-card .team { font-weight: 600; font-size: 13.5px; }
+.team-queue { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.team-queue .q { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+.team-queue .q .n { font-size: 20px; font-weight: 620; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.public-page { min-height: 100%; padding: 32px 16px 64px; }
+.public-wrap { max-width: 780px; margin: 0 auto; }
+.public-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+.form-section { padding: 18px 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 14px; }
+.form-section:first-child { border-top: 0; }
+.form-section h2 { font-size: 14.5px; font-weight: 600; }
+.form-section .lead { font-size: 13px; color: var(--text-2); margin-top: -8px; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.choices { display: flex; flex-direction: column; gap: 6px; }
+.choices.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice { display: flex; gap: 10px; align-items: flex-start; padding: 8px 11px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); cursor: pointer; font-size: 13.5px; background: var(--surface); }
+.choice:hover { background: var(--surface-hover); }
+.choice input { margin-top: 3px; accent-color: var(--accent); }
+.choice.checked { border-color: var(--accent); background: var(--accent-soft); }
+.choice .hint { display: block; margin-top: 1px; }
+.req { color: var(--danger-text); margin-left: 2px; }
+.honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+@media (max-width: 700px) {
+  .form-grid, .choices.cols, .review-grid, .team-queue { grid-template-columns: minmax(0, 1fr); }
+}
+.table th.team-col, .table td.team-col { padding-left: 6px; padding-right: 6px; }

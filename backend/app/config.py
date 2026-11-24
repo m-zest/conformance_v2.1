@@ -131,6 +131,14 @@ class Settings:
         self.demo_app_key = _str("DEMO_APP_KEY")
         self.pricing_path = _str("PRICING_PATH")
 
+        # AI inventory: the teams that review every AI use case
+        self.review_teams = [t.strip() for t in _str("REVIEW_TEAMS", "Security,Privacy,Legal,Architecture").split(",")
+                             if t.strip()][:8]
+        # Public request form for employees (no dashboard account needed)
+        self.intake_enabled = _bool("INTAKE_ENABLED", True)
+        self.intake_per_hour = _int("INTAKE_MAX_PER_HOUR", 10)
+        self.company_name = _str("COMPANY_NAME", "")
+
     def _load_secret(self) -> str:
         value = _str("SECRET_KEY")
         if value:

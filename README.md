@@ -110,8 +110,10 @@ For a pilot without the demo content, the simulator and the sample tool, use the
    - **Policies** has a "Test a prompt" box: paste any text to see what the detectors find and what each policy would do, without storing anything.
    - **Copilot** shows the Microsoft 365 Copilot and GitHub Copilot views, fed by the simulator in demo mode.
    - **Audit** has "Verify ledger", which recomputes the whole hash chain.
-3. **From the command line**, `./scripts/send-examples.sh` sends the same kinds of request with curl and prints the gateway's decision headers. The last step calls the model provider directly, without the gateway, and is rejected because it carries no compliance token.
-4. **Switch a policy to monitor mode** under Policies and repeat a sample prompt. It is now forwarded unchanged and reported as "Would mask" or "Would block". This is how a rollout starts.
+   - **AI inventory** lists every AI use case with each review team's decision and its live usage. "AI in use without approval" shows tools that have traffic but no approved use case.
+3. **Submit a request as an employee** at http://localhost:8080/request (no login). It appears in the AI inventory as a new request. Review it there, then check its status on the request page with the reference and email address.
+4. **From the command line**, `./scripts/send-examples.sh` sends the same kinds of request with curl and prints the gateway's decision headers. The last step calls the model provider directly, without the gateway, and is rejected because it carries no compliance token.
+5. **Switch a policy to monitor mode** under Policies and repeat a sample prompt. It is now forwarded unchanged and reported as "Would mask" or "Would block". This is how a rollout starts.
 
 ## Connect a real internal tool
 
@@ -157,7 +159,9 @@ For Claude Code, Codex, Microsoft 365 Copilot and GitHub Copilot see [docs/INTEG
 | Audit | Hash-chained ledger signed with ECDSA P-256, tamper detection, CSV and JSON export, administrative action log |
 | Signing | ES256 compliance token bound to the forwarded body, JWKS endpoint, verifier in `sdk/` |
 | Copilot | Microsoft 365 Copilot connector with content scanning, GitHub Copilot connector for seats and usage |
-| Dashboard | Overview, alerts, activity, people, tools, Copilot, policies, audit, settings. Light and dark themes |
+| AI inventory | Register of every AI use case with owner, purpose, data used, risk class, and a decision from each review team (Security, Privacy, Legal, Architecture by default). Linked to live usage, with a list of tools in use without approval. CSV export |
+| Request form | Public page at `/request` where employees submit an AI tool or use case, describe the personal data involved, and later check the review status with their reference |
+| Dashboard | Overview, alerts, activity, people, tools, Copilot, AI inventory, policies, audit, settings. Light and dark themes |
 | Operations | Docker Compose, Postgres, non-root containers, health checks, retention, role-based access |
 
 ## Documentation

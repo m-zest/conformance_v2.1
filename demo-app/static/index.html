@@ -74,6 +74,8 @@
     <div id="samples"></div>
     <button class="ghost" id="reset" type="button">New conversation</button>
 
+    <a class="ghost" id="request" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit;margin-left:6px">Request a new AI tool</a>
+
     <div class="note">
       Every message goes to the gateway first. Open the
       <a id="dash" href="#" target="_blank" rel="noopener">governance dashboard</a>
@@ -190,6 +192,7 @@ for (const [title, effect, text] of SAMPLES) {
 
 fetch("/api/config").then((r) => r.json()).then((cfg) => {
   $("dash").href = cfg.dashboard_url;
+  $("request").href = cfg.dashboard_url + "/request";
   for (const u of cfg.users) {
     const o = document.createElement("option");
     o.value = u.email;
