@@ -1,18 +1,21 @@
 # Conformance
 
-AI usage governance for companies: one gateway that every AI request passes through, and one dashboard that shows who used which tool, what sensitive data was involved, and what the policy did about it.
+AI usage governance for companies: one gateway that every AI request passes through, one console that shows who used which tool, what sensitive data was involved and what the policy did about it, and built-in AI observability from OpenLIT for traces, latency, tokens and cost.
 
-Conformance does three things:
+Conformance does four things:
 
 1. **Governs** the AI tools you can route: internal applications, Claude Code, Codex and anything else that speaks the OpenAI or Anthropic API. Requests are scanned inline and logged, masked or blocked according to policy.
 2. **Observes** the AI tools you cannot route: Microsoft 365 Copilot and GitHub Copilot. Their vendor logs are imported and, where content is available, scanned with the same detectors.
 3. **Proves** what happened: every interaction is written to a signed, hash-chained ledger, and every forwarded request carries a signed compliance token that downstream services can verify.
+4. **Traces** every interaction in OpenLIT, the open source AI observability platform, which runs in the same stack. Each trace carries the policy decision, and the console links straight to it.
 
 ![Overview](docs/images/overview.png)
 
 | Sample internal tool: masked and blocked requests | Interaction detail: redacted prompt and findings |
 |---|---|
 | ![Sample tool](docs/images/sample-tool.png) | ![Interaction](docs/images/interaction.png) |
+| **The same interaction in OpenLIT, with the policy decision** | **AI inventory with four review teams** |
+| ![OpenLIT trace](docs/images/openlit-trace.png) | ![AI inventory](docs/images/inventory.png) |
 | **Alert inbox** | **Copilot oversight** |
 | ![Alerts](docs/images/alerts.png) | ![Copilot](docs/images/copilot.png) |
 
@@ -24,6 +27,7 @@ Conformance does three things:
 - [Connect a real internal tool](#connect-a-real-internal-tool)
 - [What is in the box](#what-is-in-the-box)
 - [Documentation](#documentation)
+- [Production checklist](#production-checklist)
 - [Verification status](#verification-status)
 - [Repository layout](#repository-layout)
 
@@ -55,7 +59,9 @@ flowchart TB
     X --> R
     R --> L[("Ledger and findings")]
     R --> N["Alerts: Slack, Teams, webhook, email"]
-    L --> UI["Dashboard"]
+    R -- "OpenTelemetry span, redacted" --> O["OpenLIT: traces, cost, evaluations"]
+    L --> UI["Console"]
+    UI <-. "linked" .-> O
 ```
 
 A request from a governed tool takes this path:
@@ -63,15 +69,16 @@ A request from a governed tool takes this path:
 1. The tool calls the gateway instead of the model provider. This is a one-line change: the base URL.
 2. The gateway identifies the application from its key and the employee from the identity the application asserts, from a personal key, or from an SSO token.
 3. The detectors scan the request. On a typical prompt this adds 2 to 5 ms.
-4. The tool's policy decides per category: ignore, log, mask or block. In monitor mode nothing is changed and the dashboard shows what enforcement would have done.
+4. The tool's policy decides per category: ignore, log, mask or block. In monitor mode nothing is changed and the console shows what enforcement would have done.
 5. The gateway forwards the (possibly masked) request with a signed token that binds the verdict to the exact bytes sent.
 6. The interaction is recorded with redacted text only, chained into the ledger, and evaluated against the alert rules.
+7. The same interaction is sent to OpenLIT as an OpenTelemetry trace with the decision attached. If the tool sends a `traceparent` header, the gateway's span joins the tool's own trace.
 
-Tools that cannot be routed are covered by connectors that poll the vendor APIs. They appear in the same dashboard, marked as observed.
+Tools that cannot be routed are covered by connectors that poll the vendor APIs. They appear in the same console, marked as observed.
 
 ## Quick start
 
-Requirements: Docker with the Compose plugin (Compose 2.24 or newer), about 4 GB of free memory and 3 GB of disk.
+Requirements: Docker with the Compose plugin (Compose 2.24 or newer), about 6 GB of free memory and 8 GB of disk.
 
 ```bash
 git clone https://github.com/m-zest/conformance_v2.1.git
@@ -79,16 +86,19 @@ cd conformance_v2.1
 docker compose up -d --build
 ```
 
-The first build takes a few minutes. The first start then loads two weeks of synthetic demo activity, which takes about 30 seconds. Check progress with `docker compose ps`: the stack is ready when `gateway` is healthy.
+The first build takes a few minutes. The first start then loads two weeks of synthetic demo activity and sends it to OpenLIT, which takes about a minute. Check progress with `docker compose ps`: the stack is ready when `gateway` and `openlit` are healthy.
 
 | What | Address | Notes |
 |---|---|---|
-| Dashboard | http://localhost:8080 | Sign in with `admin@meridian.example` and `ChangeMe-Pilot-2026` |
+| Console | http://localhost:8080 | Sign in with `admin@meridian.example` and `ChangeMe-Pilot-2026` |
+| Request form | http://localhost:8080/request | For employees, no sign-in |
+| OpenLIT | http://localhost:3000 | Traces, cost, evaluations. Sign in with `user@openlit.io` and `openlituser` |
 | Sample internal tool | http://localhost:8090 | A chat assistant that calls the gateway |
 | Gateway API | http://localhost:8000 | What AI tools are pointed at |
+| OTLP endpoint | http://localhost:4318 | For applications instrumented with the OpenLIT SDK |
 | Simulator | http://localhost:9000 | Stand-in for the model provider and the vendor APIs |
 
-On a server, replace `localhost` with the server address and set `DASHBOARD_URL` and `GATEWAY_PUBLIC_URL` in `.env` accordingly.
+On a server, replace `localhost` with the server address and set `DASHBOARD_URL`, `GATEWAY_PUBLIC_URL` and `OPENLIT_URL` in `.env` accordingly, or forward the ports over SSH as shown in [docs/TESTING.md](docs/TESTING.md#1-start-the-stack).
 
 No model provider key is needed for the demo. The simulator answers in place of a real model and echoes what it received, so you can see exactly what was masked.
 
@@ -103,8 +113,8 @@ For a pilot without the demo content, the simulator and the sample tool, use the
    - *Customer card and IBAN* is masked. The reply shows that the model received `[CREDIT_CARD_1]` and `[IBAN_1]` instead of the real values.
    - *A cloud access key* is blocked. The request never leaves the gateway.
    - *Confidential project* and *Prompt injection* are forwarded and raise alerts.
-2. **Open the dashboard** at http://localhost:8080.
-   - **Activity** shows your requests at the top. Click one to see the redacted prompt, the findings and the ledger entry.
+2. **Open the console** at http://localhost:8080.
+   - **Activity** shows your requests at the top. Click one to see the redacted prompt, the findings and the ledger entry. **Open in OpenLIT** shows the same interaction as a trace, with tokens, cost and the policy decision.
    - **Alerts** shows the alerts your prompts raised. Open one, add a note and resolve it.
    - **People** ranks employees by risk. Open a person to see their history.
    - **Policies** has a "Test a prompt" box: paste any text to see what the detectors find and what each policy would do, without storing anything.
@@ -114,6 +124,9 @@ For a pilot without the demo content, the simulator and the sample tool, use the
 3. **Submit a request as an employee** at http://localhost:8080/request (no login). It appears in the AI inventory as a new request. Review it there, then check its status on the request page with the reference and email address.
 4. **From the command line**, `./scripts/send-examples.sh` sends the same kinds of request with curl and prints the gateway's decision headers. The last step calls the model provider directly, without the gateway, and is rejected because it carries no compliance token.
 5. **Switch a policy to monitor mode** under Policies and repeat a sample prompt. It is now forwarded unchanged and reported as "Would mask" or "Would block". This is how a rollout starts.
+6. **Open OpenLIT** at http://localhost:3000, then **Telemetry**. Each tool is a service, and every interaction has its tokens, cost, latency and `conformance.*` attributes.
+
+[docs/TESTING.md](docs/TESTING.md) is the complete test plan: automated tests, every API call, each console page, the OpenLIT integration, a real application, real providers, notifications, the audit tamper test and a load test.
 
 ## Connect a real internal tool
 
@@ -125,7 +138,7 @@ For a pilot without the demo content, the simulator and the sample tool, use the
    ```
 
    Azure OpenAI, Anthropic and self-hosted OpenAI-compatible servers are configured the same way. Restart with `docker compose up -d`.
-2. In the dashboard, open **Tools**, choose **Register tool**, and assign the "Monitor only" policy.
+2. In the console, open **Tools**, choose **Register tool**, and assign the "Monitor only" policy.
 3. Open the tool, create a key and copy it. It is shown once.
 4. In your tool, change two values:
 
@@ -142,7 +155,9 @@ For a pilot without the demo content, the simulator and the sample tool, use the
    X-End-User-Team: Department         (optional)
    ```
 
-That is the whole integration. `sdk/examples/internal_tool_openai.py` shows it with the OpenAI SDK and `demo-app/app.py` is a complete working tool. Users do not get keys and do not notice the gateway unless a request is blocked.
+That is the whole integration. `sdk/examples/internal_tool_openai.py` shows it with the OpenAI SDK, `examples/openlit_app.py` adds OpenLIT tracing across the application and the gateway, and `demo-app/app.py` is a complete working tool. Users do not get keys and do not notice the gateway unless a request is blocked.
+
+Examples for Node.js, the Anthropic SDK, LangChain and Claude Code are in [docs/TESTING.md](docs/TESTING.md#6-a-real-application). Every endpoint and header is in [docs/API.md](docs/API.md).
 
 For Claude Code, Codex, Microsoft 365 Copilot and GitHub Copilot see [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md).
 
@@ -161,19 +176,37 @@ For Claude Code, Codex, Microsoft 365 Copilot and GitHub Copilot see [docs/INTEG
 | Copilot | Microsoft 365 Copilot connector with content scanning, GitHub Copilot connector for seats and usage |
 | AI inventory | Register of every AI use case with owner, purpose, data used, risk class, and a decision from each review team (Security, Privacy, Legal, Architecture by default). Linked to live usage, with a list of tools in use without approval. CSV export |
 | Request form | Public page at `/request` where employees submit an AI tool or use case, describe the personal data involved, and later check the review status with their reference |
-| Dashboard | Overview, alerts, activity, people, tools, Copilot, AI inventory, policies, audit, settings. Light and dark themes |
-| Operations | Docker Compose, Postgres, non-root containers, health checks, retention, role-based access |
+| Observability | OpenLIT in the same stack: one OpenTelemetry trace per interaction with GenAI attributes (model, tokens, cost) and the decision (`conformance.*`), redacted content only, trace context joined with the calling application, queued and retried when OpenLIT is down. Works with any OTLP backend |
+| Console | Overview, alerts, activity, people, tools, Copilot, AI inventory, policies, audit, settings. Light and dark themes, works on a phone |
+| Operations | Docker Compose, Postgres, non-root containers, health checks, JSON logs, additive schema migration, retention, role-based access, load test script |
 
 ## Documentation
 
 | Document | Read it when |
 |---|---|
+| [docs/TESTING.md](docs/TESTING.md) | You want to check that everything works: demo, API, console, OpenLIT, a real application, real providers, load |
 | [docs/INSTALL.md](docs/INSTALL.md) | You are installing on a server, configuring it, or moving from demo to pilot |
+| [docs/API.md](docs/API.md) | You are calling the gateway or the console API |
+| [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) | You want to know what is sent to OpenLIT, how to trace an application end to end, or how to use another backend |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | You want to understand the components, data model and security design |
 | [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | You are connecting an internal tool, Claude Code, Codex, Microsoft 365 Copilot or GitHub Copilot |
 | [docs/DETECTION.md](docs/DETECTION.md) | You want to know what is detected and how, including regex versus Llama Guard, and how to tune it |
 | [docs/PILOT.md](docs/PILOT.md) | You are planning the pilot: phases, roles, success criteria, legal prerequisites |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | You want to know what is deliberately not built yet, including TEE and HSM support |
+| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | You need the licenses of OpenLIT and the other bundled software |
+
+## Production checklist
+
+Before real users are connected:
+
+- `DEMO_MODE=false` and `DEMO_SEED=false`, started from empty volumes with `docker-compose.pilot.yml`
+- Strong `ADMIN_PASSWORD`, `SECRET_KEY`, `POSTGRES_PASSWORD`. The gateway refuses to start with the default admin password outside demo mode
+- OpenLIT: change the `user@openlit.io` password or configure Microsoft Entra ID or Okta sign-in, and change `OPENLIT_DB_PASSWORD`, `NATS_RECEIVER_PASSWORD`, `NATS_ENGINE_PASSWORD`
+- TLS in front of the console, the gateway and OpenLIT, with `BIND_ADDRESS=127.0.0.1`
+- Prompt storage and export agreed with your privacy officer: `STORE_PROMPTS`, `RETENTION_DAYS`, `OTEL_EXPORT_CONTENT`, `OTEL_EXPORT_USER`
+- Backups of `pgdata` and `gateway-data`, a scheduled `verify-ledger`, and a tested notification channel
+
+The full list, with how to check each item, is in [docs/TESTING.md](docs/TESTING.md#12-before-real-users).
 
 ## Verification status
 
@@ -181,8 +214,10 @@ What has been verified in this repository and what has not:
 
 | Item | Status |
 |---|---|
-| Backend test suite (`make test`, 36 tests) | Passing. Covers detection, the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, and both connectors against the simulator |
-| Full Docker Compose stack | Built with `docker compose up -d --build` and run end to end on a Linux GPU server, including the sample tool and the dashboard |
+| Backend test suite (`make test`, 47 tests) | Passing. Covers detection, the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, both connectors against the simulator, the AI inventory and request form, trace export with the retry queue, and the schema migration |
+| Full Docker Compose stack | Built and run end to end from empty volumes on Linux, including OpenLIT, the sample tool and the console. Every interaction arrived in OpenLIT (4,024 recorded, 4,024 traces) |
+| OpenLIT integration | Run against OpenLIT 2.2.0: traces grouped by tool with tokens and cost, redacted prompts, the deep link from the console, and one joined trace from an application instrumented with the OpenLIT SDK. Traces sent while OpenLIT was down were delivered when it came back |
+| Throughput | `scripts/loadtest.py` on a 4-vCPU machine running the whole stack: about 86 requests per second at 30 concurrent requests, p50 262 ms, p95 850 ms, against the simulator |
 | Named entity detection | Run with Presidio and `en_core_web_sm` |
 | Real model providers | Run against a self-hosted OpenAI-compatible server (Llama 3.1 8B in Ollama). Not yet run against the live OpenAI, Azure or Anthropic APIs |
 | Microsoft 365 Copilot connector, live mode | Written against the Microsoft Graph documentation and tested against the simulator. Not yet run against a real tenant |
@@ -200,12 +235,14 @@ backend/        Gateway and dashboard API (FastAPI, SQLAlchemy)
   app/connectors/   Microsoft 365 Copilot and GitHub Copilot
   app/api/          dashboard API
   tests/            pytest suite
-frontend/       Dashboard (React, TypeScript, Vite)
+frontend/       Console (React, TypeScript, Vite)
 simulator/      Mock model provider and mock vendor APIs, for testing only
 demo-app/       Sample internal tool
 demo/           Synthetic roster, prompt corpus and value generators
 sdk/            Compliance token verifier and integration examples
-scripts/        Example requests
+examples/       Application instrumented with the OpenLIT SDK
+deploy/openlit/ ClickHouse and NATS configuration for OpenLIT
+scripts/        Example requests and the load test
 docs/           Guides
 latex/          Research papers that preceded this implementation
 ```
@@ -216,9 +253,9 @@ latex/          Research papers that preceded this implementation
 pip install -r backend/requirements-dev.txt
 make test                       # backend tests, SQLite, no Docker needed
 
-cd frontend && npm install && npm run dev     # dashboard on :5173, proxies /api to :8000
+cd frontend && npm install && npm run dev     # console on :5173, proxies /api to :8000
 ```
 
 ## License
 
-Apache 2.0.
+Apache 2.0. OpenLIT is Apache 2.0 software by the OpenLIT authors; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
