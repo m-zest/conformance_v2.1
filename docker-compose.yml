@@ -193,6 +193,8 @@ services:
       GATEWAY_URL: http://gateway:8000
       GATEWAY_KEY: ${DEMO_APP_KEY:-gw_demo_internal_assistant_local_only}
       DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:8080}
+      # Model the sample tool asks for. Set it to a model of your provider when OPENAI_BASE_URL is real.
+      MODEL: ${DEMO_APP_MODEL:-simulator-small}
     ports:
       - "${BIND_ADDRESS:-0.0.0.0}:${DEMO_APP_PORT:-8090}:8090"
     depends_on:

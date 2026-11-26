@@ -227,9 +227,17 @@ Put the provider in `.env` and restart the gateway with `docker compose up -d`.
 | OpenAI | `OPENAI_BASE_URL=https://api.openai.com/v1`, `OPENAI_API_KEY=...` |
 | Azure OpenAI | `OPENAI_BASE_URL=https://<resource>.openai.azure.com/openai/v1`, `OPENAI_API_KEY=...`, `OPENAI_AUTH_STYLE=api-key` |
 | Anthropic | `ANTHROPIC_BASE_URL=https://api.anthropic.com`, `ANTHROPIC_API_KEY=...` |
+| Groq (free tier) | `OPENAI_BASE_URL=https://api.groq.com/openai/v1`, `OPENAI_API_KEY=...` |
+| Google Gemini (free tier) | `OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `OPENAI_API_KEY=...` |
 | Local models | `docker compose -f docker-compose.yml -f docker-compose.local-llm.yml up -d` (add `-f docker-compose.gpu.yml` on an NVIDIA GPU) |
 
-Then run `MODEL=<model name> ./scripts/send-examples.sh`. Answers are now real model text. The card and IBAN must still arrive at the model as placeholders, and the key must still be blocked before it leaves.
+Set `DEMO_APP_MODEL` to one of the provider's models so the sample tool at port 8090 uses it. The gateway lists the provider's models:
+
+```bash
+curl -s http://localhost:8000/v1/models -H "Authorization: Bearer gw_demo_internal_assistant_local_only"
+```
+
+Then run `MODEL=<model name> ./scripts/send-examples.sh`. Send only test data to a free tier. Answers are now real model text. The card and IBAN must still arrive at the model as placeholders, and the key must still be blocked before it leaves.
 
 ## 8. Notifications
 
