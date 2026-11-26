@@ -83,6 +83,9 @@ async def lifespan(_: FastAPI):
     if settings.demo_mode:
         from .demo.inventory_seed import seed_inventory
         await seed_inventory()
+    elif settings.starter_data:
+        from .demo import starter
+        await starter.load()
     scheduler.start()
     maintenance = asyncio.create_task(_maintenance(), name="maintenance")
     if settings.using_default_admin_password:

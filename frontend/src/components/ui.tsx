@@ -63,7 +63,7 @@ function formatDelta(delta: number): string {
   return abs >= 100 ? `${Math.round(abs).toLocaleString("en-US")}%` : `${abs.toFixed(1)}%`;
 }
 
-export function Stat(props: { label: string; value: ReactNode; delta?: number | null; upIsGood?: boolean; foot?: ReactNode; icon?: ReactNode }) {
+export function Stat(props: { label: string; value: ReactNode; delta?: number | null; upIsGood?: boolean; foot?: ReactNode; icon?: ReactNode; to?: string }) {
   const { delta } = props;
   let deltaNode: ReactNode = null;
   if (delta != null) {
@@ -76,16 +76,19 @@ export function Stat(props: { label: string; value: ReactNode; delta?: number | 
       </span>
     );
   }
-  return (
-    <div className="stat">
+  const body = (
+    <>
       <div className="stat-label">{props.icon}{props.label}</div>
       <div className="stat-value">{props.value}</div>
       <div className="stat-foot">
         {deltaNode}
         {props.foot ?? (deltaNode && <span>vs prior period</span>)}
       </div>
-    </div>
+    </>
   );
+  return props.to
+    ? <Link className="stat stat-link" to={props.to} title={`Show ${props.label.toLowerCase()} in Activity`}>{body}</Link>
+    : <div className="stat">{body}</div>;
 }
 
 const SEVERITY_ICON: Record<string, ReactNode> = {

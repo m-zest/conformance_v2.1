@@ -140,6 +140,9 @@ class Settings:
         self.demo_seed = _bool("DEMO_SEED", False)
         self.demo_seed_days = _int("DEMO_SEED_DAYS", 14)
         self.demo_app_key = _str("DEMO_APP_KEY")
+        # Live installation: starter people, tools and AI inventory from demo/starter.json, no synthetic history.
+        self.starter_data = _bool("STARTER_DATA", False)
+        self.company_domain = _str("COMPANY_DOMAIN", "").lower()
         self.pricing_path = _str("PRICING_PATH")
 
         # AI inventory: the teams that review every AI use case

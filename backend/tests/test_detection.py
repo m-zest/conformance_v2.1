@@ -122,3 +122,15 @@ def test_guard_output_parsing():
     assert parse_guard_output("safe") == []
     assert parse_guard_output("\n\nunsafe\nS1,S10") == ["S1", "S10"]
     assert parse_guard_output("unsafe") == ["S0"]
+
+
+def test_health_information_about_a_person():
+    found = scan_patterns("My colleague Lucas Meyer has been diagnosed with diabetes, how should I plan his workload?")
+    health = [f for f in found if f.entity_type == "HEALTH_CONDITION"]
+    assert health and health[0].text == "diabetes" and health[0].category == "pii.health"
+    assert "HEALTH_CONDITION" in types(scan_patterns("She is suffering from severe depression and needs time off"))
+    assert "PREGNANCY" in types(scan_patterns("Can I tell the client that my team member is pregnant?"))
+    assert "SICKNESS_ABSENCE" in types(scan_patterns("He has been on sick leave since March"))
+    # Not about a person, or no health statement: nothing found.
+    assert not {"HEALTH_CONDITION", "PREGNANCY", "SICKNESS_ABSENCE"} & types(scan_patterns(
+        "The water is treated for bacteria before distribution. Summarise the diabetes market report."))

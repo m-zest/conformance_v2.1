@@ -40,6 +40,7 @@ File: `backend/app/detection/patterns.py`
 | German tax ID, passport number | Government and national IDs | Context word required |
 | Date of birth | Government and national IDs | Only after words such as "born on" or "date of birth" |
 | Medical record number | Health information | Only after "MRN", "medical record" or "patient id" |
+| Health condition, pregnancy, sickness absence | Health information | Written as text, such as "diagnosed with diabetes", "is pregnant", "on sick leave". Only when a person is referred to just before (he, she, my colleague, the employee, the patient, and similar). Only the condition is masked |
 | Email address, phone number, public IP address | Contact details | Phone numbers need an international prefix or a context word. Private IP ranges are ignored |
 | Confidentiality markings | Confidential business data | Phrases such as "strictly confidential", "internal use only", "attorney-client privileged" |
 

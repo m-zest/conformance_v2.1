@@ -50,7 +50,7 @@ function M365({ data, loading, reload }: { data: any; loading: boolean; reload: 
         and scanned with the same detectors as gateway traffic. Findings raise the same alerts, but nothing can be masked or blocked here.
         Inline control for Microsoft 365 Copilot is configured in Microsoft Purview.
       </Note>
-      {m.connector?.mode === "disabled" ? <Card><Empty title="Connector is not configured">Set M365_COPILOT_MODE and the Entra application credentials. The integration guide lists the steps.</Empty></Card> : (
+      {m.connector?.mode === "disabled" ? <Card><Empty title="Microsoft 365 Copilot is not connected">It needs Microsoft 365 Copilot licences and an Entra application allowed to read the Copilot interaction export. Then set M365_COPILOT_MODE=live and the application credentials. The integration guide lists the steps.</Empty></Card> : (
         <>
           <div className={`metrics ${loading ? "loading-fade" : ""}`}>
             <Stat label="Interactions" value={num(m.interactions)} />
@@ -108,7 +108,7 @@ function GitHub({ data, loading, reload }: { data: any; loading: boolean; reload
         GitHub does not make Copilot prompts available to customers, so this view covers adoption and seat usage, not content. To control what
         Copilot can read, use content exclusion in GitHub. To inspect content, route coding assistants that accept a custom endpoint through the gateway.
       </Note>
-      {g.connector?.mode === "disabled" ? <Card><Empty title="Connector is not configured">Set GITHUB_COPILOT_MODE, GITHUB_ORG and GITHUB_TOKEN. The integration guide lists the steps.</Empty></Card> : (
+      {g.connector?.mode === "disabled" ? <Card><Empty title="GitHub Copilot is not connected">It needs a GitHub organisation with Copilot Business or Enterprise and a token that can read its Copilot usage. Then set GITHUB_COPILOT_MODE=live, GITHUB_ORG and GITHUB_TOKEN. The integration guide lists the steps.</Empty></Card> : (
         <>
           <div className={`metrics ${loading ? "loading-fade" : ""}`}>
             <Stat label="Assigned seats" value={num(g.seats)} foot={<span>{g.active_7d} active in the last 7 days</span>} />

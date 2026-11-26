@@ -13,6 +13,7 @@ import string
 from pathlib import Path
 
 ROSTER_PATH = Path(__file__).with_name("roster.json")
+STARTER_PATH = Path(__file__).with_name("starter.json")
 
 _ODD = {
     **{str(i): v for i, v in enumerate([1, 0, 5, 7, 9, 13, 15, 17, 19, 21])},
@@ -21,6 +22,21 @@ _ODD = {
 }
 _EVEN = {**{str(i): i for i in range(10)}, **{c: i for i, c in enumerate(string.ascii_uppercase)}}
 _MONTHS = "ABCDEHLMPRST"
+
+
+def email_for(name: str, domain: str) -> str:
+    first, *rest = name.lower().split()
+    return f"{first}.{''.join(rest)}@{domain}"
+
+
+def load_starter(domain: str = "") -> dict:
+    """The starter data of a live installation, with email addresses on the company domain."""
+    data = json.loads(STARTER_PATH.read_text(encoding="utf-8"))
+    data["domain"] = (domain or data["domain"]).strip().lower()
+    for user in data["users"]:
+        user["email"] = email_for(user["name"], data["domain"])
+        user["id"] = user["email"]
+    return data
 
 
 def load_roster() -> dict:

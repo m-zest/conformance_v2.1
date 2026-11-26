@@ -109,6 +109,12 @@ def _ctx(words: str) -> re.Pattern:
     return re.compile(words, re.IGNORECASE)
 
 
+# A person is mentioned: pronouns and the roles people are usually referred to by.
+_PERSON = _ctx(r"\b(?:he|she|him|his|her|hers|they|them|their|i|i'm|my|me|colleague|employee|patient|candidate|"
+               r"applicant|staff member|team member|worker|manager|customer|client|son|daughter|wife|husband|"
+               r"partner|mother|father)\b")
+
+
 PATTERNS: list[PatternSpec] = [
     PatternSpec("CREDIT_CARD", "pii.financial", "high", 0.95,
                 re.compile(r"(?<![\w.-])\d(?:[ -]?\d){12,18}(?![\w-])"), luhn_valid),
@@ -138,6 +144,20 @@ PATTERNS: list[PatternSpec] = [
     PatternSpec("MEDICAL_RECORD_NUMBER", "pii.health", "high", 0.9,
                 re.compile(r"\b(?:MRN|medical record(?: number| no\.?)?|patient id)[\s:#]*([A-Z0-9][A-Z0-9-]{5,11})\b",
                            re.IGNORECASE), group=1),
+    # Health information written as text, about a person: special category data under GDPR article 9.
+    # Only the condition is matched (and masked), and only when a person is referred to just before it.
+    PatternSpec("HEALTH_CONDITION", "pii.health", "high", 0.75,
+                re.compile(r"\b(?:diagnosed with|suffers from|suffer from|suffering from|is being treated for|"
+                           r"treated for|in treatment for|recovering from|on medication for|off sick with|"
+                           r"on sick leave (?:for|with|because of|due to))\s+"
+                           r"((?:an?\s+|the\s+)?[a-z][a-z'-]*(?:\s+(?!and\b|but\b|so\b|because\b)[a-z][a-z'-]*){0,3})",
+                           re.IGNORECASE), group=1, context=_PERSON),
+    PatternSpec("PREGNANCY", "pii.health", "high", 0.8,
+                re.compile(r"\b(?:is|was|being|got|became|has become)\s+(pregnant)\b", re.IGNORECASE),
+                group=1, context=_PERSON),
+    PatternSpec("SICKNESS_ABSENCE", "pii.health", "medium", 0.7,
+                re.compile(r"\b(sick leave|medical leave|sick note|long-term sickness|disability leave)\b",
+                           re.IGNORECASE), context=_PERSON),
     PatternSpec("DATE_OF_BIRTH", "pii.identity", "medium", 0.8,
                 re.compile(r"\b(?:born(?: on)?|dob|date of birth|nato il|nata il|geboren(?: am)?|n[ée]e? le)"
                            r"[\s:]*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2})", re.IGNORECASE), group=1),

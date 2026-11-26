@@ -51,7 +51,7 @@ ssh -L 8080:127.0.0.1:8080 -L 3000:127.0.0.1:3000 -L 8090:127.0.0.1:8090 -L 8000
 docker run --rm -v "$PWD":/src -w /src/backend python:3.12-slim sh -c "pip install -q -r requirements-dev.txt && python -m pytest -q"
 ```
 
-Expected: `49 passed`. The suite covers detection, all three gateway protocols with streaming, masking and blocking, policies, keys, alerts, the ledger with tamper detection, both Copilot connectors, the AI inventory, request form, review portal and requester links, trace export to OpenTelemetry (including the retry queue), and the schema migration.
+Expected: `51 passed`. The suite covers detection (including health information written as text), the live starter data, all three gateway protocols with streaming, masking and blocking, policies, keys, alerts, the ledger with tamper detection, both Copilot connectors, the AI inventory, request form, review portal and requester links, trace export to OpenTelemetry (including the retry queue), and the schema migration.
 
 ## 3. The gateway API
 

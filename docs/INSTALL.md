@@ -52,6 +52,10 @@ docker compose exec gateway python -m app.cli verify-ledger
 
 `make help` lists shortcuts for the same commands.
 
+### Live installation
+
+For real use without generated data, run `./scripts/setup-live.sh` instead of copying `.env.example`. It writes `.env` with strong random secrets, your model provider and `COMPOSE_FILE=docker-compose.yml:docker-compose.live.yml`, so the usual `docker compose` commands use the live settings. On the first start the gateway loads `demo/starter.json`: four employees, the sample chatbot as a registered tool, and ten AI inventory use cases. [LIVE.md](LIVE.md) describes it.
+
 ## 3. Configuration
 
 Copy the template and edit it. Every setting is documented in the file.

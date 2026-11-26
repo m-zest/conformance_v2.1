@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Table2, LineChart as LineIcon } from "lucide-react";
 import { short } from "../format";
@@ -218,19 +219,25 @@ export function StackedColumns(props: {
 }
 
 /** Ranked horizontal bars in one hue. Every value is printed at the bar tip, so no axis is needed. */
-export function BarList(props: { items: { label: string; value: number; hint?: string }[]; format?: (n: number) => string; empty?: string }) {
+export function BarList(props: { items: { label: string; value: number; hint?: string; to?: string }[]; format?: (n: number) => string; empty?: string }) {
   const max = Math.max(1, ...props.items.map((i) => i.value));
   const format = props.format ?? short;
   if (!props.items.length) return <div className="empty">{props.empty ?? "No data in this period"}</div>;
   return (
     <div className="barlist">
-      {props.items.map((item) => (
-        <div className="bar-row" key={item.label} title={item.hint ?? `${item.label}: ${format(item.value)}`}>
-          <span className="bar-label">{item.label}</span>
-          <span className="bar-track"><span className="bar" style={{ display: "block", width: `${(item.value / max) * 100}%` }} /></span>
-          <span className="bar-value">{format(item.value)}</span>
-        </div>
-      ))}
+      {props.items.map((item) => {
+        const inner = (
+          <>
+            <span className="bar-label">{item.label}</span>
+            <span className="bar-track"><span className="bar" style={{ display: "block", width: `${(item.value / max) * 100}%` }} /></span>
+            <span className="bar-value">{format(item.value)}</span>
+          </>
+        );
+        const title = item.hint ?? `${item.label}: ${format(item.value)}`;
+        return item.to
+          ? <Link className="bar-row bar-link" key={item.label} to={item.to} title={title}>{inner}</Link>
+          : <div className="bar-row" key={item.label} title={title}>{inner}</div>;
+      })}
     </div>
   );
 }

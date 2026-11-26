@@ -84,6 +84,18 @@ Tools that cannot be routed are covered by connectors that poll the vendor APIs.
 
 Requirements: Docker with the Compose plugin (Compose 2.24 or newer), about 6 GB of free memory and 8 GB of disk.
 
+There are two ways to run it:
+
+| | Demo | Live |
+|---|---|---|
+| Purpose | See every screen filled in | Use it for real and watch what happens |
+| Data | A fictional company with 36 people and two weeks of generated history | 4 employees, 1 chatbot, 10 AI inventory use cases. Everything else comes from real use |
+| Model | Simulator, no key needed | Your provider: Groq or Gemini free tier, OpenAI, Azure OpenAI, or a local model |
+| Copilot | Simulated | Not connected unless you have the licences |
+| Start | `docker compose up -d --build` | `./scripts/setup-live.sh`, then `docker compose up -d --build`. See [docs/LIVE.md](docs/LIVE.md) |
+
+The rest of this section describes the demo.
+
 ```bash
 git clone https://github.com/m-zest/conformance_v2.1.git
 cd conformance_v2.1
@@ -190,6 +202,7 @@ For Claude Code, Codex, Microsoft 365 Copilot and GitHub Copilot see [docs/INTEG
 
 | Document | Read it when |
 |---|---|
+| [docs/LIVE.md](docs/LIVE.md) | You run the live installation: what is real, what to try, what it catches and what it does not |
 | [docs/TESTING.md](docs/TESTING.md) | You want to check that everything works: demo, API, console, OpenLIT, a real application, real providers, load |
 | [docs/INSTALL.md](docs/INSTALL.md) | You are installing on a server, configuring it, or moving from demo to pilot |
 | [docs/API.md](docs/API.md) | You are calling the gateway or the console API |
@@ -220,7 +233,7 @@ What has been verified in this repository and what has not:
 
 | Item | Status |
 |---|---|
-| Backend test suite (`make test`, 49 tests) | Passing. Covers detection, the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, both connectors against the simulator, the AI inventory, request form, review portal and requester links (including invalid, renewed and revoked links), trace export with the retry queue, and the schema migration |
+| Backend test suite (`make test`, 51 tests) | Passing. Covers detection (including health information written as text), the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, both connectors against the simulator, the AI inventory, request form, review portal and requester links (including invalid, renewed and revoked links), trace export with the retry queue, and the schema migration |
 | Full Docker Compose stack | Built and run end to end from empty volumes on Linux, including OpenLIT, the sample tool and the console. Every interaction arrived in OpenLIT (4,024 recorded, 4,024 traces) |
 | Conformance build of OpenLIT | `deploy/openlit/Dockerfile` built from a fresh clone of OpenLIT 2.2.0 with the patch applied, and run in the stack: login, overview, traces, costs, models and the link to the console checked in light and dark mode |
 | OpenLIT integration | Run against OpenLIT 2.2.0: traces grouped by tool with tokens and cost, redacted prompts, the deep link from the console, and one joined trace from an application instrumented with the OpenLIT SDK. Traces sent while OpenLIT was down were delivered when it came back |
@@ -249,7 +262,7 @@ demo/           Synthetic roster, prompt corpus and value generators
 sdk/            Compliance token verifier and integration examples
 examples/       Application instrumented with the OpenLIT SDK
 deploy/openlit/ Conformance build of OpenLIT (patch, brand assets), ClickHouse and NATS configuration
-scripts/        Example requests and the load test
+scripts/        Live setup, example requests and the load test
 docs/           Guides
 latex/          Research papers that preceded this implementation
 ```

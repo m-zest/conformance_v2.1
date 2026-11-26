@@ -603,3 +603,10 @@ table.table { width: 100%; border-collapse: collapse; font-size: 13px; }
   .public-bar { padding: 0 16px; }
   .public-bar .label-wide, .public-bar .brand-sub { display: none; }
 }
+
+/* clickable figures and bars */
+a.stat-link { display: block; color: inherit; text-decoration: none; transition: background-color 0.12s; }
+a.stat-link:hover { background: var(--surface-hover); }
+a.stat-link:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+a.bar-link { color: inherit; text-decoration: none; border-radius: var(--r-sm); }
+a.bar-link:hover .bar-label { color: var(--accent-text); text-decoration: underline; text-underline-offset: 2px; }

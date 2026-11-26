@@ -11,6 +11,12 @@ name: conformance
 
 x-restart: &restart
   restart: unless-stopped
+  # Keep container logs bounded on a long-running server.
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
 
 services:
   postgres:
@@ -203,6 +209,9 @@ services:
       DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:8080}
       # Model the sample tool asks for. Set it to a model of your provider when OPENAI_BASE_URL is real.
       MODEL: ${DEMO_APP_MODEL:-simulator-small}
+      # demo: the 36 people of the demo company; starter: the four people in demo/starter.json
+      CHATBOT_ROSTER: ${CHATBOT_ROSTER:-demo}
+      COMPANY_DOMAIN: ${COMPANY_DOMAIN:-}
     ports:
       - "${BIND_ADDRESS:-0.0.0.0}:${DEMO_APP_PORT:-8090}:8090"
     depends_on:

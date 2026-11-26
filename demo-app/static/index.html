@@ -48,6 +48,7 @@
   .gov { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; padding: 2px 8px; border-radius: 5px;
     background: var(--ok-soft); color: var(--text-2); }
   .gov.masked { background: var(--accent-soft); color: var(--accent-text); }
+  .gov a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .gov.blocked { background: var(--block-soft); color: var(--text); }
   .gov.monitor { background: var(--warn-soft); color: var(--text); }
   .empty { color: var(--text-3); text-align: center; margin-top: 18vh; }
@@ -123,6 +124,8 @@ function addMessage(role, text, who) {
   return { wrap, bubble };
 }
 
+let DASH = "";
+
 function addGovernance(wrap, meta, blocked) {
   // The gateway sees the whole conversation. Report what was found in this message,
   // and mention items from earlier messages separately.
@@ -139,6 +142,15 @@ function addGovernance(wrap, meta, blocked) {
   if (!blocked && earlier > 0) text += ". Items from earlier messages masked again";
   tag.className = cls;
   tag.textContent = text;
+  if (meta.request_id && DASH) {
+    // Every message can be traced to its record: findings, policy decision, ledger entry and trace.
+    const link = document.createElement("a");
+    link.href = DASH + "/activity?id=" + encodeURIComponent(meta.request_id);
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "View in console";
+    tag.append(" · ", link);
+  }
   wrap.append(tag);
 }
 
@@ -200,6 +212,7 @@ for (const [title, effect, text] of SAMPLES) {
 }
 
 fetch("/api/config").then((r) => r.json()).then((cfg) => {
+  DASH = cfg.dashboard_url;
   $("dash").href = cfg.dashboard_url;
   $("request").href = cfg.dashboard_url + "/request";
   for (const u of cfg.users) {

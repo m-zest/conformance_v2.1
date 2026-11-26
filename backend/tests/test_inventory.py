@@ -233,3 +233,23 @@ async def test_requester_link_shows_status_shared_notes_and_takes_replies(admin)
     link = (await admin.get(f"{url}/requester-link")).json()
     assert link["link"] == submitted["link"] and link["email"] == "tom.weber@meridian.example"
     await public.aclose()
+
+
+def test_starter_data_is_valid():
+    """demo/starter.json, loaded by a live installation, must be consistent before anyone edits it."""
+    from demo import synth
+    from app.api.inventory import AUDIENCES, DATA_CATEGORIES, REVIEW_STATUSES, RISK_CLASSES, STAGES
+
+    data = synth.load_starter("acme.example")
+    assert len(data["users"]) == 4 and len(data["use_cases"]) == 10
+    assert all(u["email"].endswith("@acme.example") and u["team"] for u in data["users"])
+    tools = {t["slug"] for t in data["tools"]}
+    assert "internal-assistant" in tools
+    for uc in data["use_cases"]:
+        assert uc["stage"] in STAGES and uc["risk_class"] in RISK_CLASSES and uc["audience"] in AUDIENCES
+        assert all(c in DATA_CATEGORIES for c in uc["data_categories"])
+        assert uc["app"] is None or uc["app"] in tools
+        assert len(uc["reviews"]) == 4
+        for status, note in uc["reviews"]:
+            assert status in REVIEW_STATUSES
+            assert note or status not in ("changes_requested", "rejected")

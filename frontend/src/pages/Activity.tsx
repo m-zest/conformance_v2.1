@@ -9,13 +9,14 @@ import { num } from "../format";
 export default function Activity() {
   const [params, setParams] = useSearchParams();
   const selected = params.get("id");
-  const [range, setRange] = useState(selected ? "30d" : "24h");
-  const [q, setQ] = useState("");
-  const [debounced, setDebounced] = useState("");
-  const [appId, setAppId] = useState("");
-  const [action, setAction] = useState("");
-  const [category, setCategory] = useState("");
-  const [flagged, setFlagged] = useState(false);
+  // Filters can come from the URL, so the overview, alerts and the chatbot can link to a filtered view.
+  const [range, setRange] = useState(params.get("range") ?? (selected ? "30d" : "24h"));
+  const [q, setQ] = useState(params.get("q") ?? "");
+  const [debounced, setDebounced] = useState(params.get("q") ?? "");
+  const [appId, setAppId] = useState(params.get("app_id") ?? "");
+  const [action, setAction] = useState(params.get("action") ?? "");
+  const [category, setCategory] = useState(params.get("category") ?? "");
+  const [flagged, setFlagged] = useState(params.get("flagged") === "1");
   const [extra, setExtra] = useState<any[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const meta = useApi<any>("/meta");
