@@ -183,7 +183,7 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
             <span className="group">{group}</span><span className="sep">/</span><strong>{page}</strong>
           </div>
           <div className="spacer" />
-          {demo?.data && <span className="env-chip" title={`Synthetic activity for the fictional company ${demo.data.company}`}><span className="dot" />Demo<span className="label-wide">&nbsp;data</span></span>}
+          {demo?.data && <span className="env-chip" title={`Synthetic activity for the fictional company ${demo.data.company}`}><span className="dot" />Demo<span className="label-wide">data</span></span>}
           {openlit && (
             <a className="btn sm" href={openlit} target="_blank" rel="noopener" title="Open the OpenLIT workspace: traces, cost and evaluations">
               <Radar size={14} /><span className="label-wide">OpenLIT</span><ExternalLink size={12} />

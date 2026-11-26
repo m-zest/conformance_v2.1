@@ -56,6 +56,13 @@ export function Card(props: { title?: ReactNode; sub?: ReactNode; actions?: Reac
   );
 }
 
+/** 12.3% below 100, 437% below 1000, then as a multiple (15x) so the figure stays short. */
+function formatDelta(delta: number): string {
+  const abs = Math.abs(delta);
+  if (delta >= 1000) return `${Math.round(delta / 100 + 1)}x`;
+  return abs >= 100 ? `${Math.round(abs).toLocaleString("en-US")}%` : `${abs.toFixed(1)}%`;
+}
+
 export function Stat(props: { label: string; value: ReactNode; delta?: number | null; upIsGood?: boolean; foot?: ReactNode; icon?: ReactNode }) {
   const { delta } = props;
   let deltaNode: ReactNode = null;
@@ -65,7 +72,7 @@ export function Stat(props: { label: string; value: ReactNode; delta?: number | 
     deltaNode = (
       <span className={`delta ${tone}`}>
         {delta !== 0 && (up ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />)}
-        {Math.abs(delta).toFixed(1)}%
+        {formatDelta(delta)}
       </span>
     );
   }

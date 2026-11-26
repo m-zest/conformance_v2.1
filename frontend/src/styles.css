@@ -279,7 +279,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .stat-value { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; margin-top: 6px; }
 .stat-foot { font-size: 12px; color: var(--text-3); margin-top: 4px; min-height: 18px; display: flex; gap: 6px;
   align-items: center; white-space: nowrap; overflow: hidden; }
-.delta { display: inline-flex; align-items: center; gap: 2px; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.stat-foot > span:last-child:not(.delta) { overflow: hidden; text-overflow: ellipsis; }
+.delta { flex: none; display: inline-flex; align-items: center; gap: 2px; font-weight: 500; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .delta.good { color: var(--success-text); }
 .delta.bad { color: var(--danger-text); }
 
