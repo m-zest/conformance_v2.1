@@ -6,12 +6,15 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = any>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = any>(path: string, options: { method?: string; body?: unknown; token?: string } = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.token) headers["Authorization"] = "Bearer " + options.token;   // personal links: review portal, requester
   const response = await fetch("/api" + path, {
     method: options.method ?? (options.body === undefined ? "GET" : "POST"),
-    headers: options.body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    credentials: "same-origin",
+    credentials: options.token ? "omit" : "same-origin",
   });
   if (!response.ok) {
     let message = "Request failed (" + response.status + ")";
@@ -22,7 +25,7 @@ export async function api<T = any>(path: string, options: { method?: string; bod
     } catch {
       /* keep the generic message */
     }
-    if (response.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event("conformance:signed-out"));
+    if (response.status === 401 && !path.startsWith("/auth/") && !options.token) window.dispatchEvent(new Event("conformance:signed-out"));
     throw new ApiError(response.status, message);
   }
   return response.json();

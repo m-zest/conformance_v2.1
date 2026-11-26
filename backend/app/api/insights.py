@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import bucket_to_iso, get_session, time_bucket, utcnow
 from ..detection.model import CATEGORIES, SEVERITY, SEVERITY_NAMES, entity_label
-from ..models import Admin, Alert, AlertEvent, Application, Finding, LedgerEntry, RequestLog, User
+from ..models import Admin, Alert, AlertEvent, Application, Connector, Finding, LedgerEntry, RequestLog, User
 from ..security import analyst_or_admin, any_role, audit
+from ..telemetry import telemetry
 from .common import (RISK_WEIGHTS, alert_row, app_brief, finding_row, iso, name_maps, request_row, risk_score,
                      user_brief, window)
 
@@ -145,6 +146,7 @@ async def overview(range: str = "7d", _: Admin = Depends(any_role), session: Asy
     week = await _totals(session, end - timedelta(days=7), end)
     open_alerts = (await session.execute(select(Alert.severity, func.count(Alert.id)).where(
         Alert.status == "open").group_by(Alert.severity))).all()
+    connected = set((await session.execute(select(Connector.app_id).where(Connector.mode != "disabled"))).scalars())
     recent = (await session.execute(select(Alert).where(Alert.status.in_(("open", "acknowledged")))
                                     .order_by(Alert.severity.desc(), Alert.created_at.desc()).limit(6))).scalars()
     return {
@@ -160,7 +162,7 @@ async def overview(range: str = "7d", _: Admin = Depends(any_role), session: Asy
         "cost_projection_30d": round(week["cost_usd"] / 7 * 30, 2),
         "coverage": {"governed": now["governed"], "observed": now["requests"] - now["governed"],
                      "governed_tools": sum(1 for a in apps.values() if a.kind == "gateway" and a.enabled),
-                     "observed_tools": sum(1 for a in apps.values() if a.kind == "connector")},
+                     "observed_tools": sum(1 for a in apps.values() if a.kind == "connector" and a.id in connected)},
         "recent_alerts": [alert_row(a, users, apps) for a in recent],
     }
 
@@ -228,7 +230,8 @@ async def activity_detail(request_id: str, _: Admin = Depends(any_role),
         "prompt_chars": r.prompt_chars, "prompt_sha256": r.prompt_sha256, "upstream_ms": r.upstream_ms,
         "upstream_status": r.upstream_status, "usage_estimated": r.usage_estimated, "error": r.error,
         "policy_id": r.policy_id, "policy_version": r.policy_version, "provider": r.provider,
-        "compliance_token": bool(r.token_jti),
+        "compliance_token": bool(r.token_jti), "trace_id": r.trace_id, "span_id": r.span_id,
+        "trace_url": telemetry.trace_url(r.trace_id, r.span_id),
         "findings": [finding_row(f) for f in findings],
         "ledger": {"seq": entry.seq, "entry_hash": entry.entry_hash, "prev_hash": entry.prev_hash,
                    "signed": bool(entry.signature)} if entry else None,
@@ -324,8 +327,10 @@ async def list_users(range: str = "7d", q: str | None = None, team: str | None =
             continue
         s = stats.get(u.id, {"requests": 0, "flagged": 0, "blocked": 0, "masked": 0, "risk": 0, "findings": 0,
                              "cost_usd": 0.0, "last": None})
+        # People loaded from the directory or starter data have not used a tool until last_seen moves on.
+        never = u.source == "directory" and u.last_seen <= u.first_seen
         items.append({**user_brief(u), "title": u.title, "github_login": u.github_login, **s,
-                      "last": iso(s["last"] or u.last_seen)})
+                      "last": iso(s["last"] or (None if never else u.last_seen))})
     items.sort(key=lambda x: (-x["risk"], -x["requests"]))
     teams = sorted({u.team or "Unassigned" for u in users if u.source != "service"})
     return {"items": items, "teams": teams}

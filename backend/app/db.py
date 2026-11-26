@@ -94,8 +94,38 @@ def bucket_to_iso(value) -> str:
     return str(value)[:19] + "Z"
 
 
-async def init_models() -> None:
+def _add_missing_columns(sync_conn) -> list[str]:
+    """Additive migration: create columns that exist in the models but not yet in the database.
+
+    New columns are added as nullable, so existing rows stay valid. Renames, type changes and
+    removals are never applied automatically.
+    """
+    from sqlalchemy import inspect
+
+    inspector = inspect(sync_conn)
+    preparer = sync_conn.dialect.identifier_preparer
+    added = []
+    for table in Base.metadata.sorted_tables:
+        if not inspector.has_table(table.name):
+            continue
+        existing = {c["name"] for c in inspector.get_columns(table.name)}
+        for column in table.columns:
+            if column.name in existing:
+                continue
+            ddl_type = column.type.compile(dialect=sync_conn.dialect)
+            sync_conn.exec_driver_sql(
+                f"ALTER TABLE {preparer.quote(table.name)} ADD COLUMN {preparer.quote(column.name)} {ddl_type}")
+            if column.index:
+                sync_conn.exec_driver_sql(
+                    f"CREATE INDEX IF NOT EXISTS {preparer.quote(f'ix_{table.name}_{column.name}')} "
+                    f"ON {preparer.quote(table.name)} ({preparer.quote(column.name)})")
+            added.append(f"{table.name}.{column.name}")
+    return added
+
+
+async def init_models() -> list[str]:
     from . import models  # noqa: F401  (register tables)
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        return await conn.run_sync(_add_missing_columns)

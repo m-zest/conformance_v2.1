@@ -1,0 +1,33 @@
+# Live installation: real people, a real model provider, and only real activity.
+#
+#   ./scripts/setup-live.sh          writes .env, including COMPOSE_FILE so plain
+#   docker compose up -d --build     docker compose commands use this file
+#
+# On the first start of an empty database the gateway loads demo/starter.json:
+# the four people who use the sample chatbot, the chatbot as a registered tool,
+# and the AI inventory. There is no synthetic history and no simulated vendor data.
+# Every interaction, finding, alert and trace comes from real use.
+
+services:
+  gateway:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    environment:
+      DEMO_MODE: "false"
+      DEMO_SEED: "false"
+      STARTER_DATA: ${STARTER_DATA:-true}
+      M365_COPILOT_MODE: ${M365_COPILOT_MODE:-disabled}
+      GITHUB_COPILOT_MODE: ${GITHUB_COPILOT_MODE:-disabled}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      OTEL_DEPLOYMENT_ENVIRONMENT: ${OTEL_DEPLOYMENT_ENVIRONMENT:-production}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+
+  demo-app:
+    environment:
+      CHATBOT_ROSTER: starter
+
+  # The simulator is not used. Start it only for a test without a model provider:
+  #   COMPOSE_PROFILES=simulator and OPENAI_BASE_URL=http://simulator:9000/v1
+  simulator:
+    profiles: ["simulator"]

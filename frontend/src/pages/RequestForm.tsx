@@ -1,8 +1,9 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
-import { CircleCheck, ShieldCheck } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 import { api } from "../api";
 import { DATA_HELP, DecisionBadge, ReviewBadge, SENSITIVE } from "../components/inventory";
-import { ErrorBox, Field, Note, Segmented } from "../components/ui";
+import { CopyField, ErrorBox, Field, Segmented } from "../components/ui";
+import { Brand } from "../components/Logo";
 import { fullDateTime } from "../format";
 
 const INITIAL = {
@@ -20,12 +21,15 @@ function Choice(props: { type: "radio" | "checkbox"; name: string; checked: bool
   );
 }
 
-function Section({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
+function Section({ title, lead, step, children }: { title: string; lead?: string; step?: number; children: ReactNode }) {
   return (
     <section className="form-section">
-      <h2>{title}</h2>
-      {lead && <p className="lead">{lead}</p>}
-      {children}
+      <span className="step" aria-hidden>{step ?? ""}</span>
+      <div className="content">
+        <h2>{title}</h2>
+        {lead && <p className="lead">{lead}</p>}
+        {children}
+      </div>
     </section>
   );
 }
@@ -70,12 +74,19 @@ function NewRequest({ config }: { config: any }) {
         <div className="divider" />
         <p style={{ fontWeight: 600, marginBottom: 6 }}>What happens next</p>
         <ol className="secondary" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
-          <li>Each team reviews the request and may contact you with questions.</li>
-          <li>If a team asks for changes, you will see what they need under "Check status".</li>
+          <li>Each team reviews the request and may ask questions.</li>
+          <li>Your private page shows each team's status, their notes for you, and lets you reply.</li>
           <li>Do not use the tool with company or personal data until the request is approved.</li>
         </ol>
-        <Note>Keep your reference <strong className="mono">{done.ref}</strong>. You need it and your email address to check the status.</Note>
-        <div className="row" style={{ marginTop: 16 }}>
+        <div className="divider" />
+        <p style={{ fontWeight: 600, marginBottom: 6 }}>Your private link</p>
+        <CopyField value={done.link} label="Your private link" />
+        <p className="hint" style={{ marginTop: 6 }}>
+          Bookmark it{done.emailed ? ". We also emailed it to you" : ""}. Anyone with the link can see the request, so keep it to yourself.
+          Your reference is <strong className="mono">{done.ref}</strong>.
+        </p>
+        <div className="row" style={{ marginTop: 16, flexWrap: "wrap" }}>
+          <a className="btn primary" href={new URL(done.link).pathname + new URL(done.link).hash}>Open my request page</a>
           <button className="btn" onClick={() => { setDone(null); setForm({ ...INITIAL }); }}>Submit another request</button>
         </div>
       </div>
@@ -84,7 +95,7 @@ function NewRequest({ config }: { config: any }) {
 
   return (
     <form className="card" onSubmit={submit}>
-      <Section title="About you">
+      <Section step={1} title="About you">
         <div className="form-grid">
           <Field label={<>Your name<Required /></>}><input className="input" required value={form.requester_name} onChange={(e) => set({ requester_name: e.target.value })} autoComplete="name" /></Field>
           <Field label={<>Work email<Required /></>}><input className="input" type="email" required value={form.requester_email} onChange={(e) => set({ requester_email: e.target.value })} autoComplete="email" /></Field>
@@ -92,7 +103,7 @@ function NewRequest({ config }: { config: any }) {
         </div>
       </Section>
 
-      <Section title="The AI tool" lead="Describe the tool and what you want to do with it.">
+      <Section step={2} title="The AI tool" lead="Describe the tool and what you want to do with it.">
         <Field label={<>Name of the tool or project<Required /></>}><input className="input" required minLength={3} value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="For example: Summaries of customer calls" /></Field>
         <Field label={<>What will you use it for?<Required /></>} hint="The task, who benefits, and why AI is needed.">
           <textarea className="textarea" required minLength={10} rows={4} value={form.purpose} onChange={(e) => set({ purpose: e.target.value })} />
@@ -122,7 +133,7 @@ function NewRequest({ config }: { config: any }) {
         </div>
       </Section>
 
-      <Section title="Data" lead="Select everything that could be typed, pasted or uploaded into the tool.">
+      <Section step={3} title="Data" lead="Select everything that could be typed, pasted or uploaded into the tool.">
         <div className="choices cols">
           {Object.entries(config.data_categories as Record<string, string>).map(([key, label]) => (
             <Choice key={key} type="checkbox" name="data" checked={form.data_categories.includes(key)} onChange={() => toggle(key)} label={label} hint={DATA_HELP[key]} />
@@ -151,7 +162,7 @@ function NewRequest({ config }: { config: any }) {
         </div>
       </Section>
 
-      <Section title="Anything else?">
+      <Section step={4} title="Anything else?">
         <Field label="Additional information" hint="Links, costs, deadlines, or anything the reviewers should know.">
           <textarea className="textarea" rows={3} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
         </Field>
@@ -186,7 +197,7 @@ function CheckStatus() {
   return (
     <div className="stack">
       <form className="card" onSubmit={lookup}>
-        <Section title="Check the status of a request">
+        <Section step={1} title="Check the status of a request">
           <div className="form-grid">
             <Field label="Reference"><input className="input mono" required value={ref} onChange={(e) => setRef(e.target.value)} placeholder="AI-0012" /></Field>
             <Field label="Your work email"><input className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
@@ -234,9 +245,11 @@ export default function RequestForm() {
   }, []);
   return (
     <div className="public-page">
+      <header className="public-bar">
+        <Brand sub={`AI tool requests${config?.company ? `, ${config.company}` : ""}`} />
+      </header>
       <div className="public-wrap stack">
         <div className="public-head">
-          <span className="brand-mark"><ShieldCheck size={17} /></span>
           <div className="grow">
             <h1 className="page-title">Request an AI tool</h1>
             <p className="page-sub">

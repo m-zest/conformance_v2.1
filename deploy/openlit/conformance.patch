@@ -1,0 +1,1472 @@
+diff --git a/src/client/src/app/conformance/route.ts b/src/client/src/app/conformance/route.ts
+new file mode 100644
+index 0000000..cdd370c
+--- /dev/null
++++ b/src/client/src/app/conformance/route.ts
+@@ -0,0 +1,11 @@
++// Added for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Part of a modified OpenLIT 2.2.0, Apache License 2.0.
++import { NextResponse } from "next/server";
++
++// Link from the navigation to the Conformance governance console. The address comes from the
++// runtime environment (CONFORMANCE_CONSOLE_URL), so one image works on every server.
++export const dynamic = "force-dynamic";
++
++export function GET() {
++	const target = process.env.CONFORMANCE_CONSOLE_URL || "http://localhost:8080";
++	return NextResponse.redirect(target, 302);
++}
+diff --git a/src/client/src/app/layout.tsx b/src/client/src/app/layout.tsx
+index 1177a53..6003439 100644
+--- a/src/client/src/app/layout.tsx
++++ b/src/client/src/app/layout.tsx
+@@ -1,3 +1,4 @@
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ import type { Metadata } from "next";
+ import { cookies } from "next/headers";
+ import localFont from "next/font/local";
+@@ -5,17 +6,29 @@ import "./globals.css";
+ import { Toaster } from "@/components/ui/sonner";
+ import Providers from "@/components/common/providers";
+ 
+-const inter = localFont({
+-	src: "../../public/fonts/Inter.ttf",
+-	variable: "--font-inter",
+-	weight: "100 900",
++const plex = localFont({
++	src: [
++		{ path: "../../public/fonts/ibm-plex-sans-latin-400-normal.woff2", weight: "400", style: "normal" },
++		{ path: "../../public/fonts/ibm-plex-sans-latin-500-normal.woff2", weight: "500", style: "normal" },
++		{ path: "../../public/fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "600", style: "normal" },
++		{ path: "../../public/fonts/ibm-plex-sans-latin-600-normal.woff2", weight: "700", style: "normal" },
++	],
++	variable: "--font-plex",
++	display: "swap",
++});
++
++const plexMono = localFont({
++	src: [
++		{ path: "../../public/fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400", style: "normal" },
++		{ path: "../../public/fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500", style: "normal" },
++	],
++	variable: "--font-plex-mono",
+ 	display: "swap",
+ });
+ 
+ export const metadata: Metadata = {
+-	title: "OpenLIT | Open source Agent Harness Engineering",
+-	description:
+-		"Open-source Agent Harness Engineering platform for LLM tracing, evaluations, prompt management, and cost tracking.",
++	title: "Conformance Observability",
++	description: "Traces, cost, models and evaluations for every AI interaction governed by Conformance. Built on OpenLIT.",
+ };
+ 
+ export default function RootLayout({
+@@ -29,7 +42,7 @@ export default function RootLayout({
+ 	return (
+ 		<html lang="en" className={`scroll-smooth ${theme?.value || ""}`}>
+ 			{/* bg-[linear-gradient(360deg,rgba(243,108,6,0.7)_0%,white_25%)] dark:bg-[linear-gradient(360deg,rgba(243,108,6,0.8)_0%,black_25%)] */}
+-			<body className={`${inter.className} bg-stone-50 dark:bg-stone-950`}>
++			<body className={`${plex.variable} ${plexMono.variable} ${plex.className} bg-stone-50 dark:bg-stone-950`}>
+ 				<Providers>
+ 					{children}
+ 					<Toaster position="bottom-right" />
+diff --git a/src/client/src/clickhouse/seed-data/openlit-dashboard-GPU-dashboard-layout.json b/src/client/src/clickhouse/seed-data/openlit-dashboard-GPU-dashboard-layout.json
+index 73890fd..c3097e4 100644
+--- a/src/client/src/clickhouse/seed-data/openlit-dashboard-GPU-dashboard-layout.json
++++ b/src/client/src/clickhouse/seed-data/openlit-dashboard-GPU-dashboard-layout.json
+@@ -18,7 +18,7 @@
+         "yAxes": [
+           {
+             "key": "power_draw",
+-            "color": "#F36C06"
++            "color": "#0f9488"
+           },
+           {
+             "key": "power_limit",
+@@ -50,7 +50,7 @@
+           },
+           {
+             "key": "memory_total",
+-            "color": "#F36C06"
++            "color": "#0f9488"
+           }
+         ]
+       },
+@@ -70,7 +70,7 @@
+         "yAxes": [
+           {
+             "key": "utilization",
+-            "color": "#F36C06"
++            "color": "#0f9488"
+           },
+           {
+             "key": "enc_utilization",
+@@ -94,7 +94,7 @@
+       "description": "This defines average power drawn within the time period selected",
+       "type": "STAT_CARD",
+       "properties": {
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "value": "0.power_draw",
+         "suffix": "W",
+         "trend": "0.rate",
+@@ -112,7 +112,7 @@
+       "description": "Visualization to identify the Average Temperature over time",
+       "type": "LINE_CHART",
+       "properties": {
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "xAxis": "request_time",
+         "yAxis": "temperature"
+       },
+@@ -128,7 +128,7 @@
+       "description": "Visualization to identify the Fan Speed over time",
+       "type": "LINE_CHART",
+       "properties": {
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "xAxis": "request_time",
+         "yAxis": "fan_speed"
+       },
+@@ -144,7 +144,7 @@
+       "description": "This defines average memory used within the time period selected",
+       "type": "STAT_CARD",
+       "properties": {
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "suffix": "MB",
+         "trendSuffix": "%",
+         "trend": "0.rate",
+@@ -162,7 +162,7 @@
+       "description": "This defines average utilization percentage within the time period selected",
+       "type": "STAT_CARD",
+       "properties": {
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "value": "0.utilization",
+         "trend": "0.rate",
+         "trendSuffix": "%",
+@@ -180,7 +180,7 @@
+       "description": "This defines average temperature within the time period selected",
+       "type": "STAT_CARD",
+       "properties": {
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "value": "0.temperature",
+         "suffix": "°C",
+         "trend": "rate",
+diff --git a/src/client/src/clickhouse/seed-data/openlit-dashboard-LLM-dashboard-layout.json b/src/client/src/clickhouse/seed-data/openlit-dashboard-LLM-dashboard-layout.json
+index 6edd243..0e4763c 100644
+--- a/src/client/src/clickhouse/seed-data/openlit-dashboard-LLM-dashboard-layout.json
++++ b/src/client/src/clickhouse/seed-data/openlit-dashboard-LLM-dashboard-layout.json
+@@ -15,7 +15,7 @@
+       "type": "STAT_CARD",
+       "properties": {
+         "value": "0.total_evaluation_detected",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -33,7 +33,7 @@
+       "properties": {
+         "xAxis": "model",
+         "yAxis": "model_count",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\t\nSELECT\n\t\t\tSpanAttributes['gen_ai.request.model'] AS model,\n\t\t\tCAST(COUNT(SpanAttributes['gen_ai.request.model']) AS INTEGER) AS model_count\n\t\tFROM\n\t\t\totel_traces\n\t\tWHERE \n\t\tSpanAttributes['gen_ai.operation.name'] != 'vectordb'\n    AND empty(SpanAttributes['coding_agent.client'])\n    AND empty(ResourceAttributes['coding_agent.client'])\n    AND empty(SpanAttributes['coding_agent.session.id'])\n    AND empty(ResourceAttributes['coding_agent.session.id'])\n    AND (empty(ResourceAttributes['telemetry.distro.name']) OR ResourceAttributes['telemetry.distro.name'] != 'openlit-cli')\n    AND NOT startsWith(SpanName, 'coding_agent.')\n\t\tAND notEmpty(SpanAttributes['gen_ai.request.model'])\n\t\tAND Timestamp >= start_time\n    AND Timestamp <= end_time\n\t\tGROUP BY\n\t\t\tmodel\n\t\tORDER BY\n\t\t\tmodel_count DESC\n\t\tLIMIT 3"
+@@ -48,7 +48,7 @@
+       "type": "STAT_CARD",
+       "properties": {
+         "value": "0.completion_tokens",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -66,7 +66,7 @@
+       "properties": {
+         "labelPath": "provider",
+         "valuePath": "count",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT \n    if(notEmpty(SpanAttributes['gen_ai.provider.name']), SpanAttributes['gen_ai.provider.name'], SpanAttributes['gen_ai.system']) AS provider,\n    CAST(COUNT(*) AS INTEGER) AS count\n  FROM\n  otel_traces\n  WHERE \n  SpanAttributes['gen_ai.operation.name'] != 'vectordb'\n  AND (notEmpty(SpanAttributes['gen_ai.provider.name']) OR notEmpty(SpanAttributes['gen_ai.system']))\n  AND empty(SpanAttributes['coding_agent.client'])\n  AND empty(ResourceAttributes['coding_agent.client'])\n  AND empty(SpanAttributes['coding_agent.session.id'])\n  AND empty(ResourceAttributes['coding_agent.session.id'])\n  AND (empty(ResourceAttributes['telemetry.distro.name']) OR ResourceAttributes['telemetry.distro.name'] != 'openlit-cli')\n  AND NOT startsWith(SpanName, 'coding_agent.')\n  AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n  AND Timestamp >= start_time\n    AND Timestamp <= end_time\n  GROUP BY provider;"
+@@ -89,7 +89,7 @@
+           },
+           {
+             "key": "completion_tokens",
+-            "color": "#F36C06"
++            "color": "#0f9488"
+           }
+         ]
+       },
+@@ -107,7 +107,7 @@
+       "properties": {
+         "yAxis": "total",
+         "xAxis": "request_time",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    dateDiff('day', start_time, end_time) AS days_diff,\n    dateDiff('year', start_time, end_time) AS years_diff,\n    multiIf(\n        years_diff >= 1, 'month',\n        days_diff <= 1, 'hour',\n        'day'\n    ) AS date_granularity\n\nSELECT\n    CAST(COUNT(*) AS INTEGER) AS total,\n    formatDateTime(DATE_TRUNC(date_granularity, Timestamp), '%Y/%m/%d %R') AS request_time\nFROM otel_traces\nWHERE\n    SpanAttributes['gen_ai.operation.name'] != 'vectordb'\n    AND empty(SpanAttributes['coding_agent.client'])\n    AND empty(ResourceAttributes['coding_agent.client'])\n    AND empty(SpanAttributes['coding_agent.session.id'])\n    AND empty(ResourceAttributes['coding_agent.session.id'])\n    AND (empty(ResourceAttributes['telemetry.distro.name']) OR ResourceAttributes['telemetry.distro.name'] != 'openlit-cli')\n    AND NOT startsWith(SpanName, 'coding_agent.')\n\t\tAND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n    AND Timestamp >= start_time AND Timestamp <= end_time\nGROUP BY request_time\nORDER BY request_time"
+@@ -123,7 +123,7 @@
+       "properties": {
+         "labelPath": "applicationName",
+         "valuePath": "cost",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT \n\t\t\tDISTINCT ResourceAttributes['service.name'] as applicationName, \n\t\t\tROUND(SUM(toFloat64OrZero(SpanAttributes['gen_ai.usage.cost'])), 5) AS cost\n\t\tFROM otel_traces \n\t\tWHERE \n        SpanAttributes['gen_ai.operation.name'] != 'vectordb'\n    AND empty(SpanAttributes['coding_agent.client'])\n    AND empty(ResourceAttributes['coding_agent.client'])\n    AND empty(SpanAttributes['coding_agent.session.id'])\n    AND empty(ResourceAttributes['coding_agent.session.id'])\n    AND (empty(ResourceAttributes['telemetry.distro.name']) OR ResourceAttributes['telemetry.distro.name'] != 'openlit-cli')\n    AND NOT startsWith(SpanName, 'coding_agent.')\n        AND notEmpty(SpanAttributes['gen_ai.usage.cost']) \n        AND notEmpty(ResourceAttributes['service.name'])\n        AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n\t\tAND Timestamp >= start_time\n    AND Timestamp <= end_time\n\t\tGROUP BY applicationName;"
+@@ -139,7 +139,7 @@
+       "properties": {
+         "yAxis": "total_model_count",
+         "xAxis": "request_time",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    dateDiff('day', start_time, end_time) AS days_diff,\n    dateDiff('year', start_time, end_time) AS years_diff,\n    multiIf(\n        years_diff >= 1, 'month',\n        days_diff <= 1, 'hour',\n        'day'\n    ) AS date_granularity\n\nSELECT \n    ARRAY_AGG(model) AS models,\n    ARRAY_AGG(model_count) AS model_counts,\n    CAST(SUM(model_count) AS INTEGER) AS total_model_count,\n    request_time\nFROM (\n    SELECT\n        SpanAttributes['gen_ai.request.model'] AS model,\n        COUNT(*) AS model_count,\n        formatDateTime(DATE_TRUNC(date_granularity, Timestamp), '%Y/%m/%d %R') AS request_time\n    FROM otel_traces\n    WHERE\n        Timestamp >= start_time AND Timestamp <= end_time\n        AND SpanAttributes['gen_ai.operation.name'] != 'vectordb'\n    AND empty(SpanAttributes['coding_agent.client'])\n    AND empty(ResourceAttributes['coding_agent.client'])\n    AND empty(SpanAttributes['coding_agent.session.id'])\n    AND empty(ResourceAttributes['coding_agent.session.id'])\n    AND (empty(ResourceAttributes['telemetry.distro.name']) OR ResourceAttributes['telemetry.distro.name'] != 'openlit-cli')\n    AND NOT startsWith(SpanName, 'coding_agent.')\n        AND notEmpty(SpanAttributes['gen_ai.request.model'])\n        AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n    GROUP BY\n        model, request_time\n) AS sub\nGROUP BY\n    request_time\nORDER BY\n    request_time\n"
+@@ -156,7 +156,7 @@
+         "suffix": "",
+         "prefix": "$",
+         "value": "0.total_usage_cost",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -173,7 +173,7 @@
+       "type": "STAT_CARD",
+       "properties": {
+         "value": "0.total_evaluation_detected",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -190,7 +190,7 @@
+       "type": "STAT_CARD",
+       "properties": {
+         "value": "0.prompt_tokens",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -207,7 +207,7 @@
+       "type": "STAT_CARD",
+       "properties": {
+         "value": "0.total_evaluation_detected",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -224,7 +224,7 @@
+       "type": "STAT_CARD",
+       "properties": {
+         "value": "0.total_tokens",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -242,7 +242,7 @@
+       "properties": {
+         "labelPath": "environment",
+         "valuePath": "cost",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT \n\t\t\tDISTINCT ResourceAttributes['deployment.environment'] as environment, \n\t\t\tSUM(toFloat64OrZero(SpanAttributes['gen_ai.usage.cost'])) AS cost\n\t\tFROM otel_traces \n\t\tWHERE \n        SpanAttributes['gen_ai.operation.name'] != 'vectordb'\n    AND empty(SpanAttributes['coding_agent.client'])\n    AND empty(ResourceAttributes['coding_agent.client'])\n    AND empty(SpanAttributes['coding_agent.session.id'])\n    AND empty(ResourceAttributes['coding_agent.session.id'])\n    AND (empty(ResourceAttributes['telemetry.distro.name']) OR ResourceAttributes['telemetry.distro.name'] != 'openlit-cli')\n    AND NOT startsWith(SpanName, 'coding_agent.')\n        AND notEmpty(SpanAttributes['gen_ai.usage.cost']) \n        AND notEmpty(ResourceAttributes['deployment.environment'])\n        AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n\t\tAND Timestamp >= start_time\n    AND Timestamp <= end_time\n\t\tGROUP BY environment;"
+@@ -258,7 +258,7 @@
+       "properties": {
+         "value": "0.avg_usage_cost",
+         "prefix": "$",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -276,7 +276,7 @@
+       "properties": {
+         "labelPath": "category",
+         "valuePath": "count",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT\n    SpanAttributes['gen_ai.operation.name'] AS category,\n    CAST(COUNT(*) AS INTEGER) AS count\nFROM otel_traces\nWHERE\n    SpanAttributes['gen_ai.operation.name'] != 'vectordb'\n    AND empty(SpanAttributes['coding_agent.client'])\n    AND empty(ResourceAttributes['coding_agent.client'])\n    AND empty(SpanAttributes['coding_agent.session.id'])\n    AND empty(ResourceAttributes['coding_agent.session.id'])\n    AND (empty(ResourceAttributes['telemetry.distro.name']) OR ResourceAttributes['telemetry.distro.name'] != 'openlit-cli')\n    AND NOT startsWith(SpanName, 'coding_agent.')\n    AND notEmpty(SpanAttributes['gen_ai.operation.name'])\n    AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n    AND Timestamp >= start_time\n    AND Timestamp <= end_time\nGROUP BY category"
+@@ -291,7 +291,7 @@
+       "type": "STAT_CARD",
+       "properties": {
+         "value": "0.total_request",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+@@ -309,7 +309,7 @@
+       "properties": {
+         "value": "0.average_duration",
+         "suffix": "s",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "trend": "0.rate",
+         "trendSuffix": "%"
+       },
+diff --git a/src/client/src/clickhouse/seed-data/openlit-dashboard-Vector-DB-layout.json b/src/client/src/clickhouse/seed-data/openlit-dashboard-Vector-DB-layout.json
+index 7573de9..352eb30 100644
+--- a/src/client/src/clickhouse/seed-data/openlit-dashboard-Vector-DB-layout.json
++++ b/src/client/src/clickhouse/seed-data/openlit-dashboard-Vector-DB-layout.json
+@@ -16,7 +16,7 @@
+       "properties": {
+         "labelPath": "environment",
+         "valuePath": "count",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT \n    ResourceAttributes['deployment.environment'] AS environment,\n    CAST(COUNT(*) AS INTEGER) AS count\n  FROM\n  otel_traces\n  WHERE \n  SpanAttributes['gen_ai.operation.name'] == 'vectordb'\n  AND notEmpty(ResourceAttributes['deployment.environment'])\n  AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n  AND Timestamp >= start_time\n    AND Timestamp <= end_time\n  GROUP BY environment;"
+@@ -32,7 +32,7 @@
+       "properties": {
+         "labelPath": "system",
+         "valuePath": "count",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT \n    SpanAttributes['db.system.name'] AS system,\n    CAST(COUNT(*) AS INTEGER) AS count\n  FROM\n  otel_traces\n  WHERE \n  SpanAttributes['gen_ai.operation.name'] == 'vectordb'\n  AND notEmpty(SpanAttributes['db.system.name'])\n  AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n  AND Timestamp >= start_time\n    AND Timestamp <= end_time\n  GROUP BY system;"
+@@ -49,7 +49,7 @@
+         "value": "0.average_duration",
+         "trend": "0.rate",
+         "trendSuffix": "%",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "suffix": "s"
+       },
+       "config": {
+@@ -67,7 +67,7 @@
+         "value": "0.total_request",
+         "trend": "0.rate",
+         "trendSuffix": "%",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    (end_time - start_time) AS duration,\n    (start_time - duration) AS prev_start_time,\n    (end_time - duration) AS prev_end_time\n\nSELECT\n    CAST(countIf(\n        Timestamp >= start_time AND Timestamp <= end_time\n    ) AS INTEGER) AS total_request,\n\n    CAST(countIf(\n        Timestamp >= prev_start_time AND Timestamp <= prev_end_time\n    ) AS INTEGER) AS total_request_previous,\n\n    round(\n        if(countIf(Timestamp >= prev_start_time AND Timestamp <= prev_end_time) = 0, \n           (countIf(Timestamp >= start_time AND Timestamp <= end_time) * 100.0), \n           ((countIf(Timestamp >= start_time AND Timestamp <= end_time) - countIf(Timestamp >= prev_start_time AND Timestamp <= prev_end_time)) \n           / countIf(Timestamp >= prev_start_time AND Timestamp <= prev_end_time))*100.0\n        ), 4\n    ) AS rate\n\nFROM otel_traces\nWHERE\n    SpanAttributes['gen_ai.operation.name'] == 'vectordb'\n    AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n    AND Timestamp >= prev_start_time AND Timestamp <= end_time;"
+@@ -83,7 +83,7 @@
+       "properties": {
+         "labelPath": "applicationName",
+         "valuePath": "count",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT \n    ResourceAttributes['service.name'] AS applicationName,\n    CAST(COUNT(*) AS INTEGER) AS count\n  FROM\n  otel_traces\n  WHERE \n  SpanAttributes['gen_ai.operation.name'] == 'vectordb'\n  AND notEmpty(ResourceAttributes['service.name'])\n  AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n  AND Timestamp >= start_time\n    AND Timestamp <= end_time\n  GROUP BY applicationName;"
+@@ -99,7 +99,7 @@
+       "properties": {
+         "xAxis": "operation",
+         "yAxis": "count",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT \n    SpanAttributes['db.operation.name'] AS operation,\n    CAST(COUNT(*) AS INTEGER) AS count\n  FROM\n  otel_traces\n  WHERE \n  SpanAttributes['gen_ai.operation.name'] == 'vectordb'\n  AND notEmpty(SpanAttributes['db.operation.name'])\n  AND StatusCode IN ('STATUS_CODE_OK', 'STATUS_CODE_UNSET', 'Ok', 'Unset')\n  AND Timestamp >= start_time\n    AND Timestamp <= end_time\n  GROUP BY operation;"
+diff --git a/src/client/src/clickhouse/seed-data/openlit-dashboard-coding-agents-layout.json b/src/client/src/clickhouse/seed-data/openlit-dashboard-coding-agents-layout.json
+index d459bd1..200b7d8 100644
+--- a/src/client/src/clickhouse/seed-data/openlit-dashboard-coding-agents-layout.json
++++ b/src/client/src/clickhouse/seed-data/openlit-dashboard-coding-agents-layout.json
+@@ -17,7 +17,7 @@
+         "value": "0.total_sessions",
+         "trend": "0.rate",
+         "trendSuffix": "%",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    (end_time - start_time) AS duration,\n    (start_time - duration) AS prev_start_time,\n    (end_time - duration) AS prev_end_time,\n    per_session_now AS (\n        SELECT\n            coalesce(\n                nullIf(\n                    if(\n                        notEmpty(ResourceAttributes['coding_agent.agent.parent_id'])\n                        AND ResourceAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        ResourceAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(\n                    if(\n                        notEmpty(SpanAttributes['coding_agent.agent.parent_id'])\n                        AND SpanAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        SpanAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                nullIf(ResourceAttributes['coding_agent.session.id'], '')\n            ) AS chat_id,\n            coalesce( nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(SpanAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown' ) AS vendor,\n            coalesce(\n                nullIf(any(SpanAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['service.name']), ''),\n                'unknown'\n            ) AS user\n        FROM otel_traces\n        WHERE (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n          AND Timestamp >= start_time AND Timestamp <= end_time\n        GROUP BY chat_id, vendor\n    ),\n    per_session_prev AS (\n        SELECT\n            coalesce(\n                nullIf(\n                    if(\n                        notEmpty(ResourceAttributes['coding_agent.agent.parent_id'])\n                        AND ResourceAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        ResourceAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(\n                    if(\n                        notEmpty(SpanAttributes['coding_agent.agent.parent_id'])\n                        AND SpanAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        SpanAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                nullIf(ResourceAttributes['coding_agent.session.id'], '')\n            ) AS chat_id,\n            coalesce( nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(SpanAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown' ) AS vendor,\n            coalesce(\n                nullIf(any(SpanAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['service.name']), ''),\n                'unknown'\n            ) AS user\n        FROM otel_traces\n        WHERE (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n          AND Timestamp >= prev_start_time AND Timestamp <= prev_end_time\n        GROUP BY chat_id, vendor\n    ),\n    totals AS (\n        SELECT\n            (SELECT toInt64(count()) FROM per_session_now WHERE 1=1{{#filter.vendor}} AND vendor = '{{filter.vendor}}'{{/filter.vendor}}{{#filter.user}} AND user = '{{filter.user}}'{{/filter.user}}) AS now_total,\n            (SELECT toInt64(count()) FROM per_session_prev WHERE 1=1{{#filter.vendor}} AND vendor = '{{filter.vendor}}'{{/filter.vendor}}{{#filter.user}} AND user = '{{filter.user}}'{{/filter.user}}) AS prev_total\n    )\n\nSELECT\n    CAST(now_total AS INTEGER) AS total_sessions,\n    CAST(prev_total AS INTEGER) AS total_sessions_previous,\n    if(prev_total > 0, round((now_total - prev_total) * 100.0 / prev_total, 1), NULL) AS rate\nFROM totals\n"
+@@ -34,7 +34,7 @@
+         "value": "0.active_users",
+         "trend": "0.rate",
+         "trendSuffix": "%",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    (end_time - start_time) AS duration,\n    (start_time - duration) AS prev_start_time,\n    (end_time - duration) AS prev_end_time,\n    -- Group by chat_id (= parent_id ?? session_id) so subagent\n    -- spawns don't inflate the user count. Matches the\n    -- CHAT_ID_EXPR used by the Total Sessions / Total Cost\n    -- widgets and the Users tab so all surfaces agree.\n    per_session_now AS (\n        SELECT\n            coalesce(\n                nullIf(\n                    if(\n                        notEmpty(ResourceAttributes['coding_agent.agent.parent_id'])\n                        AND ResourceAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        ResourceAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(\n                    if(\n                        notEmpty(SpanAttributes['coding_agent.agent.parent_id'])\n                        AND SpanAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        SpanAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                nullIf(ResourceAttributes['coding_agent.session.id'], '')\n            ) AS chat_id,\n            coalesce( nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(SpanAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown' ) AS vendor,\n            coalesce(\n                nullIf(any(SpanAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['service.name']), ''),\n                'unknown'\n            ) AS user\n        FROM otel_traces\n        WHERE (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n          AND Timestamp >= start_time AND Timestamp <= end_time\n        GROUP BY chat_id, vendor\n    ),\n    per_session_prev AS (\n        SELECT\n            coalesce(\n                nullIf(\n                    if(\n                        notEmpty(ResourceAttributes['coding_agent.agent.parent_id'])\n                        AND ResourceAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        ResourceAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(\n                    if(\n                        notEmpty(SpanAttributes['coding_agent.agent.parent_id'])\n                        AND SpanAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        SpanAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                nullIf(ResourceAttributes['coding_agent.session.id'], '')\n            ) AS chat_id,\n            coalesce( nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(SpanAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown' ) AS vendor,\n            coalesce(\n                nullIf(any(SpanAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['service.name']), ''),\n                'unknown'\n            ) AS user\n        FROM otel_traces\n        WHERE (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n          AND Timestamp >= prev_start_time AND Timestamp <= prev_end_time\n        GROUP BY chat_id, vendor\n    ),\n    totals AS (\n        SELECT\n            (SELECT uniqExact(user) FROM per_session_now WHERE 1=1{{#filter.vendor}} AND vendor = '{{filter.vendor}}'{{/filter.vendor}}{{#filter.user}} AND user = '{{filter.user}}'{{/filter.user}}) AS now_total,\n            (SELECT uniqExact(user) FROM per_session_prev WHERE 1=1{{#filter.vendor}} AND vendor = '{{filter.vendor}}'{{/filter.vendor}}{{#filter.user}} AND user = '{{filter.user}}'{{/filter.user}}) AS prev_total\n    )\n\nSELECT\n    CAST(now_total AS INTEGER) AS active_users,\n    if(prev_total > 0, round((now_total - prev_total) * 100.0 / prev_total, 1), NULL) AS rate\nFROM totals\n"
+@@ -51,7 +51,7 @@
+         "value": "0.total_cost",
+         "trend": "0.rate",
+         "trendSuffix": "%",
+-        "color": "#F36C06",
++        "color": "#0f9488",
+         "prefix": "$"
+       },
+       "config": {
+@@ -69,7 +69,7 @@
+         "value": "0.total_tools",
+         "trend": "0.rate",
+         "trendSuffix": "%",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    (end_time - start_time) AS duration,\n    (start_time - duration) AS prev_start_time,\n    (end_time - duration) AS prev_end_time\n\nSELECT\n    CAST(countIf(\n        SpanName IN ('coding_agent.tool.call', 'claude_code.tool')\n        AND Timestamp >= start_time AND Timestamp <= end_time\n        {{#filter.vendor}}AND coalesce(nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], '')) = '{{filter.vendor}}'{{/filter.vendor}}\n        {{#filter.user}}AND coalesce(nullIf(SpanAttributes['gen_ai.user.name'], ''), nullIf(ResourceAttributes['gen_ai.user.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown') = '{{filter.user}}'{{/filter.user}}\n    ) AS INTEGER) AS total_tools,\n\n    CAST(countIf(\n        SpanName IN ('coding_agent.tool.call', 'claude_code.tool')\n        AND Timestamp >= prev_start_time AND Timestamp <= prev_end_time\n        {{#filter.vendor}}AND coalesce(nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], '')) = '{{filter.vendor}}'{{/filter.vendor}}\n        {{#filter.user}}AND coalesce(nullIf(SpanAttributes['gen_ai.user.name'], ''), nullIf(ResourceAttributes['gen_ai.user.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown') = '{{filter.user}}'{{/filter.user}}\n    ) AS INTEGER) AS total_tools_previous,\n\n    if(total_tools_previous > 0, round((total_tools - total_tools_previous) * 100.0 / total_tools_previous, 1), NULL) AS rate\nFROM otel_traces\nWHERE\n    SpanName IN ('coding_agent.tool.call', 'claude_code.tool')\n    AND Timestamp >= prev_start_time AND Timestamp <= end_time\n"
+@@ -87,7 +87,7 @@
+         "yAxes": [
+           {
+             "key": "sessions",
+-            "color": "#F36C06"
++            "color": "#0f9488"
+           }
+         ]
+       },
+@@ -105,7 +105,7 @@
+       "properties": {
+         "labelPath": "vendor",
+         "valuePath": "sessions",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    per_session AS (\n        SELECT\n            coalesce(\n                nullIf(\n                    if(\n                        notEmpty(ResourceAttributes['coding_agent.agent.parent_id'])\n                        AND ResourceAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        ResourceAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(\n                    if(\n                        notEmpty(SpanAttributes['coding_agent.agent.parent_id'])\n                        AND SpanAttributes['coding_agent.agent.parent_id'] != coalesce(\n                            nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                            nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                            nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                            ''\n                        ),\n                        SpanAttributes['coding_agent.agent.parent_id'],\n                        ''\n                    ),\n                    ''\n                ),\n                nullIf(ResourceAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['gen_ai.conversation.id'], ''),\n                nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                nullIf(ResourceAttributes['coding_agent.session.id'], '')\n            ) AS sid,\n            coalesce( nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(SpanAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown' ) AS vendor,\n            coalesce(\n                nullIf(any(SpanAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['service.name']), ''),\n                'unknown'\n            ) AS user\n        FROM otel_traces\n        WHERE (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n          AND Timestamp >= start_time AND Timestamp <= end_time\n        GROUP BY sid, vendor\n    )\n\nSELECT vendor, CAST(count() AS INTEGER) AS sessions\nFROM per_session\nWHERE 1=1{{#filter.vendor}}\n  AND vendor = '{{filter.vendor}}'{{/filter.vendor}}{{#filter.user}}\n  AND user = '{{filter.user}}'{{/filter.user}}\nGROUP BY vendor\nORDER BY sessions DESC"
+@@ -121,7 +121,7 @@
+       "properties": {
+         "xAxis": "tool",
+         "yAxis": "calls",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT\n    coalesce(\n        nullIf(SpanAttributes['gen_ai.tool.name'], ''),\n        nullIf(SpanAttributes['coding_agent.tool.name'], ''),\n        'unknown'\n    ) AS tool,\n    CAST(COUNT(*) AS INTEGER) AS calls\nFROM otel_traces\nWHERE\n    SpanName IN ('coding_agent.tool.call', 'coding_agent.tool.requested')\n    AND (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n    AND Timestamp >= start_time AND Timestamp <= end_time\n    {{#filter.vendor}}AND coalesce(nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], '')) = '{{filter.vendor}}'{{/filter.vendor}}\n    {{#filter.user}}AND coalesce(\n        nullIf(SpanAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['service.name'], ''),\n        'unknown'\n    ) = '{{filter.user}}'{{/filter.user}}\nGROUP BY tool\nORDER BY calls DESC\nLIMIT 10"
+@@ -137,7 +137,7 @@
+       "properties": {
+         "xAxis": "user",
+         "yAxis": "sessions",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    per_session AS (\n        SELECT\n            coalesce(\n                nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                nullIf(SpanAttributes['session.id'], ''),\n                nullIf(ResourceAttributes['session.id'], '')\n            ) AS sid,\n            coalesce( nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(SpanAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown' ) AS vendor,\n            coalesce(\n                nullIf(any(SpanAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['service.name']), ''),\n                'unknown'\n            ) AS user\n        FROM otel_traces\n        WHERE (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n          AND Timestamp >= start_time AND Timestamp <= end_time\n        GROUP BY sid, vendor\n    )\n\nSELECT user, CAST(count() AS INTEGER) AS sessions\nFROM per_session\nWHERE 1=1{{#filter.vendor}} AND vendor = '{{filter.vendor}}'{{/filter.vendor}}\nGROUP BY user\nORDER BY sessions DESC\nLIMIT 10"
+@@ -153,7 +153,7 @@
+       "properties": {
+         "xAxis": "repo",
+         "yAxis": "sessions",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT\n    SpanAttributes['vcs.repository.url.full'] AS repo,\n    CAST(uniq(coalesce(\n        nullIf(SpanAttributes['coding_agent.session.id'], ''),\n        nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n        nullIf(SpanAttributes['session.id'], ''),\n        nullIf(ResourceAttributes['session.id'], '')\n    )) AS INTEGER) AS sessions\nFROM otel_traces\nWHERE\n    notEmpty(SpanAttributes['vcs.repository.url.full'])\n    AND (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n    AND Timestamp >= start_time AND Timestamp <= end_time\n    {{#filter.vendor}}AND coalesce(nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], '')) = '{{filter.vendor}}'{{/filter.vendor}}\n    {{#filter.user}}AND coalesce(\n        nullIf(SpanAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['service.name'], ''),\n        'unknown'\n    ) = '{{filter.user}}'{{/filter.user}}\nGROUP BY repo\nORDER BY sessions DESC\nLIMIT 10"
+@@ -169,7 +169,7 @@
+       "properties": {
+         "labelPath": "classification",
+         "valuePath": "sessions",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    per_session AS (\n        SELECT\n            coalesce(\n                nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                nullIf(SpanAttributes['session.id'], ''),\n                nullIf(ResourceAttributes['session.id'], '')\n            ) AS sid,\n            coalesce( nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(SpanAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown' ) AS vendor,\n            coalesce(\n                nullIf(any(SpanAttributes['coding_agent.user.classification']), ''),\n                'unknown'\n            ) AS classification,\n            coalesce(\n                nullIf(any(SpanAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['service.name']), ''),\n                'unknown'\n            ) AS user\n        FROM otel_traces\n        WHERE (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n          AND Timestamp >= start_time AND Timestamp <= end_time\n        GROUP BY sid, vendor\n    )\n\nSELECT classification, CAST(count() AS INTEGER) AS sessions\nFROM per_session\nWHERE 1=1{{#filter.vendor}} AND vendor = '{{filter.vendor}}'{{/filter.vendor}}{{#filter.user}}\n  AND user = '{{filter.user}}'{{/filter.user}}\nGROUP BY classification\nORDER BY sessions DESC"
+@@ -185,7 +185,7 @@
+       "properties": {
+         "xAxis": "model",
+         "yAxis": "calls",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT\n    SpanAttributes['gen_ai.request.model'] AS model,\n    CAST(COUNT(*) AS INTEGER) AS calls\nFROM otel_traces\nWHERE\n    (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n    AND notEmpty(SpanAttributes['gen_ai.request.model'])\n    AND Timestamp >= start_time AND Timestamp <= end_time\n    {{#filter.vendor}}AND coalesce(nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], '')) = '{{filter.vendor}}'{{/filter.vendor}}\n    {{#filter.user}}AND coalesce(\n        nullIf(SpanAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['service.name'], ''),\n        'unknown'\n    ) = '{{filter.user}}'{{/filter.user}}\nGROUP BY model\nORDER BY calls DESC\nLIMIT 10"
+@@ -201,7 +201,7 @@
+       "properties": {
+         "labelPath": "outcome",
+         "valuePath": "sessions",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time,\n    per_session AS (\n        SELECT\n            coalesce(\n                nullIf(SpanAttributes['coding_agent.session.id'], ''),\n                nullIf(ResourceAttributes['coding_agent.session.id'], ''),\n                nullIf(SpanAttributes['session.id'], ''),\n                nullIf(ResourceAttributes['session.id'], '')\n            ) AS sid,\n            coalesce( nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(SpanAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], ''), 'unknown' ) AS vendor,\n            coalesce(nullIf(any(SpanAttributes['coding_agent.session.outcome']), ''), 'unknown') AS outcome,\n            coalesce(\n                nullIf(any(SpanAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['gen_ai.user.name']), ''),\n                nullIf(any(ResourceAttributes['service.name']), ''),\n                'unknown'\n            ) AS user\n        FROM otel_traces\n        WHERE (\n            notEmpty(SpanAttributes['coding_agent.session.id'])\n            OR (ResourceAttributes['service.name'] = 'claude-code'\n                AND (notEmpty(SpanAttributes['session.id']) OR notEmpty(ResourceAttributes['session.id'])))\n        )\n          AND Timestamp >= start_time AND Timestamp <= end_time\n        GROUP BY sid, vendor\n    )\n\nSELECT outcome, CAST(count() AS INTEGER) AS sessions\nFROM per_session\nWHERE 1=1{{#filter.vendor}} AND vendor = '{{filter.vendor}}'{{/filter.vendor}}{{#filter.user}}\n  AND user = '{{filter.user}}'{{/filter.user}}\nGROUP BY outcome\nORDER BY sessions DESC"
+@@ -217,7 +217,7 @@
+       "properties": {
+         "labelPath": "decision",
+         "valuePath": "edits",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT\n    coalesce(nullIf(SpanAttributes['coding_agent.edit.decision'], ''), 'unknown') AS decision,\n    CAST(COUNT(*) AS INTEGER) AS edits\nFROM otel_traces\nWHERE\n    SpanName = 'coding_agent.edit.decision'\n    AND Timestamp >= start_time AND Timestamp <= end_time\n    {{#filter.vendor}}AND coalesce(nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], '')) = '{{filter.vendor}}'{{/filter.vendor}}\n    {{#filter.user}}AND coalesce(\n        nullIf(SpanAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['service.name'], ''),\n        'unknown'\n    ) = '{{filter.user}}'{{/filter.user}}\nGROUP BY decision\nORDER BY edits DESC"
+@@ -233,7 +233,7 @@
+       "properties": {
+         "xAxis": "server",
+         "yAxis": "invocations",
+-        "color": "#F36C06"
++        "color": "#0f9488"
+       },
+       "config": {
+         "query": "WITH\n    parseDateTimeBestEffort('{{filter.timeLimit.start}}') AS start_time,\n    parseDateTimeBestEffort('{{filter.timeLimit.end}}') AS end_time\n\nSELECT\n    SpanAttributes['coding_agent.mcp.server.name'] AS server,\n    CAST(COUNT(*) AS INTEGER) AS invocations\nFROM otel_traces\nWHERE\n    notEmpty(SpanAttributes['coding_agent.mcp.server.name'])\n    AND Timestamp >= start_time AND Timestamp <= end_time\n    {{#filter.vendor}}AND coalesce(nullIf(SpanAttributes['coding_agent.client'], ''), nullIf(ResourceAttributes['gen_ai.agent.name'], ''), nullIf(ResourceAttributes['service.name'], '')) = '{{filter.vendor}}'{{/filter.vendor}}\n    {{#filter.user}}AND coalesce(\n        nullIf(SpanAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['gen_ai.user.name'], ''),\n        nullIf(ResourceAttributes['service.name'], ''),\n        'unknown'\n    ) = '{{filter.user}}'{{/filter.user}}\nGROUP BY server\nORDER BY invocations DESC\nLIMIT 10"
+diff --git a/src/client/src/components/(auth)/auth-shell.tsx b/src/client/src/components/(auth)/auth-shell.tsx
+index 5351fd6..2cdd519 100644
+--- a/src/client/src/components/(auth)/auth-shell.tsx
++++ b/src/client/src/components/(auth)/auth-shell.tsx
+@@ -1,49 +1,10 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ import type { ReactNode } from "react";
+-import { BookOpen, GithubIcon, Phone } from "lucide-react";
+-import Image from "next/image";
+ import { usePathname } from "next/navigation";
+ import getMessage from "@/constants/messages";
+-import { FOUNDER_SCHEDULE_URL } from "@/constants/external-links";
+ import CheckeredBackground from "@/components/common/checkered-background";
+-import {
+-	Tooltip,
+-	TooltipContent,
+-	TooltipProvider,
+-	TooltipTrigger,
+-} from "@/components/ui/tooltip";
+-
+-const authActionClassName =
+-	"inline-flex size-8 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-600 transition-colors hover:bg-stone-100 hover:text-stone-950 dark:border-stone-800 dark:bg-stone-950 dark:text-stone-300 dark:hover:bg-stone-900 dark:hover:text-white";
+-
+-function AuthIconLink({
+-	href,
+-	label,
+-	children,
+-}: {
+-	href: string;
+-	label: string;
+-	children: ReactNode;
+-}) {
+-	return (
+-		<Tooltip>
+-			<TooltipTrigger asChild>
+-				<a
+-					href={href}
+-					target="_blank"
+-					rel="noopener noreferrer"
+-					aria-label={label}
+-					className={authActionClassName}
+-				>
+-					{children}
+-				</a>
+-			</TooltipTrigger>
+-			<TooltipContent side="bottom" className="text-xs">
+-				<p>{label}</p>
+-			</TooltipContent>
+-		</Tooltip>
+-	);
+-}
++import ConformanceMark from "@/components/(playground)/conformance-mark";
+ 
+ export default function AuthShell({
+ 	children,
+@@ -63,41 +24,17 @@ export default function AuthShell({
+ 			<header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-stone-200 bg-white px-4 dark:border-stone-800 dark:bg-stone-950 sm:px-6">
+ 				<div className="flex min-w-0 items-center gap-3">
+ 					<div className="flex items-center gap-2">
+-						<Image
+-							src="/images/logo.png"
+-							alt=""
+-							width="28"
+-							height="28"
+-							className="size-7 shrink-0 object-contain"
+-						/>
++						<ConformanceMark className="size-7 shrink-0" />
+ 						<span className="text-base font-semibold text-stone-950 dark:text-white">
+-							OpenLIT
++							Conformance
+ 						</span>
++						<span className="text-sm text-stone-500 dark:text-stone-400">Observability</span>
+ 					</div>
+ 					<span className="text-xs text-stone-400 dark:text-stone-600">/</span>
+ 					<span className="truncate text-xs font-semibold text-stone-950 dark:text-white">
+ 						{label}
+ 					</span>
+ 				</div>
+-				<TooltipProvider>
+-					<div className="flex items-center gap-1.5">
+-						<AuthIconLink href={FOUNDER_SCHEDULE_URL} label={m.TALK_TO_FOUNDER}>
+-							<Phone className="size-3.5" />
+-						</AuthIconLink>
+-						<AuthIconLink
+-							href="https://github.com/openlit/openlit"
+-							label={m.AUTH_GITHUB}
+-						>
+-							<GithubIcon className="size-3.5" />
+-						</AuthIconLink>
+-						<AuthIconLink
+-							href="https://docs.openlit.io/latest/overview"
+-							label={m.AUTH_DOCUMENTATION}
+-						>
+-							<BookOpen className="size-3.5" />
+-						</AuthIconLink>
+-					</div>
+-				</TooltipProvider>
+ 			</header>
+ 
+ 			<main className="relative min-h-0 flex-1 overflow-hidden">
+diff --git a/src/client/src/components/(playground)/agents/version-timeline.tsx b/src/client/src/components/(playground)/agents/version-timeline.tsx
+index 3f05ed6..d74e669 100644
+--- a/src/client/src/components/(playground)/agents/version-timeline.tsx
++++ b/src/client/src/components/(playground)/agents/version-timeline.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ 
+ import {
+ 	useEffect,
+@@ -53,19 +54,17 @@ interface VersionChooserProps {
+ 	onOpenAllVersions: () => void;
+ }
+ 
+-// On-brand orange palette — distinct shades within the OpenLit primary
+-// (#F36C06) family so multi-version bars stay readable while feeling
+-// consistent with the rest of the product.
++// Conformance palette: shades of the teal accent, with amber for contrast.
+ const VERSION_PALETTE = [
+-	"#F36C06", // primary
+-	"#c2410c", // orange-700
+-	"#ea580c", // orange-600
++	"#0f9488", // accent
++	"#0c6b66", // accent, dark
++	"#14b8a6", // accent, light
+ 	"#f59e0b", // amber-500
+-	"#9a3412", // orange-800
+-	"#fb923c", // orange-400
++	"#0a5c57", // accent, darker
++	"#5cc8b8", // accent, pale
+ 	"#d97706", // amber-600
+-	"#7c2d12", // orange-900
+-	"#fdba74", // orange-300
++	"#09524e", // accent, deepest
++	"#8fd0c6", // accent, palest
+ 	"#b45309", // amber-700
+ 	"#92400e", // amber-800
+ 	"#fcd34d", // amber-300
+diff --git a/src/client/src/components/(playground)/chat/result-display.tsx b/src/client/src/components/(playground)/chat/result-display.tsx
+index 8d612f5..af394be 100644
+--- a/src/client/src/components/(playground)/chat/result-display.tsx
++++ b/src/client/src/components/(playground)/chat/result-display.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ 
+ import { useState, useMemo } from "react";
+ import { Button } from "@/components/ui/button";
+@@ -34,7 +35,7 @@ interface ResultDisplayProps {
+ }
+ 
+ const CHART_COLORS = [
+-	"#F36C06", "#3b82f6", "#10b981", "#8b5cf6",
++	"#0f9488", "#3b82f6", "#10b981", "#8b5cf6",
+ 	"#f59e0b", "#ef4444", "#06b6d4", "#ec4899",
+ ];
+ 
+diff --git a/src/client/src/components/(playground)/chat/save-widget-dialog.tsx b/src/client/src/components/(playground)/chat/save-widget-dialog.tsx
+index f4f66cc..3bfb660 100644
+--- a/src/client/src/components/(playground)/chat/save-widget-dialog.tsx
++++ b/src/client/src/components/(playground)/chat/save-widget-dialog.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ 
+ import { useState, useEffect } from "react";
+ import {
+@@ -79,7 +80,7 @@ export default function SaveWidgetDialog({
+ 			const labelCol = columns.find((col) => col !== numericCol);
+ 
+ 			const properties: Record<string, any> = {
+-				color: "#F36C06",
++				color: "#0f9488",
+ 			};
+ 
+ 			if (widgetType === "STAT_CARD" && numericCol) {
+diff --git a/src/client/src/components/(playground)/conformance-mark.tsx b/src/client/src/components/(playground)/conformance-mark.tsx
+new file mode 100644
+index 0000000..6589d45
+--- /dev/null
++++ b/src/client/src/components/(playground)/conformance-mark.tsx
+@@ -0,0 +1,19 @@
++// Added for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Part of a modified OpenLIT 2.2.0, Apache License 2.0.
++/** The Conformance mark, shared with the governance console. */
++export default function ConformanceMark({ className, size = 32 }: { className?: string; size?: number }) {
++	return (
++		<svg className={className} width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
++			<defs>
++				<linearGradient id="conformance-mark-fill" x1="0" y1="0" x2="1" y2="1">
++					<stop offset="0" stopColor="#11857d" />
++					<stop offset="1" stopColor="#0a5753" />
++				</linearGradient>
++			</defs>
++			<rect width="32" height="32" rx="8" fill="url(#conformance-mark-fill)" />
++			<g fill="none" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.7">
++				<path d="M21.66 9.16A9.2 9.2 0 1 0 21.66 22.84" />
++				<path d="M11.4 16.3l3.3 3.3 9.6-9.9" />
++			</g>
++		</svg>
++	);
++}
+diff --git a/src/client/src/components/(playground)/getting-started/tracing/index.tsx b/src/client/src/components/(playground)/getting-started/tracing/index.tsx
+index 8f5da55..68b8ae4 100644
+--- a/src/client/src/components/(playground)/getting-started/tracing/index.tsx
++++ b/src/client/src/components/(playground)/getting-started/tracing/index.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ import React, { memo } from 'react';
+ import { Card, CardContent, CardTitle } from '@/components/ui/card';
+ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+@@ -187,20 +188,7 @@ const chatCompletion = await client.chat.completions.create({
+           </div>
+         </div>
+ 
+-        {/* Footer Links */}
+-        <div className="mt-8 text-center">
+-          <p className="text-sm text-stone-500 dark:text-stone-400">
+-            For more information, visit the{" "}
+-            <a
+-              href="https://docs.openlit.io"
+-              target="_blank"
+-              rel="noopener noreferrer"
+-              className="text-primary hover:underline"
+-            >
+-              OpenLIT Documentation
+-            </a>
+-          </p>
+-        </div>
++
+       </div>
+     </div>
+   );
+diff --git a/src/client/src/components/(playground)/header.tsx b/src/client/src/components/(playground)/header.tsx
+index 2fe15ca..d294c11 100644
+--- a/src/client/src/components/(playground)/header.tsx
++++ b/src/client/src/components/(playground)/header.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ import { useEffect, useRef } from "react";
+ import { usePortal } from "./header-portal";
+ import OrganisationSwitch from "./sidebar/organisation-switch";
+@@ -8,8 +9,6 @@ import HeaderAppTrail from "./header-app-trail";
+ import HeaderPageTrail from "./header-page-trail";
+ import { HeaderScopeSeparator } from "./header-scope-pill";
+ import { playgroundTopBarClassName } from "./sidebar-layout-context";
+-import { ChatHeaderButton } from "./chat/chat-floating-button";
+-import TalkToFounderLink from "@/components/common/talk-to-founder-link";
+ import AlertsBell from "./alerts/alerts-bell";
+ import FeatureAccess from "@/components/rbac/feature-access";
+ 
+@@ -40,8 +39,6 @@ export function HeaderContextRow() {
+ 				<FeatureAccess access="alerts.read" requireProject hideWhenDenied>
+ 					<AlertsBell />
+ 				</FeatureAccess>
+-				<TalkToFounderLink />
+-				<ChatHeaderButton />
+ 				<div ref={containerRef} className="flex items-center" />
+ 			</div>
+ 		</div>
+diff --git a/src/client/src/components/(playground)/manage-dashboard/board-creator/constants.ts b/src/client/src/components/(playground)/manage-dashboard/board-creator/constants.ts
+index 24d355e..664c47c 100644
+--- a/src/client/src/components/(playground)/manage-dashboard/board-creator/constants.ts
++++ b/src/client/src/components/(playground)/manage-dashboard/board-creator/constants.ts
+@@ -1,7 +1,8 @@
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ import { ColorTheme, Widget, WidgetType } from "./types"
+ import { Activity, BarChart3, LineChart, PieChart, Database, AreaChart, FileText, LucideIcon } from "lucide-react"
+ 
+-export const DEFAULT_PRIMARY_COLOR = "#F36C06" as ColorTheme;
++export const DEFAULT_PRIMARY_COLOR = "#0f9488" as ColorTheme;
+ 
+ export const SELECTOR_COLORS = [
+   { name: "Primary", value: DEFAULT_PRIMARY_COLOR },
+diff --git a/src/client/src/components/(playground)/manage-dashboard/board-creator/widgets/widget-renderer.tsx b/src/client/src/components/(playground)/manage-dashboard/board-creator/widgets/widget-renderer.tsx
+index f795e46..f9147bb 100644
+--- a/src/client/src/components/(playground)/manage-dashboard/board-creator/widgets/widget-renderer.tsx
++++ b/src/client/src/components/(playground)/manage-dashboard/board-creator/widgets/widget-renderer.tsx
+@@ -1,3 +1,4 @@
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ import React, { useMemo, memo, useEffect } from "react";
+ import { Edit, Trash, Loader2 } from "lucide-react";
+ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+@@ -13,6 +14,19 @@ import MarkdownWidget from "./markdown-widget";
+ import { useDashboard } from "../context/dashboard-context";
+ import DescriptionTooltip from "../../../../common/description-tooltip";
+ 
++// Dashboards created before the Conformance build store OpenLIT's orange (#F36C06) in their
++// widget settings. Show it in the Conformance accent instead, without changing stored boards.
++const LEGACY_PRIMARY = /^#f36c06$/i;
++const ACCENT = "#0f9488";
++function withAccent<T>(value: T): T {
++	if (typeof value === "string") return (LEGACY_PRIMARY.test(value) ? ACCENT : value) as T;
++	if (Array.isArray(value)) return value.map(withAccent) as T;
++	if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
++		return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withAccent(v)])) as T;
++	}
++	return value;
++}
++
+ const WidgetRenderer: React.FC<WidgetRendererProps> = ({
+ 	widget,
+ 	isEditing,
+@@ -44,6 +58,7 @@ const WidgetRenderer: React.FC<WidgetRendererProps> = ({
+ 		return <IconComponent className="h-4 w-4" />;
+ 	};
+ 
++	const themedWidget = useMemo(() => withAccent(widget), [widget]);
+ 	const widgetEvaluatedData = widgetData[widget.id];
+ 	const isWidgetLoading = !!widgetLoading[widget.id];
+ 	const widgetLoadError = widgetError[widget.id];
+@@ -123,7 +138,7 @@ const WidgetRenderer: React.FC<WidgetRendererProps> = ({
+ 						<>
+ 							<WidgetComponent
+ 								data={widgetEvaluatedData}
+-								widget={widget as any}
++								widget={themedWidget as any}
+ 							/>
+ 							{isWidgetLoading && (
+ 								<Loader2 className="absolute right-2 top-2 h-3 w-3 animate-spin text-stone-400" />
+diff --git a/src/client/src/components/(playground)/memory/memory-graph.tsx b/src/client/src/components/(playground)/memory/memory-graph.tsx
+index f6cb709..9c9645e 100644
+--- a/src/client/src/components/(playground)/memory/memory-graph.tsx
++++ b/src/client/src/components/(playground)/memory/memory-graph.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ 
+ import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+ import { Minus, Plus, Search } from "lucide-react";
+@@ -33,7 +34,7 @@ import {
+ 
+ const KIND_FILL: Record<MemoryKind, string> = {
+ 	temporal: "#14b8a6",
+-	profile: "#f97316",
++	profile: "#0f9488",
+ 	summary: "#84cc16",
+ };
+ 
+@@ -43,7 +44,7 @@ const ENTITY_FILL: Record<MemoryEntityType, string> = {
+ 	location: "#86efac",
+ 	object: "#facc15",
+ 	preference: "#c084fc",
+-	topic: "#fb923c",
++	topic: "#5cc8b8",
+ 	user: "#2dd4bf",
+ };
+ 
+diff --git a/src/client/src/components/(playground)/playground-shell.tsx b/src/client/src/components/(playground)/playground-shell.tsx
+index 7f932a0..91836a5 100644
+--- a/src/client/src/components/(playground)/playground-shell.tsx
++++ b/src/client/src/components/(playground)/playground-shell.tsx
+@@ -1,4 +1,5 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ 
+ import type { ReactNode } from "react";
+ import Sidebar from "@/components/(playground)/sidebar";
+@@ -18,7 +19,7 @@ function PlaygroundShellFrame({ children }: { children: ReactNode }) {
+ 			<div className="flex shrink-0 border-b border-stone-200 dark:border-stone-800">
+ 				<div
+ 					className={cn(
+-						"relative shrink-0 border-r border-stone-200 dark:border-stone-800",
++						"dark relative -mb-px shrink-0 border-b border-r border-stone-800 bg-stone-950",
+ 						sidebarWidthClass
+ 					)}
+ 				>
+@@ -29,7 +30,7 @@ function PlaygroundShellFrame({ children }: { children: ReactNode }) {
+ 			<div className="flex min-h-0 flex-1">
+ 				<div
+ 					className={cn(
+-						"relative z-30 flex shrink-0 flex-col border-r border-stone-200 dark:border-stone-800",
++						"dark relative z-30 flex shrink-0 flex-col border-r border-stone-800 bg-stone-950",
+ 						sidebarWidthClass
+ 					)}
+ 				>
+diff --git a/src/client/src/components/(playground)/prompt-hub/usage.tsx b/src/client/src/components/(playground)/prompt-hub/usage.tsx
+index 21ad31b..a995218 100644
+--- a/src/client/src/components/(playground)/prompt-hub/usage.tsx
++++ b/src/client/src/components/(playground)/prompt-hub/usage.tsx
+@@ -1,19 +1,5 @@
+-import { Button } from "@/components/ui/button";
+-import getMessage from "@/constants/messages";
+-import documentationLinks from "@/constants/documentation-links";
+-import { BookText } from "lucide-react";
+-import Link from "next/link";
+-
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
++// The external documentation link is removed in the Conformance build.
+ export default function PromptUsage() {
+-	const m = getMessage();
+-	return (
+-		<div className="flex">
+-			<Link href={documentationLinks.promptHub} target="_blank" rel="noopener noreferrer">
+-				<Button variant="outline" className="flex gap-2 px-8 h-8 rounded-md font-normal text-stone-600">
+-					<BookText className="w-4 h-4" />
+-					{m.PROMPT_HUB_LEARN_MORE}
+-				</Button>
+-			</Link>
+-		</div>
+-	);
++	return null;
+ }
+diff --git a/src/client/src/components/(playground)/scanner/scanner-page.tsx b/src/client/src/components/(playground)/scanner/scanner-page.tsx
+index 82f467d..bd17deb 100644
+--- a/src/client/src/components/(playground)/scanner/scanner-page.tsx
++++ b/src/client/src/components/(playground)/scanner/scanner-page.tsx
+@@ -1,9 +1,10 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ 
+ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+ import { useSearchParams } from "next/navigation";
+ import Image from "next/image";
+-import { ChevronDown, Cable, ExternalLink, GitBranch, ListChecks, Play, RefreshCw, ScanSearch, Settings2 } from "lucide-react";
++import { ChevronDown, Cable, GitBranch, ListChecks, Play, RefreshCw, ScanSearch, Settings2 } from "lucide-react";
+ import { toast } from "sonner";
+ import FeatureAccess from "@/components/rbac/feature-access";
+ import FeaturePageHeader from "@/components/(playground)/feature-page-header";
+@@ -34,7 +35,6 @@ import {
+ } from "@/components/ui/select";
+ import { Skeleton } from "@/components/ui/skeleton";
+ import getMessage from "@/constants/messages";
+-import DOCUMENTATION_LINKS from "@/constants/documentation-links";
+ import { getCurrentProject, getCurrentProjectEnvironment } from "@/selectors/project";
+ import { useRootStore } from "@/store";
+ import { getRequestHeaders } from "@/utils/api";
+@@ -490,15 +490,7 @@ export default function ScannerPage() {
+ 													{messages.SCANNER_EMPTY_CONNECTORS_ACTION}
+ 												</Button>
+ 											</FeatureAccess>
+-											<a
+-												href={DOCUMENTATION_LINKS.scannerConnectors}
+-												target="_blank"
+-												rel="noreferrer noopener"
+-												className="inline-flex h-8 items-center gap-1.5 rounded-md border border-stone-200 px-2.5 text-xs font-medium text-stone-700 hover:bg-stone-50 dark:border-stone-800 dark:text-stone-300 dark:hover:bg-stone-900"
+-											>
+-												<ExternalLink className="size-3.5" />
+-												{messages.SCANNER_EMPTY_DOCS}
+-											</a>
++											
+ 										</div>
+ 									</div>
+ 								</section>
+diff --git a/src/client/src/components/(playground)/sidebar-brand.tsx b/src/client/src/components/(playground)/sidebar-brand.tsx
+index c608552..0c75f3c 100644
+--- a/src/client/src/components/(playground)/sidebar-brand.tsx
++++ b/src/client/src/components/(playground)/sidebar-brand.tsx
+@@ -1,12 +1,12 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ 
+-import Image from "next/image";
+ import { ChevronsLeft, ChevronsRight } from "lucide-react";
+ import { Button } from "@/components/ui/button";
+ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+ import { cn } from "@/lib/utils";
+ import version from "../../../package.json";
+-import logoImage from "../../../public/images/logo.png";
++import ConformanceMark from "./conformance-mark";
+ import {
+ 	playgroundTopBarClassName,
+ 	useSidebarLayout,
+@@ -40,24 +40,20 @@ export default function SidebarBrand() {
+ 					{isExpanded ? "Collapse sidebar" : "Expand sidebar"}
+ 				</TooltipContent>
+ 			</Tooltip>
+-			<Image
+-				className="size-9 shrink-0 object-contain"
+-				src={logoImage}
+-				alt="OpenLIT logo"
+-				priority
+-				width={36}
+-				height={36}
+-			/>
++			<ConformanceMark className="size-8 shrink-0" />
+ 			<div
+ 				className={cn(
+-					"flex min-w-0 flex-1 items-center gap-1.5 transition-opacity",
++					"flex min-w-0 flex-1 flex-col transition-opacity",
+ 					!isExpanded && "pointer-events-none invisible opacity-0"
+ 				)}
++				title={`Built on OpenLIT ${version.version}, Apache License 2.0`}
+ 			>
+-				<p className="truncate text-lg font-semibold text-stone-900 dark:text-white">
+-					OpenLIT
++				<p className="truncate text-[15px] font-semibold leading-tight text-stone-900 dark:text-white">
++					Conformance
++				</p>
++				<p className="truncate text-[11.5px] leading-tight text-stone-500 dark:text-stone-400">
++					Observability · OpenLIT {version.version}
+ 				</p>
+-				<p className="shrink-0 text-[10px] text-stone-500">v{version.version}</p>
+ 			</div>
+ 		</div>
+ 	);
+diff --git a/src/client/src/components/(playground)/sidebar/index.tsx b/src/client/src/components/(playground)/sidebar/index.tsx
+index 375aba2..4c3e084 100644
+--- a/src/client/src/components/(playground)/sidebar/index.tsx
++++ b/src/client/src/components/(playground)/sidebar/index.tsx
+@@ -1,7 +1,8 @@
+ "use client";
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ 
+ import Link from "next/link";
+-import { usePathname, useRouter, useSearchParams } from "next/navigation";
++import { usePathname, useSearchParams } from "next/navigation";
+ import { useEffect, useMemo, useState } from "react";
+ import {
+ 	ChevronRight,
+@@ -9,7 +10,6 @@ import {
+ 	Search,
+ 	X,
+ } from "lucide-react";
+-import Otter from "@/components/svg/otter";
+ import { Button } from "@/components/ui/button";
+ import {
+ 	Command,
+@@ -25,19 +25,14 @@ import { SIDEBAR_ITEMS } from "@/constants/sidebar";
+ import getMessage from "@/constants/messages";
+ import { useIsNavLinkLocked } from "@/features/nav-locks";
+ import { cn } from "@/lib/utils";
+-import { getCurrentUserId } from "@/selectors/user";
+-import { useRootStore } from "@/store";
+ import {
+ 	SidebarActionItem,
+ 	SidebarItemProps,
+ 	SidebarSection,
+ } from "@/types/sidebar";
+-import { useSidebarPreferences } from "@/utils/hooks/useSidebarPreferences";
+ import UserActions from "./user-actions";
+ import OtterSidebar from "./otter-sidebar";
+ import ThemeToggleSwitch from "./theme-switch";
+-import MyApps from "./my-apps";
+-import FounderCallCard from "./founder-call-card";
+ import { useSidebarLayout } from "../sidebar-layout-context";
+ 
+ const isActive = (pathname: string, item: SidebarActionItem, currentUrl: string) => {
+@@ -55,6 +50,7 @@ const isActive = (pathname: string, item: SidebarActionItem, currentUrl: string)
+ 		return pathname.startsWith("/organisation/projects");
+ 	}
+ 	if (item.link === "/dashboards") return pathname.startsWith("/dashboards") || pathname.startsWith("/d/");
++	if (item.link === "/costs") return pathname.startsWith("/costs") && !currentUrl.includes("tab=models");
+ 	if (item.link === "/dashboard") return pathname.startsWith("/dashboard") && !pathname.startsWith("/dashboards");
+ 	return pathname.startsWith(item.link);
+ };
+@@ -195,32 +191,16 @@ function SectionPanel({ section, pathname, currentUrl, onClose }: { section: Sid
+ 
+ export default function Sidebar() {
+ 	const pathname = usePathname();
+-	const router = useRouter();
+ 	const searchParams = useSearchParams();
+ 	const { isExpanded } = useSidebarLayout();
+ 	const [openSection, setOpenSection] = useState<SidebarSection | null>(null);
+ 	const [commandOpen, setCommandOpen] = useState(false);
+-	const userId = useRootStore(getCurrentUserId);
+-	const currentUrl = searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
++	// Query-based links (Models is /costs?tab=models) are only matched after hydration: the server
++	// render of a static page has no search params, and both renders must agree.
++	const [hydrated, setHydrated] = useState(false);
++	useEffect(() => setHydrated(true), []);
++	const currentUrl = hydrated && searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
+ 	const allItems = useMemo(() => flatItems(SIDEBAR_ITEMS), []);
+-	const appGroups = useMemo(() => {
+-		const section = SIDEBAR_ITEMS.find(
+-			(item): item is SidebarSection => item.type === "section" && Boolean(item.groups)
+-		);
+-		return section?.groups ?? [];
+-	}, []);
+-	const appsSectionIcon = useMemo(() => {
+-		const section = SIDEBAR_ITEMS.find(
+-			(item): item is SidebarSection => item.type === "section" && item.title === "Apps"
+-		);
+-		return section?.icon;
+-	}, []);
+-	const appItems = useMemo(
+-		() => appGroups.flatMap((group) => group.children).filter((item) => item.link && !item.target),
+-		[appGroups]
+-	);
+-	const myApps = useSidebarPreferences(userId);
+-	const { loaded: myAppsLoaded, show: showMyApp } = myApps;
+ 	const isOtterActive = pathname.startsWith("/chat");
+ 
+ 	useEffect(() => {
+@@ -235,13 +215,6 @@ export default function Sidebar() {
+ 		return () => window.removeEventListener("keydown", onKeyDown);
+ 	}, []);
+ 
+-	useEffect(() => {
+-		if (!myAppsLoaded) return;
+-		const visitedApp = [...appItems]
+-			.sort((a, b) => (b.link?.length || 0) - (a.link?.length || 0))
+-			.find((item) => isActive(pathname, item, currentUrl));
+-		if (visitedApp?.link) showMyApp(visitedApp.link);
+-	}, [appItems, pathname, currentUrl, myAppsLoaded, showMyApp]);
+ 
+ 	return (
+ 		<aside aria-label="Main navigation" className="relative flex h-full min-h-0 w-full flex-col bg-stone-50 dark:bg-stone-950">
+@@ -264,35 +237,17 @@ export default function Sidebar() {
+ 					</Button>
+ 				</div>
+ 
+-				{isExpanded && (
+-					<div className="mx-2 grid grid-cols-2 gap-1 rounded-lg border border-stone-200 bg-stone-100 p-1 dark:border-stone-800 dark:bg-stone-900">
+-						<Button variant="ghost" className={cn("h-8 rounded-md px-2 text-[13px] text-stone-600 hover:bg-white/70 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-stone-800/70 dark:hover:text-white", !openSection && !pathname.startsWith("/chat") && "bg-white text-stone-950 shadow-sm dark:bg-stone-800 dark:text-white")} onClick={() => { setOpenSection(null); router.push("/home"); }} aria-label="Browse">
+-							<span>Browse</span>
+-						</Button>
+-						<Link href="/chat" className={cn("flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-stone-600 hover:bg-white/70 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-stone-800/70 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-950 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-stone-300 dark:focus-visible:ring-offset-stone-950", !openSection && isOtterActive && "bg-white text-stone-950 shadow-sm dark:bg-stone-800 dark:text-white")}><Otter className="size-4 shrink-0" />Otter</Link>
+-					</div>
+-				)}
+-
+ 				{isOtterActive && isExpanded ? <div className="min-h-0 grow"><OtterSidebar /></div> : <nav className="scrollbar-hidden flex grow flex-col gap-1 overflow-y-auto px-2 py-2" aria-label="Product navigation">
+ 					<div className="flex flex-col w-full shrink-0">
+ 						{SIDEBAR_ITEMS.map((item) => <PrimaryItem key={item.type === "section" ? item.title : item.text} item={item} pathname={pathname} currentUrl={currentUrl} compact={!isExpanded} openSection={openSection?.title || null} setOpenSection={setOpenSection} />)}
+ 					</div>
+-					<MyApps
+-						groups={appGroups}
+-						icon={appsSectionIcon}
+-						preferences={myApps}
+-						compact={!isExpanded}
+-						isActive={(item) => !openSection && isActive(pathname, item, currentUrl)}
+-						onNavigate={() => setOpenSection(null)}
+-					/>
+ 				</nav>}
+-				<FounderCallCard />
+ 				<div className="border-t border-stone-200 p-2 dark:border-stone-800"><UserActions /></div>
+ 			</div>
+ 			{openSection && <SectionPanel section={openSection} pathname={pathname} currentUrl={currentUrl} onClose={() => setOpenSection(null)} />}
+ 
+ 			<CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
+-				<CommandInput placeholder="Search OpenLIT navigation..." />
++				<CommandInput placeholder="Search navigation..." />
+ 				<CommandList>
+ 					<CommandEmpty>No navigation items found.</CommandEmpty>
+ 					<CommandGroup heading="Navigation">
+diff --git a/src/client/src/components/(playground)/vault/usage.tsx b/src/client/src/components/(playground)/vault/usage.tsx
+index a72660f..c89b83e 100644
+--- a/src/client/src/components/(playground)/vault/usage.tsx
++++ b/src/client/src/components/(playground)/vault/usage.tsx
+@@ -1,17 +1,5 @@
+-import { Button } from "@/components/ui/button";
+-import documentationLinks from "@/constants/documentation-links";
+-import { BookText } from "lucide-react";
+-import Link from "next/link";
+-
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
++// The external documentation link is removed in the Conformance build.
+ export default function VaultUsage() {
+-	return (
+-		<div className="flex">
+-			<Link href={documentationLinks.vault} target="_blank" rel="noopener noreferrer">
+-				<Button variant="outline" className="flex gap-2 px-8 h-8 rounded-md font-normal text-stone-600">	
+-					<BookText className="w-4 h-4" />
+-					Learn more
+-				</Button>
+-			</Link>
+-		</div>
+-	);
++	return null;
+ }
+diff --git a/src/client/src/constants/messages/en.ts b/src/client/src/constants/messages/en.ts
+index d387d15..5a9376b 100644
+--- a/src/client/src/constants/messages/en.ts
++++ b/src/client/src/constants/messages/en.ts
+@@ -1,3 +1,4 @@
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ export const DATABASE_CONFIG_NOT_FOUND = "No database config present!";
+ export const UNAUTHORIZED_USER = "Unauthorized user!";
+ export const FORBIDDEN_ACTION = "You do not have permission to perform this action.";
+@@ -2037,15 +2038,15 @@ export const CONTEXT_CONTENT_REQUIRED = "Context content is required!";
+ 
+ // Onboarding
+ export const ONBOARDING = "Onboarding";
+-export const ONBOARDING_WELCOME = "Welcome to OpenLIT";
++export const ONBOARDING_WELCOME = "Welcome to Conformance Observability";
+ export const ONBOARDING_SUBTITLE = "Let's get you set up with an organisation";
+ export const ONBOARDING_CREATE_DESCRIPTION = "Create a new organisation to get started";
+ export const ONBOARDING_SKIP = "Skip for now (create a Personal organisation)";
+ export const PERSONAL_ORGANISATION = "Personal";
+ 
+ // Auth
+-export const AUTH_WELCOME = "Welcome to OpenLIT";
+-export const AUTH_SUBTITLE = "Open source Agent Harness Engineering platform";
++export const AUTH_WELCOME = "Welcome to Conformance Observability";
++export const AUTH_SUBTITLE = "Traces, cost, models and evaluations for every AI tool in the company";
+ export const TALK_TO_FOUNDER = "Talk to founder";
+ export const TALK_TO_FOUNDER_HINT = "Schedule a 30-minute call";
+ export const AUTH_SIGNING_IN = "Signing in...";
+@@ -2064,7 +2065,7 @@ export const AUTH_NO_ACCOUNT = "Don't have an account?";
+ export const AUTH_HAVE_ACCOUNT = "Already have an account?";
+ export const AUTH_GITHUB = "Github";
+ export const AUTH_DOCUMENTATION = "Documentation";
+-export const AUTH_FOOTER = "Open source, built on OpenTelemetry";
++export const AUTH_FOOTER = "Built on OpenLIT and OpenTelemetry";
+ export const AUTH_ERROR_ACCESS_DENIED = "Access denied for this account.";
+ export const AUTH_ERROR_TRY_DIFFERENT = "Try signing with a different account.";
+ export const AUTH_ERROR_CONFIRM_IDENTITY = "To confirm your identity, sign in with the same account you used originally.";
+diff --git a/src/client/src/constants/sidebar.tsx b/src/client/src/constants/sidebar.tsx
+index 9eef980..956f51f 100644
+--- a/src/client/src/constants/sidebar.tsx
++++ b/src/client/src/constants/sidebar.tsx
+@@ -1,3 +1,4 @@
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ import { getEnterpriseSidebarItems } from "@/features/sidebar";
+ import getMessage from "@/constants/messages";
+ import { SidebarItemProps } from "@/types/sidebar";
+@@ -6,17 +7,18 @@ import {
+ 	Cable,
+ 	BookKey,
+ 	BookOpen,
+-	BookText,
+ 	Bot,
+ 	Boxes,
+ 	BrainCircuit,
+ 	Building2,
+ 	CircleDollarSign,
+ 	Component,
++	Cpu,
+ 	FolderKanban,
+ 	Home,
+ 	Key,
+ 	LayoutDashboard,
++	MessageSquare,
+ 	MonitorCog,
+ 	MonitorPlay,
+ 	SettingsIcon,
+@@ -24,19 +26,52 @@ import {
+ 	User,
+ 	ScanSearch,
+ 	BellRing,
++	ShieldCheck,
+ } from "lucide-react";
+ 
+ export const ICON_CLASSES = "flex-shrink-0 size-4";
+ 
+ const m = getMessage();
+ 
++// Conformance layout: the features people use every day sit at the top level; the rest of
++// OpenLIT stays one click away under "More tools". External documentation links are removed.
+ export const SIDEBAR_ITEMS: SidebarItemProps[] = [
+ 	{
+ 		icon: <Home className={ICON_CLASSES} />,
+-		text: "Home",
++		text: "Overview",
+ 		link: "/home",
+ 		type: "action",
+ 	},
++	{
++		icon: <Activity className={ICON_CLASSES} />,
++		text: "Traces",
++		link: "/telemetry",
++		type: "action",
++	},
++	{
++		icon: <CircleDollarSign className={ICON_CLASSES} />,
++		text: m.COSTS_TITLE,
++		link: "/costs",
++		type: "action",
++	},
++	{
++		icon: <Cpu className={ICON_CLASSES} />,
++		text: "Models",
++		link: "/costs?tab=models",
++		type: "action",
++	},
++	{
++		icon: <MonitorCog className={ICON_CLASSES} />,
++		text: m.FEATURE_EVALS,
++		link: "/evaluations",
++		type: "action",
++	},
++	{
++		icon: <BellRing className={ICON_CLASSES} />,
++		text: m.ALERTING_TITLE,
++		link: "/alerts",
++		type: "action",
++	},
+ 	{
+ 		icon: <LayoutDashboard className={ICON_CLASSES} />,
+ 		text: "Dashboards",
+@@ -44,19 +79,20 @@ export const SIDEBAR_ITEMS: SidebarItemProps[] = [
+ 		type: "action",
+ 	},
+ 	{
+-		title: "Apps",
++		icon: <ShieldCheck className={ICON_CLASSES} />,
++		text: "AI governance",
++		link: "/conformance",
++		target: "_blank",
++		type: "action",
++	},
++	{
++		title: "More tools",
+ 		type: "section",
+ 		icon: <Boxes className={ICON_CLASSES} />,
+ 		groups: [
+ 			{
+ 				title: m.SIDEBAR_MONITOR,
+ 				children: [
+-					{
+-						icon: <Activity className={ICON_CLASSES} />,
+-						text: "Telemetry",
+-						link: "/telemetry",
+-						type: "action",
+-					},
+ 					...getEnterpriseSidebarItems("monitoring", ICON_CLASSES),
+ 					{
+ 						icon: <Bot className={ICON_CLASSES} />,
+@@ -64,29 +100,17 @@ export const SIDEBAR_ITEMS: SidebarItemProps[] = [
+ 						link: "/agents",
+ 						type: "action",
+ 					},
+-					{
+-						icon: <MonitorCog className={ICON_CLASSES} />,
+-						text: m.FEATURE_EVALS,
+-						link: "/evaluations",
+-						type: "action",
+-					},
+-					{
+-						icon: <CircleDollarSign className={ICON_CLASSES} />,
+-						text: m.COSTS_TITLE,
+-						link: "/costs",
+-						type: "action",
+-					},
+-					{
+-						icon: <BellRing className={ICON_CLASSES} />,
+-						text: m.ALERTING_TITLE,
+-						link: "/alerts",
+-						type: "action",
+-					},
+ 				],
+ 			},
+ 			{
+ 				title: m.SIDEBAR_DEVELOP,
+ 				children: [
++					{
++						icon: <MessageSquare className={ICON_CLASSES} />,
++						text: "Assistant",
++						link: "/chat",
++						type: "action",
++					},
+ 					{
+ 						icon: <Component className={ICON_CLASSES} />,
+ 						text: "Prompt Hub",
+@@ -184,11 +208,4 @@ export const SIDEBAR_ITEMS: SidebarItemProps[] = [
+ 			...getEnterpriseSidebarItems("settings", ICON_CLASSES),
+ 		],
+ 	},
+-	{
+-		text: "Documentation",
+-		link: "https://docs.openlit.io/",
+-		target: "_blank",
+-		icon: <BookText className={ICON_CLASSES} />,
+-		type: "action",
+-	},
+ ];
+diff --git a/src/client/src/lib/platform/chat/schema-context.ts b/src/client/src/lib/platform/chat/schema-context.ts
+index 7950368..14b71a0 100644
+--- a/src/client/src/lib/platform/chat/schema-context.ts
++++ b/src/client/src/lib/platform/chat/schema-context.ts
+@@ -1,3 +1,4 @@
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ export function getChatSystemPrompt(): string {
+ 	return `You are an AI assistant for OpenLIT, an OpenTelemetry-native observability platform. You have two capabilities:
+ 
+@@ -135,7 +136,7 @@ The \`properties\` object tells the widget renderer WHICH columns from the query
+ 
+ Example — query returns \`{ total_cost: 42.5, rate: 12.3 }\`:
+ \`\`\`
+-"properties": { "value": "0.total_cost", "prefix": "$", "color": "#F36C06", "trend": "0.rate", "trendSuffix": "%" }
++"properties": { "value": "0.total_cost", "prefix": "$", "color": "#0f9488", "trend": "0.rate", "trendSuffix": "%" }
+ \`\`\`
+ 
+ **BAR_CHART** — Horizontal/vertical bars.
+@@ -145,7 +146,7 @@ Example — query returns \`{ total_cost: 42.5, rate: 12.3 }\`:
+ 
+ Example — query returns \`[{ model: "gpt-4o", model_count: 150 }, ...]\`:
+ \`\`\`
+-"properties": { "xAxis": "model", "yAxis": "model_count", "color": "#F36C06" }
++"properties": { "xAxis": "model", "yAxis": "model_count", "color": "#0f9488" }
+ \`\`\`
+ 
+ **LINE_CHART** — Time series line.
+@@ -155,7 +156,7 @@ Example — query returns \`[{ model: "gpt-4o", model_count: 150 }, ...]\`:
+ 
+ Example — query returns \`[{ request_time: "2025/06/16 10:00", total: 42 }, ...]\`:
+ \`\`\`
+-"properties": { "xAxis": "request_time", "yAxis": "total", "color": "#F36C06" }
++"properties": { "xAxis": "request_time", "yAxis": "total", "color": "#0f9488" }
+ \`\`\`
+ 
+ **PIE_CHART** — Distribution pie/donut.
+@@ -165,7 +166,7 @@ Example — query returns \`[{ request_time: "2025/06/16 10:00", total: 42 }, ..
+ 
+ Example — query returns \`[{ provider: "openai", count: 500 }, ...]\`:
+ \`\`\`
+-"properties": { "labelPath": "provider", "valuePath": "count", "color": "#F36C06" }
++"properties": { "labelPath": "provider", "valuePath": "count", "color": "#0f9488" }
+ \`\`\`
+ 
+ **AREA_CHART** — Stacked/multi-series area chart.
+@@ -175,12 +176,12 @@ Example — query returns \`[{ provider: "openai", count: 500 }, ...]\`:
+ 
+ Example — query returns \`[{ request_time: "...", prompt_tokens: 100, completion_tokens: 50 }, ...]\`:
+ \`\`\`
+-"properties": { "xAxis": "request_time", "yAxis": "total_tokens", "yAxes": [{"key": "prompt_tokens", "color": "#10b981"}, {"key": "completion_tokens", "color": "#F36C06"}] }
++"properties": { "xAxis": "request_time", "yAxis": "total_tokens", "yAxes": [{"key": "prompt_tokens", "color": "#10b981"}, {"key": "completion_tokens", "color": "#0f9488"}] }
+ \`\`\`
+ 
+ **TABLE** — Raw data table. No column mapping needed, all query columns are shown.
+ \`\`\`
+-"properties": { "color": "#F36C06" }
++"properties": { "color": "#0f9488" }
+ \`\`\`
+ 
+ ### Layout grid
+diff --git a/src/client/styles/colors.ts b/src/client/styles/colors.ts
+index 488a6da..e6ddbfd 100644
+--- a/src/client/styles/colors.ts
++++ b/src/client/styles/colors.ts
+@@ -1,6 +1,7 @@
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ export const COLORS = {
+-	primary: "#F36C06",
+-	secondary: "#FFF4D8",
++	primary: "#0c6b66",
++	secondary: "#e3f1ef",
+ 	white: "#F9F9F9",
+ 	error: "#ED474A",
+ 	success: "#8DA750",
+diff --git a/src/client/tailwind.config.ts b/src/client/tailwind.config.ts
+index a925f2d..e48184f 100644
+--- a/src/client/tailwind.config.ts
++++ b/src/client/tailwind.config.ts
+@@ -1,3 +1,4 @@
++// Modified for Conformance (deploy/openlit/conformance.patch in the Conformance repository). Original: OpenLIT 2.2.0, Apache License 2.0.
+ import type { Config } from "tailwindcss";
+ import { COLORS } from "./styles/colors";
+ 
+@@ -21,6 +22,19 @@ const config = {
+ 		extend: {
+ 			colors: {
+ 				...COLORS,
++				// Conformance theme: cool neutrals and the teal accent family in place of stone and orange.
++				stone: {
++					50: "#f3f4f6", 100: "#eceef1", 200: "#e2e5e9", 300: "#cdd2d8", 400: "#9aa1ab", 500: "#6b727c",
++					600: "#4b525c", 700: "#363c44", 800: "#232830", 900: "#16191d", 950: "#0d0f12",
++				},
++				orange: {
++					50: "#effaf8", 100: "#e3f1ef", 200: "#bfe3dd", 300: "#8fd0c6", 400: "#5cc8b8", 500: "#0f9488",
++					600: "#0c6b66", 700: "#0a5c57", 800: "#09524e", 900: "#0a3f3c", 950: "#062a28",
++				},
++			},
++			fontFamily: {
++				sans: ["var(--font-plex)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
++				mono: ["var(--font-plex-mono)", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+ 			},
+ 			boxShadow: {
+         'inset-card': 'oklch(92.3% 0.003 48.717) 0px 3px 12px inset',

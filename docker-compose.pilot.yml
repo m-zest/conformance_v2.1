@@ -16,6 +16,8 @@ services:
       M365_COPILOT_MODE: ${M365_COPILOT_MODE:-disabled}
       GITHUB_COPILOT_MODE: ${GITHUB_COPILOT_MODE:-disabled}
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      OTEL_DEPLOYMENT_ENVIRONMENT: ${OTEL_DEPLOYMENT_ENVIRONMENT:-production}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
 
   simulator:
     profiles: ["demo"]

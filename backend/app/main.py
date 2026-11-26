@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -11,7 +12,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import delete, text
 
 from . import bootstrap
-from .api import admin, auth, copilot, insights, intake, inventory
+from .api import admin, auth, copilot, insights, intake, inventory, portal
 from .config import VERSION, settings
 from .connectors.scheduler import scheduler
 from .db import SessionLocal, engine as db_engine, init_models, utcnow
@@ -21,11 +22,28 @@ from .gateway.proxy import gateway
 from .gateway.routes import router as gateway_router
 from .models import Finding, Notification, RequestLog, SeenFingerprint
 from .recorder import recorder
+from .telemetry import telemetry
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {"time": self.formatTime(record, "%Y-%m-%dT%H:%M:%S"), "level": record.levelname,
+                 "logger": record.name, "message": record.getMessage()}
+        if record.exc_info:
+            entry["exception"] = self.formatException(record.exc_info)
+        return json.dumps(entry, ensure_ascii=False)
+
+
+if settings.log_format == "json":
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(JsonFormatter())
+    logging.basicConfig(level=settings.log_level, handlers=[_handler], force=True)
+else:
+    logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("conformance")
 for noisy in ("httpx", "httpcore", "presidio-analyzer"):   # per-request lines and model label warnings
     logging.getLogger(noisy).setLevel(logging.WARNING if noisy != "presidio-analyzer" else logging.ERROR)
+# Undelivered traces are queued and retried (see telemetry.py); the status shows in Settings.
+logging.getLogger("opentelemetry.exporter.otlp.proto.http.trace_exporter").setLevel(logging.CRITICAL)
 
 
 async def _maintenance() -> None:
@@ -51,7 +69,9 @@ async def _maintenance() -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    await init_models()
+    added = await init_models()
+    if added:
+        log.info("database schema updated, added columns: %s", ", ".join(added))
     await bootstrap.run()
     recorder.start()
     if settings.demo_mode and settings.demo_seed:
@@ -63,6 +83,9 @@ async def lifespan(_: FastAPI):
     if settings.demo_mode:
         from .demo.inventory_seed import seed_inventory
         await seed_inventory()
+    elif settings.starter_data:
+        from .demo import starter
+        await starter.load()
     scheduler.start()
     maintenance = asyncio.create_task(_maintenance(), name="maintenance")
     if settings.using_default_admin_password:
@@ -72,6 +95,7 @@ async def lifespan(_: FastAPI):
     maintenance.cancel()
     await scheduler.stop()
     await recorder.stop()
+    telemetry.shutdown()
     await gateway.close()
     await detection.guard.close()
     await db_engine.dispose()
@@ -86,6 +110,7 @@ app.include_router(admin.router)
 app.include_router(copilot.router)
 app.include_router(inventory.router)
 app.include_router(intake.router)
+app.include_router(portal.router)
 
 
 @app.get("/healthz", include_in_schema=False)

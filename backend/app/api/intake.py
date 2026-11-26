@@ -1,7 +1,9 @@
 """Public request form: employees submit an AI tool or use case for review without a dashboard account.
 
 Submissions become use cases in the AI inventory with a pending review for every team.
-The submitter receives a reference and can check the review status with it and their email address.
+The submitter receives a reference and a private link. The link shows what they submitted, each
+team's status, the notes and comments the teams chose to share, and lets them reply. The older
+lookup with reference and email address still works and shows the status only.
 
 The form is not behind a login, so it is rate limited per address and carries a hidden
 honeypot field. Identity in a submission is self-declared. In production publish the form
@@ -20,13 +22,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import notifications
+from .. import links, notifications
 from ..config import settings
 from ..db import get_session
-from ..models import UseCase
+from ..models import Reviewer, UseCase, UseCaseComment
 from .common import iso
-from .inventory import (AUDIENCES, DATA_CATEGORIES, DECISION_LABELS, REVIEW_STATUSES, _ensure_reviews, decision,
-                        register, teams)
+from .inventory import (AUDIENCES, DATA_CATEGORIES, DECISION_LABELS, REVIEW_STATUSES, STAGES, _ensure_reviews,
+                        add_comment, comment_shared, decision, note_shared, register, teams)
+from .portal import bearer, client_address, failures
 
 log = logging.getLogger("conformance.intake")
 router = APIRouter(prefix="/api/intake", tags=["intake"])
@@ -134,7 +137,21 @@ async def submit(body: IntakeBody, request: Request, session: AsyncSession = Dep
             "severity": "high" if flags else "medium", "user": body.requester_name.strip(), "tool": u.name,
             "source": "request_form", "url": f"{settings.dashboard_url}/inventory?id={u.id}"},
             event="inventory.requested"))
-    return {"ref": u.ref, "name": u.name, "teams": teams()}
+
+    link = links.requester_link(u.id, u.ref)
+    if notifications.email_enabled():
+        asyncio.create_task(notifications.email([email], f"Your AI request {u.ref} was received", (
+            f"Hello {body.requester_name.strip()},\n\nYour request \"{u.name}\" ({u.ref}) was received and sent to "
+            f"{', '.join(teams())} for review.\n\nFollow the review, read the teams' notes and reply at your "
+            f"private link:\n{link}\n\nKeep this link to yourself. Anyone with it can see the request.\n")))
+        reviewers = (await session.execute(select(Reviewer).where(Reviewer.revoked_at.is_(None)))).scalars().all()
+        for r in reviewers:
+            if r.team in teams():
+                asyncio.create_task(notifications.email([r.email], f"New AI request {u.ref} waits for {r.team}", (
+                    f"Hello {r.name},\n\n{summary}\n\nOpen your review page to read it and record the "
+                    f"{r.team} decision:\n{links.reviewer_link(r.id, r.link_version)}\n")))
+    return {"ref": u.ref, "name": u.name, "teams": teams(), "link": link,
+            "emailed": notifications.email_enabled()}
 
 
 @router.get("/status")
@@ -160,3 +177,85 @@ async def status(ref: str, email: str, request: Request, session: AsyncSession =
                      # Notes are shared only when the requester has to act on them.
                      "note": r.note if r.status in ("changes_requested", "rejected") else ""} for r in reviews],
     }
+
+
+# ------------------------------------------------------------------ the requester's private link
+
+async def _requester_case(request: Request, session: AsyncSession) -> UseCase:
+    address = client_address(request)
+    if failures.blocked(address):
+        raise HTTPException(429, "Too many attempts with invalid links. Try again in a few minutes.")
+    token = bearer(request)
+    parsed = links.parse(token, "q")
+    u = None
+    if parsed:
+        u = (await session.execute(select(UseCase).where(UseCase.id == parsed[0]))).scalar_one_or_none()
+    if u is None or not links.matches(token, links.requester_token(u.id, u.ref)):
+        failures.fail(address)
+        raise HTTPException(401, "This link is not valid. Use the link from your confirmation, or ask the AI "
+                                 "governance team for it.")
+    return u
+
+
+async def _track(session: AsyncSession, u: UseCase) -> dict:
+    reviews = (await _ensure_reviews(session, [u.id]))[u.id]
+    overall = decision([r.status for r in reviews])
+    comments = (await session.execute(select(UseCaseComment).where(UseCaseComment.use_case_id == u.id)
+                                      .order_by(UseCaseComment.ts, UseCaseComment.id))).scalars().all()
+    updates = []
+    for c in comments:
+        if c.kind == "decision":
+            # The decision itself is always visible; the note only when the team shared it.
+            text = c.text if c.shared else c.text.split(". ", 1)[0].rstrip(".") + "."
+            prefix = f"{c.team}: "
+            text = text[len(prefix):] if c.team and text.startswith(prefix) else text
+            updates.append({"ts": iso(c.ts), "kind": "decision", "who": f"{c.team} team", "text": text})
+        elif c.kind == "requester":
+            updates.append({"ts": iso(c.ts), "kind": "requester", "who": "You", "text": c.text})
+        elif c.kind == "comment" and comment_shared(c):
+            updates.append({"ts": iso(c.ts), "kind": "comment",
+                            "who": f"{c.team} team" if c.team else "AI governance team", "text": c.text})
+    return {
+        "ref": u.ref, "name": u.name, "submitted_at": iso(u.created_at), "updated_at": iso(u.updated_at),
+        "decision": overall, "decision_label": DECISION_LABELS[overall], "company": settings.company_name,
+        "details": {
+            "requester": u.owner_name, "email": u.owner_email, "department": u.department, "purpose": u.purpose,
+            "ai_system": u.ai_system, "vendor": u.vendor, "stage": STAGES.get(u.stage, u.stage),
+            "audience": AUDIENCES.get(u.audience, u.audience),
+            "data_categories": [DATA_CATEGORIES.get(c, c) for c in u.data_categories or []],
+            "pii_details": u.pii_details, "automated_decisions": u.automated_decisions,
+            "expected_users": u.expected_users, "human_oversight": u.human_oversight,
+        },
+        "reviews": [{"team": r.team, "status": r.status, "status_label": REVIEW_STATUSES[r.status],
+                     "decided_at": iso(r.decided_at), "note": r.note if note_shared(r) else ""} for r in reviews],
+        "updates": updates,
+    }
+
+
+@router.get("/track")
+async def track(request: Request, session: AsyncSession = Depends(get_session)):
+    """Everything the requester may see about their request. Needs the private link's token."""
+    _require_enabled()
+    return await _track(session, await _requester_case(request, session))
+
+
+class ReplyBody(BaseModel):
+    text: str = Field(min_length=2, max_length=5000)
+
+
+@router.post("/track/reply")
+async def reply(body: ReplyBody, request: Request, session: AsyncSession = Depends(get_session)):
+    """The requester answers the teams, for example after changes were requested."""
+    _require_enabled()
+    u = await _requester_case(request, session)
+    if not rate_limit.allow("reply:" + u.id, 30):
+        raise HTTPException(429, "Too many replies. Try again later.")
+    await add_comment(session, u, body.text, f"{u.owner_name or u.owner_email} (requester)", kind="requester")
+    await session.commit()
+    if any(c["configured"] for c in notifications.channels()):
+        asyncio.create_task(notifications.send({
+            "id": u.id, "title": f"Reply from the requester of {u.ref}",
+            "summary": f"{u.owner_name or u.owner_email} replied on \"{u.name}\".", "severity": "low",
+            "user": u.owner_name, "tool": u.name, "source": "request_form",
+            "url": f"{settings.dashboard_url}/inventory?id={u.id}"}, event="inventory.reply"))
+    return await _track(session, u)

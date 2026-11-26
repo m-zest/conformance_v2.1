@@ -20,6 +20,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from demo import synth
@@ -27,12 +28,21 @@ from demo import synth
 GATEWAY_URL = os.getenv("GATEWAY_URL", "http://gateway:8000").rstrip("/")
 GATEWAY_KEY = os.getenv("GATEWAY_KEY", "")
 MODEL = os.getenv("MODEL", "simulator-small")
+# Sent first in every conversation. Empty disables it.
+SYSTEM_PROMPT = os.getenv("CHATBOT_SYSTEM_PROMPT", (
+    "You are the company's internal AI assistant. Answer clearly and briefly. Some values in the user's "
+    "message may have been replaced by placeholders such as [IBAN_1] by the company's AI gateway; keep the "
+    "placeholders as they are and do not ask for the original values."))
 DASHBOARD_URL = os.getenv("DASHBOARD_URL", "http://localhost:8080")
 STATIC = Path(__file__).parent / "static"
 
 app = FastAPI(title="Internal Assistant (sample tool)", docs_url=None, redoc_url=None)
-ROSTER = {u["email"]: u for u in synth.load_roster()["users"]}
+# Who can be selected under "Signed in as": the demo company, or the four people of a live installation.
+_PEOPLE = (synth.load_starter(os.getenv("COMPANY_DOMAIN", ""))["users"] if os.getenv("CHATBOT_ROSTER", "demo") == "starter"
+           else synth.load_roster()["users"])
+ROSTER = {u["email"]: u for u in _PEOPLE}
 client = httpx.AsyncClient(timeout=httpx.Timeout(120, connect=10))
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 class ChatBody(BaseModel):
@@ -69,7 +79,10 @@ async def chat(body: ChatBody, request: Request):
         "Authorization": f"Bearer {GATEWAY_KEY}",
         "X-End-User": user["email"], "X-End-User-Name": user["name"], "X-End-User-Team": user["team"],
     }
-    payload = {"model": MODEL, "stream": True, "messages": body.messages}
+    messages = [m for m in body.messages if m.get("role") in ("user", "assistant")]
+    if SYSTEM_PROMPT:
+        messages = [{"role": "system", "content": SYSTEM_PROMPT}, *messages]
+    payload = {"model": MODEL, "stream": True, "messages": messages}
 
     async def relay():
         try:

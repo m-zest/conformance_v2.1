@@ -37,13 +37,15 @@ class Settings:
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.database_url = _str("DATABASE_URL", f"sqlite+aiosqlite:///{self.data_dir / 'conformance.db'}")
         self.secret_key = self._load_secret()
+        self.log_format = _str("LOG_FORMAT", "text")   # text | json
+        self.log_level = _str("LOG_LEVEL", "INFO").upper()
 
         # Dashboard access
         self.admin_email = _str("ADMIN_EMAIL", "admin@meridian.example").lower()
         self.admin_password = _str("ADMIN_PASSWORD", DEFAULT_ADMIN_PASSWORD)
         self.session_hours = _int("SESSION_HOURS", 8)
-        self.cookie_secure = _bool("COOKIE_SECURE", False)
         self.dashboard_url = _str("DASHBOARD_URL", "http://localhost:8080").rstrip("/")
+        self.cookie_secure = _bool("COOKIE_SECURE", self.dashboard_url.startswith("https://"))
         self.gateway_public_url = _str("GATEWAY_PUBLIC_URL", "http://localhost:8000").rstrip("/")
 
         # Upstream model providers
@@ -93,6 +95,15 @@ class Settings:
         self.signing_audience = _str("SIGNING_AUDIENCE", "llm-upstream")
         self.signing_ttl = _int("SIGNING_TTL_SECONDS", 120)
 
+        # OpenTelemetry export (OpenLIT or any OTLP backend)
+        self.otel_endpoint = _str("OTEL_EXPORTER_OTLP_ENDPOINT").rstrip("/")
+        self.otel_headers = dict(
+            part.split("=", 1) for part in _str("OTEL_EXPORTER_OTLP_HEADERS").split(",") if "=" in part)
+        self.otel_environment = _str("OTEL_DEPLOYMENT_ENVIRONMENT", "production")
+        self.otel_export_content = _str("OTEL_EXPORT_CONTENT", "redacted")   # redacted | none
+        self.otel_export_user = _str("OTEL_EXPORT_USER", "id")               # id | email | none
+        self.openlit_url = _str("OPENLIT_URL").rstrip("/")
+
         # Alert notifications
         self.notify_min_severity = _str("NOTIFY_MIN_SEVERITY", "high")
         self.slack_webhook_url = _str("SLACK_WEBHOOK_URL")
@@ -129,6 +140,9 @@ class Settings:
         self.demo_seed = _bool("DEMO_SEED", False)
         self.demo_seed_days = _int("DEMO_SEED_DAYS", 14)
         self.demo_app_key = _str("DEMO_APP_KEY")
+        # Live installation: starter people, tools and AI inventory from demo/starter.json, no synthetic history.
+        self.starter_data = _bool("STARTER_DATA", False)
+        self.company_domain = _str("COMPANY_DOMAIN", "").lower()
         self.pricing_path = _str("PRICING_PATH")
 
         # AI inventory: the teams that review every AI use case

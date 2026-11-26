@@ -25,6 +25,7 @@ from .detection.model import Finding as Detected
 from .models import AlertRule, Finding, RequestLog, SeenFingerprint, User, new_id
 from .policy import PolicyView, apply_policy
 from .pricing import estimate_cost
+from .telemetry import telemetry
 
 log = logging.getLogger("conformance.recorder")
 
@@ -58,6 +59,10 @@ class Record:
     upstream_ms: float = 0.0
     upstream_status: int | None = None
     token_jti: str | None = None
+    app_slug: str = ""
+    span: object | None = None
+    trace_id: str | None = None
+    span_id: str | None = None
     error: str | None = None
     guard_task: asyncio.Task | None = None
 
@@ -198,6 +203,7 @@ class Recorder:
                         response_sha256=hashlib.sha256(rec.response_text.encode()).hexdigest() if rec.response_text else "",
                         policy_id=rec.policy.id, policy_version=rec.policy.version, token_jti=rec.token_jti,
                         error=rec.error)
+                    telemetry.finish(rec, row, rec.app_slug or rec.app_name)
                     session.add(row)
                     await session.flush()   # the request row must exist before its findings
                     rows = [Finding(request_id=rec.id, ts=rec.ts, user_id=rec.user_id, app_id=rec.app_id,

@@ -1,7 +1,7 @@
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, Check, CircleAlert, CircleCheck, Eye, EyeOff, Info,
+  AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, Check, CircleAlert, CircleCheck, Copy, Eye, EyeOff, Info,
   ScanSearch, X,
 } from "lucide-react";
 import { initials, titleCase } from "../format";
@@ -56,7 +56,14 @@ export function Card(props: { title?: ReactNode; sub?: ReactNode; actions?: Reac
   );
 }
 
-export function Stat(props: { label: string; value: ReactNode; delta?: number | null; upIsGood?: boolean; foot?: ReactNode; icon?: ReactNode }) {
+/** 12.3% below 100, 437% below 1000, then as a multiple (15x) so the figure stays short. */
+function formatDelta(delta: number): string {
+  const abs = Math.abs(delta);
+  if (delta >= 1000) return `${Math.round(delta / 100 + 1)}x`;
+  return abs >= 100 ? `${Math.round(abs).toLocaleString("en-US")}%` : `${abs.toFixed(1)}%`;
+}
+
+export function Stat(props: { label: string; value: ReactNode; delta?: number | null; upIsGood?: boolean; foot?: ReactNode; icon?: ReactNode; to?: string }) {
   const { delta } = props;
   let deltaNode: ReactNode = null;
   if (delta != null) {
@@ -65,20 +72,23 @@ export function Stat(props: { label: string; value: ReactNode; delta?: number | 
     deltaNode = (
       <span className={`delta ${tone}`}>
         {delta !== 0 && (up ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />)}
-        {Math.abs(delta).toFixed(1)}%
+        {formatDelta(delta)}
       </span>
     );
   }
-  return (
-    <div className="card stat">
+  const body = (
+    <>
       <div className="stat-label">{props.icon}{props.label}</div>
       <div className="stat-value">{props.value}</div>
       <div className="stat-foot">
         {deltaNode}
         {props.foot ?? (deltaNode && <span>vs prior period</span>)}
       </div>
-    </div>
+    </>
   );
+  return props.to
+    ? <Link className="stat stat-link" to={props.to} title={`Show ${props.label.toLowerCase()} in Activity`}>{body}</Link>
+    : <div className="stat">{body}</div>;
 }
 
 const SEVERITY_ICON: Record<string, ReactNode> = {
@@ -222,4 +232,26 @@ export function Field(props: { label: ReactNode; hint?: string; children: ReactN
 export function SourceLabel({ source }: { source: string }) {
   const label = source === "gateway" ? "Gateway" : source === "m365_copilot" ? "Microsoft 365 Copilot" : source === "github_copilot" ? "GitHub Copilot" : source;
   return <span className="chip">{label}</span>;
+}
+
+/** A link shown in a read-only field with a copy button. Falls back to selecting the text where the clipboard API is not available (plain HTTP). */
+export function CopyField({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      ref.current?.select();
+      document.execCommand("copy");
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+  return (
+    <div className="copy-field">
+      <input ref={ref} className="input mono" readOnly value={value} aria-label={label} onFocus={(e) => e.currentTarget.select()} />
+      <button className="btn" type="button" onClick={copy}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy"}</button>
+    </div>
+  );
 }

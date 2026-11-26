@@ -7,9 +7,9 @@ Everything runs in Docker. This guide covers a first trial on a laptop, a pilot 
 | | Minimum |
 |---|---|
 | Docker Engine with the Compose plugin | Compose 2.24 or newer (`docker compose version`) |
-| Memory | 4 GB free. Add 4 GB if you enable the guard model |
-| Disk | 3 GB for images, plus the database |
-| Network during the build | Access to Docker Hub, PyPI, npm and GitHub releases (for the language model) |
+| Memory | 6 GB free (about 1.5 GB of it for OpenLIT). Add 4 GB if you enable the guard model |
+| Disk | 8 GB for images, plus the databases |
+| Network during the build | Access to Docker Hub, GitHub Container Registry (OpenLIT image), github.com (OpenLIT source), PyPI, npm and GitHub releases (for the language model) |
 | Network at run time | The gateway must reach your model provider and, for live connectors, Microsoft Graph and the GitHub API |
 
 Linux, macOS and Windows with WSL 2 all work.
@@ -23,19 +23,21 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Wait until `gateway` shows `healthy`. The first start creates the database, the administrator account, the sample tools and two weeks of synthetic activity.
+Wait until `gateway` and `openlit` show `healthy`. The first build takes 10 to 15 minutes, most of it for the Conformance build of OpenLIT (see [OBSERVABILITY.md](OBSERVABILITY.md#the-conformance-build-of-openlit)). The first start then creates the database, the administrator account, the sample tools and two weeks of synthetic activity, and sends that activity to OpenLIT.
 
 | Service | Address | Purpose |
 |---|---|---|
-| `dashboard` | http://localhost:8080 | Web interface |
-| `gateway` | http://localhost:8000 | API endpoint for AI tools, and the dashboard API |
+| `dashboard` | http://localhost:8080 | Conformance console, and the request form at `/request` |
+| `gateway` | http://localhost:8000 | API endpoint for AI tools, and the console API |
+| `openlit` | http://localhost:3000, OTLP on 4317 and 4318 | Traces, cost and evaluations |
 | `demo-app` | http://localhost:8090 | Sample internal tool |
 | `simulator` | http://localhost:9000 | Mock model provider and vendor APIs |
-| `postgres` | internal only | Database |
+| `postgres` | internal only | Conformance database |
+| `clickhouse`, `nats` | internal only | OpenLIT's trace store and message bus |
 
-Sign in to the dashboard with `admin@meridian.example` and the password `ChangeMe-Pilot-2026`.
+Sign in to the console with `admin@meridian.example` and the password `ChangeMe-Pilot-2026`. Sign in to OpenLIT with `user@openlit.io` and `openlituser`.
 
-The [README](../README.md#try-it-in-ten-minutes) has a ten minute walkthrough.
+The [README](../README.md#try-it-in-ten-minutes) has a ten minute walkthrough and [TESTING.md](TESTING.md) a complete test plan.
 
 ### Useful commands
 
@@ -49,6 +51,10 @@ docker compose exec gateway python -m app.cli verify-ledger
 ```
 
 `make help` lists shortcuts for the same commands.
+
+### Live installation
+
+For real use without generated data, run `./scripts/setup-live.sh` instead of copying `.env.example`. It writes `.env` with strong random secrets, your model provider and `COMPOSE_FILE=docker-compose.yml:docker-compose.live.yml`, so the usual `docker compose` commands use the live settings. On the first start the gateway loads `demo/starter.json`: four employees, the sample chatbot as a registered tool, and ten AI inventory use cases. [LIVE.md](LIVE.md) describes it.
 
 ## 3. Configuration
 
@@ -73,6 +79,10 @@ The settings you will change first:
 | `STORE_PROMPTS`, `RETENTION_DAYS` | What is stored and for how long |
 | `SLACK_WEBHOOK_URL`, `TEAMS_WEBHOOK_URL`, `ALERT_WEBHOOK_URL`, `SMTP_*` | Where alerts are sent |
 | `M365_COPILOT_MODE`, `GITHUB_COPILOT_MODE` | Connectors: `disabled`, `demo` or `live` |
+| `OPENLIT_URL` | The address people use for OpenLIT. Used for links from the console and for OpenLIT's sign-in |
+| `OPENLIT_DB_PASSWORD`, `NATS_RECEIVER_PASSWORD`, `NATS_ENGINE_PASSWORD` | OpenLIT's internal passwords. Set before the first start |
+| `OTEL_EXPORT_CONTENT`, `OTEL_EXPORT_USER` | What the trace export contains. See [OBSERVABILITY.md](OBSERVABILITY.md) |
+| `LOG_FORMAT`, `LOG_LEVEL` | `text` or `json` logs, and the level |
 
 ### Model providers
 
@@ -111,6 +121,10 @@ Start the pilot from an empty installation so that no synthetic data is mixed wi
    POSTGRES_PASSWORD=<a strong password>
    DASHBOARD_URL=https://ai-governance.<your domain>
    GATEWAY_PUBLIC_URL=https://ai-gateway.<your domain>
+   OPENLIT_URL=https://ai-observability.<your domain>
+   OPENLIT_DB_PASSWORD=<a strong password>
+   NATS_RECEIVER_PASSWORD=<a strong password>
+   NATS_ENGINE_PASSWORD=<a strong password>
    COOKIE_SECURE=true
    ```
 
@@ -122,8 +136,9 @@ Start the pilot from an empty installation so that no synthetic data is mixed wi
    ```
 
    Use the same two `-f` options for every later `docker compose` command on this installation, or set `COMPOSE_FILE=docker-compose.yml:docker-compose.pilot.yml` in `.env`.
-4. Sign in, register your first tool under **Tools** with the "Monitor only" policy, create a key and connect the tool as described in [INTEGRATIONS.md](INTEGRATIONS.md).
-5. Add dashboard accounts for the people who will triage alerts under **Settings**.
+4. Sign in to OpenLIT at `OPENLIT_URL` with `user@openlit.io` and `openlituser` and change the password at once, or configure Microsoft Entra ID sign-in with `AZURE_AD_CLIENT_ID`, `AZURE_AD_CLIENT_SECRET` and `AZURE_AD_TENANT_ID`.
+5. Sign in to the console, register your first tool under **Tools** with the "Monitor only" policy, create a key and connect the tool as described in [INTEGRATIONS.md](INTEGRATIONS.md).
+6. Add console accounts for the people who will triage alerts under **Settings**.
 
 [PILOT.md](PILOT.md) describes how to run the pilot itself.
 
@@ -131,11 +146,12 @@ Start the pilot from an empty installation so that no synthetic data is mixed wi
 
 The containers speak plain HTTP. In any shared environment put them behind the reverse proxy or ingress you already use for internal services, and terminate TLS there.
 
-- Publish the dashboard (port 8080) and the gateway (port 8000) under two host names.
+- Publish the console (port 8080), the gateway (port 8000) and OpenLIT (port 3000) under three host names.
+- Keep the OTLP ports (4317, 4318) on the internal network, reachable only by the applications that send traces.
 - Set `BIND_ADDRESS=127.0.0.1` when the reverse proxy runs on the same host, so the ports are not reachable directly.
 - Set `COOKIE_SECURE=true` once the dashboard is served over HTTPS.
 - Disable response buffering for the gateway host so that streamed answers are relayed as they arrive. In nginx: `proxy_buffering off;` and a `proxy_read_timeout` of several minutes.
-- Restrict the dashboard to the corporate network or VPN.
+- Restrict the console and OpenLIT to the corporate network or VPN.
 - Allow outbound traffic from the gateway only to your model provider and the connector APIs.
 - If you self-host models, configure them to verify the compliance token (see `sdk/conformance_verifier.py`) and accept traffic only from the gateway.
 
@@ -170,12 +186,12 @@ On a machine with an NVIDIA GPU and the NVIDIA Container Toolkit, add `-f docker
 
 ### Backups
 
-Two things hold state:
-
 | What | Where | How to back up |
 |---|---|---|
 | Database | `pgdata` volume | `docker compose exec postgres pg_dump -U conformance conformance > backup.sql` |
 | Signing key and generated secret | `gateway-data` volume, files `keys/signing_es256.pem` and `secret.key` | Copy the files to your secret store |
+| OpenLIT traces | `clickhouse-data` volume | Volume snapshot, or ClickHouse `BACKUP`. Traces are a copy; the audit record is in Postgres |
+| OpenLIT users, prompts, settings | `openlit-data` volume | Volume snapshot |
 
 Losing the signing key does not break the ledger, but entries signed with the old key can no longer have their signatures checked. Losing `SECRET_KEY` invalidates dashboard sessions and resets repeat detection.
 
@@ -186,13 +202,14 @@ git pull
 docker compose up -d --build
 ```
 
-The schema is created automatically. This version has no migration tool, so read the release notes before upgrading across versions that change tables.
+The schema is created automatically. New columns are added to existing tables at start, and the gateway log lists them. Changes that are not additive need a release note and a manual step, so read the release notes before upgrading.
 
 ### Monitoring the service
 
 - `GET /healthz` on the gateway: the process is up.
 - `GET /readyz` on the gateway: the database is reachable.
-- **Settings** shows detector status and the number of records dropped or failed, which should stay at zero.
+- **Settings** shows detector status, the number of records dropped or failed (which should stay at zero), and the trace export to OpenLIT with its queue.
+- Set `LOG_FORMAT=json` to ship the gateway log to your log platform. The pilot override sets it.
 - Schedule `python -m app.cli verify-ledger` (exit code 1 on failure) and alert on it.
 
 ### Recovering access
@@ -241,5 +258,8 @@ Without `DATABASE_URL` the gateway uses a SQLite file under `./data`.
 | Requests appear under "Unattributed" | The tool does not send `X-End-User`, or it is not marked as trusted. See [INTEGRATIONS.md](INTEGRATIONS.md) |
 | The simulator answers `missing compliance token` | You called the simulator directly. Call the gateway on port 8000 |
 | Connector shows "Failed" | Hover the status on the Tools page, or read the gateway log. Usually missing permissions or consent |
-| Port already in use | Change `GATEWAY_PORT`, `DASHBOARD_PORT`, `DEMO_APP_PORT` or `SIMULATOR_PORT` in `.env` |
+| Port already in use | Change `GATEWAY_PORT`, `DASHBOARD_PORT`, `OPENLIT_PORT`, `OTLP_GRPC_PORT`, `OTLP_HTTP_PORT`, `DEMO_APP_PORT` or `SIMULATOR_PORT` in `.env` |
+| The `openlit` build fails | It needs github.com, ghcr.io and the npm registry, and about 4 GB of memory. Where ghcr.io is blocked, mirror `ghcr.io/openlit/openlit:2.2.0` and set `OPENLIT_BASE_IMAGE`. See [OBSERVABILITY.md](OBSERVABILITY.md#the-conformance-build-of-openlit) |
+| OpenLIT sign-in returns to the login page | `OPENLIT_URL` must be exactly the address in the browser, including the port |
+| Settings shows "Endpoint unreachable, retrying" | OpenLIT is down or still starting. Traces are queued and delivered when it is back |
 | `env_file` error on `docker compose up` | Your Compose version is older than 2.24. Upgrade, or create an empty `.env` file |

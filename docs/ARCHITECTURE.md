@@ -11,6 +11,7 @@ This document describes how Conformance is built: the components, the path a req
 | Dashboard | Web interface for monitoring, triage and administration | React, TypeScript, served by nginx |
 | Database | Interactions, findings, alerts, policies, ledger | PostgreSQL (SQLite for tests and single-file trials) |
 | Connectors | Import vendor logs for tools that cannot be routed | Background tasks in the gateway process |
+| Observability | Traces, latency, tokens, cost and evaluations for every interaction | OpenLIT with ClickHouse and NATS, fed over OTLP |
 | Simulator | Mock model provider and vendor APIs | Testing and demos only |
 
 The gateway and the dashboard API share one process and one port. The dashboard container proxies `/api` to it. AI tools call `/v1/...` on the gateway directly.
@@ -37,6 +38,7 @@ sequenceDiagram
     participant D as Detectors
     participant U as Model provider
     participant R as Recorder
+    participant O as OpenLIT
     T->>G: POST /v1/chat/completions (gateway key, X-End-User)
     G->>G: Identify application and user (cached)
     G->>D: Scan request text
@@ -51,6 +53,7 @@ sequenceDiagram
     end
     G-)R: Record (queued, off the request path)
     R->>R: Scan response, mark new or repeated, store redacted, append ledger, evaluate alerts
+    R-)O: OpenTelemetry span (redacted), batched
 ```
 
 Design points:
@@ -151,6 +154,17 @@ Alert rules run when an interaction is recorded, for gateway traffic and for con
 - Notifications go to Slack, Microsoft Teams, a generic webhook and email. They contain the title, severity, user, tool and a link. They never contain the value or the prompt.
 - History imported by a connector on its first run does not trigger notifications.
 
+## Observability
+
+Conformance is the record of truth for governance. OpenLIT, in the same stack, is the engineering view. The recorder turns every interaction, from the gateway or a connector, into one OpenTelemetry span that follows the GenAI semantic conventions (model, tokens, cost) and carries the decision as `conformance.*` attributes. Each tool is its own service in OpenLIT.
+
+- Export is off the request path: spans are batched by a background processor. If OpenLIT is unreachable they are kept in a bounded queue and retried, so an outage loses nothing and slows nothing.
+- Only redacted content is exported, users are pseudonymous by default, and blocked requests carry no content.
+- A `traceparent` header from the calling tool makes the gateway span a child of the tool's trace. The gateway forwards trace context to the model provider.
+- The console shows each interaction's trace ID with a link into OpenLIT. The span carries `conformance.url`, a link back.
+
+Any OTLP backend can take OpenLIT's place. [OBSERVABILITY.md](OBSERVABILITY.md) lists every attribute and setting.
+
 ## Data model
 
 | Table | Content |
@@ -158,7 +172,7 @@ Alert rules run when an interaction is recorded, for gateway traffic and for con
 | `users` | Monitored employees: identifier, name, team, title |
 | `applications`, `api_keys` | Registered tools and their hashed keys |
 | `policies` | Rules, custom terms, mode, version |
-| `requests` | One row per interaction: metadata, decision, tokens, cost, latency, redacted text, hashes |
+| `requests` | One row per interaction: metadata, decision, tokens, cost, latency, redacted text, hashes, trace and span ID |
 | `findings` | One row per detected item: category, type, severity, action, masked preview, fingerprint |
 | `seen_fingerprints` | Keyed hashes of values already seen per user |
 | `alerts`, `alert_events`, `alert_rules`, `notifications` | Alerting |
@@ -192,13 +206,14 @@ In most jurisdictions this kind of monitoring needs a documented legal basis, an
 | Containers | Non-root users, health checks, unprivileged nginx with a content security policy |
 | Guard model failure | Fails open and reports itself as unavailable. It never blocks traffic by being down |
 | Record loss | Records are queued in memory and written within milliseconds. A hard crash can lose the records in flight. The queue is drained on a normal shutdown |
+| Observability backend | OpenLIT has its own sign-in, separate from the console. It receives redacted data only. Its OTLP ports should stay on the internal network |
 
 ## Performance and scaling
 
 - The pilot deployment is one gateway process. It handles concurrent streams asynchronously, and the scan step is the only CPU work on the request path.
 - Large requests are scanned in a worker thread so they do not stall other traffic. A per-request scan budget (`MAX_SCAN_CHARS`) bounds the worst case.
 - To scale out, run several gateway processes for the proxy path and move the connector scheduler and retention job to one dedicated instance. The ledger append already serialises through a row lock, so multiple writers are safe. The in-memory caches are per process and expire within seconds.
-- Figures on throughput and cost at production scale need a load test against your own provider and hardware. That is one of the pilot tasks.
+- `scripts/loadtest.py` measures throughput and latency. On a 4-vCPU machine running the whole stack, the gateway handled about 86 requests per second at 30 concurrent requests against the simulator. Figures for your own provider and hardware are one of the pilot tasks.
 
 ## Known limits of this version
 
@@ -206,6 +221,6 @@ In most jurisdictions this kind of monitoring needs a documented legal basis, an
 - Responses are monitored but not modified.
 - Masking is one-way: placeholders in the model's answer are not replaced with the original values.
 - Embeddings and other non-chat endpoints are not proxied.
-- The schema is created at start. There is no migration tool yet.
+- The schema is created at start and new columns are added automatically. Other schema changes need a manual step.
 
 Each of these is addressed in the [roadmap](ROADMAP.md).

@@ -24,6 +24,7 @@ from ..policy import apply_policy, normalize_rules, policies, to_view
 from ..recorder import recorder
 from ..security import admin_only, any_role, audit, generate_gateway_key, hash_key
 from ..signing import signer
+from ..telemetry import telemetry
 from .common import iso, window
 
 router = APIRouter(prefix="/api", tags=["admin"])
@@ -413,6 +414,7 @@ async def system_settings(_: Admin = Depends(any_role), session: AsyncSession = 
         "identity": {"oidc_enabled": bool(settings.oidc_issuer), "oidc_issuer": settings.oidc_issuer},
         "upstreams": {"openai": settings.openai_base_url, "anthropic": settings.anthropic_base_url},
         "gateway_url": settings.gateway_public_url,
+        "telemetry": telemetry.status(),
         "notifications": {"channels": notifications.channels(), "min_severity": settings.notify_min_severity,
                           "recent": [{"ts": iso(n.ts), "channel": n.channel, "subject": n.subject,
                                       "status": n.status, "detail": n.detail} for n in recent]},

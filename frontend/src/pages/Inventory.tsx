@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, ExternalLink, Pencil, Plus, Search, TriangleAlert } from "lucide-react";
+import { Download, ExternalLink, Eye, Link2, MessageSquareReply, Pencil, Plus, Search, TriangleAlert, UserRoundCheck } from "lucide-react";
 import { api, query, useApi } from "../api";
 import { useMe } from "../App";
 import {
   AUDIENCE_LABEL, DATA_HELP, DECISION_LABEL, DecisionBadge, REVIEW_LABEL, RISK_LABEL, ReviewBadge, RiskLabel, STAGE_LABEL,
 } from "../components/inventory";
-import { Card, Drawer, Empty, ErrorBox, Field, Meter, Note, PageHeader, Stat } from "../components/ui";
+import { Card, CopyField, Drawer, Empty, ErrorBox, Field, Meter, Note, PageHeader, Stat } from "../components/ui";
 import { ago, dateTime, fullDateTime, num, pct } from "../format";
 
 const EMPTY = {
@@ -108,14 +108,16 @@ function UseCaseForm({ initial, meta, onClose, onSaved }: { initial: any; meta: 
 function ReviewCard({ review, useCaseId, canEdit, onSaved }: { review: any; useCaseId: string; canEdit: boolean; onSaved: (d: any) => void }) {
   const [status, setStatus] = useState(review.status);
   const [note, setNote] = useState("");
+  const [share, setShare] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => setStatus(review.status), [review.status]);
+  useEffect(() => setShare(status === "changes_requested" || status === "rejected"), [status]);
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      onSaved(await api(`/inventory/${useCaseId}/reviews/${encodeURIComponent(review.team)}`, { body: { status, note } }));
+      onSaved(await api(`/inventory/${useCaseId}/reviews/${encodeURIComponent(review.team)}`, { body: { status, note, share_note: share } }));
       setNote("");
     } catch (e) {
       setError((e as Error).message);
@@ -131,6 +133,7 @@ function ReviewCard({ review, useCaseId, canEdit, onSaved }: { review: any; useC
       </div>
       {review.reviewer && <div className="muted" style={{ fontSize: 12 }}>{review.reviewer}, {dateTime(review.decided_at)}</div>}
       {review.note && <div className="secondary" style={{ fontSize: 13 }}>{review.note}</div>}
+      {review.note && review.note_shared && <span className="tag-shared"><Eye size={12} />Shared with the requester</span>}
       {canEdit && (
         <div className="stack-sm" style={{ marginTop: 4 }}>
           <select className="select" value={status} onChange={(e) => setStatus(e.target.value)} aria-label={`${review.team} decision`}>
@@ -138,7 +141,8 @@ function ReviewCard({ review, useCaseId, canEdit, onSaved }: { review: any; useC
           </select>
           <textarea className="textarea" rows={2} value={note} onChange={(e) => setNote(e.target.value)}
             placeholder={status === "changes_requested" || status === "rejected" ? "Required: what must change, or why" : "Note (optional)"} />
-          <div className="row" style={{ justifyContent: "flex-end" }}>
+          <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+            <label className="share-toggle"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} />Share note with the requester</label>
             <button className="btn sm primary" onClick={save} disabled={busy || (status === review.status && !note.trim())}>Save decision</button>
           </div>
           <ErrorBox message={error} />
@@ -151,18 +155,22 @@ function ReviewCard({ review, useCaseId, canEdit, onSaved }: { review: any; useC
 function UseCaseDetail({ id, meta, onChanged, onEdit }: { id: string; meta: any; onChanged: () => void; onEdit: (uc: any) => void }) {
   const me = useMe();
   const canEdit = me.role !== "auditor";
-  const { data, error } = useApi<any>(`/inventory/${id}`);
+  const { data, error } = useApi<any>(`/inventory/${id}`, 20000);   // decisions from the review portal appear without reloading
   const [uc, setUc] = useState<any>(null);
   const [comment, setComment] = useState("");
   const [team, setTeam] = useState("");
+  const [shareComment, setShareComment] = useState(false);
+  const [requesterLink, setRequesterLink] = useState<string | null>(null);
   useEffect(() => { if (data) setUc(data); }, [data]);
-  if (error) return <ErrorBox message={error} />;
+  if (error && !uc) return <ErrorBox message={error} />;
   if (!uc) return null;
   const updated = (d: any) => { setUc(d); onChanged(); };
   const post = async () => {
-    updated(await api(`/inventory/${id}/comments`, { body: { text: comment, team: team || null } }));
+    updated(await api(`/inventory/${id}/comments`, { body: { text: comment, team: team || null, share: shareComment } }));
     setComment("");
+    setShareComment(false);
   };
+  const showLink = async () => setRequesterLink((await api<any>(`/inventory/${id}/requester-link`)).link);
   const u = uc.usage;
   return (
     <div>
@@ -172,8 +180,19 @@ function UseCaseDetail({ id, meta, onChanged, onEdit }: { id: string; meta: any;
         {["high", "prohibited"].includes(uc.risk_class) ? <RiskLabel risk={uc.risk_class} />
           : <span className="chip">Risk: {RISK_LABEL[uc.risk_class]}</span>}
         {uc.source === "request_form" && <span className="chip">Request form</span>}
-        {canEdit && <button className="btn sm" style={{ marginLeft: "auto" }} onClick={() => onEdit(uc)}><Pencil size={13} />Edit</button>}
+        {canEdit && (
+          <span className="row" style={{ marginLeft: "auto", gap: 6 }}>
+            {uc.owner_email && <button className="btn sm" onClick={showLink} title="The private link where the requester follows the review"><Link2 size={13} />Requester link</button>}
+            <button className="btn sm" onClick={() => onEdit(uc)}><Pencil size={13} />Edit</button>
+          </span>
+        )}
       </div>
+      {requesterLink && (
+        <div className="stack-sm" style={{ marginBottom: 12 }}>
+          <CopyField value={requesterLink} label="Requester link" />
+          <span className="hint">Send this to {uc.owner_name || uc.owner_email}. It shows the request, each team's status and the notes and comments you share, and lets them reply.</span>
+        </div>
+      )}
       <p style={{ fontSize: 14 }}>{uc.purpose || <span className="muted">No purpose described.</span>}</p>
 
       <div className="section-title">Reviews</div>
@@ -218,6 +237,8 @@ function UseCaseDetail({ id, meta, onChanged, onEdit }: { id: string; meta: any;
           <li key={c.id}>
             <span style={{ fontWeight: 500 }}>{c.author}</span>
             {c.team && <span className="chip" style={{ marginLeft: 6 }}>{c.team}</span>}
+            {c.kind === "requester" && <span className="tag-requester" style={{ marginLeft: 6 }}><MessageSquareReply size={12} />Requester</span>}
+            {c.kind !== "requester" && c.shared && <span className="tag-shared" style={{ marginLeft: 6 }}><Eye size={12} />Shared</span>}
             <span className="muted"> {fullDateTime(c.ts)}</span>
             <div className={c.kind === "comment" ? "" : "secondary"} style={{ whiteSpace: "pre-wrap" }}>{c.text}</div>
           </li>
@@ -226,7 +247,8 @@ function UseCaseDetail({ id, meta, onChanged, onEdit }: { id: string; meta: any;
       {canEdit && (
         <div className="stack-sm">
           <textarea className="textarea" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Add a comment" />
-          <div className="row" style={{ justifyContent: "flex-end" }}>
+          <div className="row" style={{ justifyContent: "flex-end", flexWrap: "wrap" }}>
+            <label className="share-toggle" style={{ marginRight: "auto" }}><input type="checkbox" checked={shareComment} onChange={(e) => setShareComment(e.target.checked)} />Visible to the requester</label>
             <select className="select" value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Comment on behalf of">
               <option value="">No team</option>
               {meta.teams.map((t: string) => <option key={t} value={t}>{t}</option>)}
@@ -236,6 +258,77 @@ function UseCaseDetail({ id, meta, onChanged, onEdit }: { id: string; meta: any;
         </div>
       )}
     </div>
+  );
+}
+
+function Reviewers({ teams, onClose }: { teams: string[]; onClose: () => void }) {
+  const { data, error, reload } = useApi<any>("/reviewers");
+  const [form, setForm] = useState({ name: "", email: "", team: teams[0] ?? "" });
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await fn();
+      await reload();
+    } catch (e) {
+      setActionError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const add = () => run(async () => {
+    await api("/reviewers", { body: form });
+    setForm({ name: "", email: "", team: form.team });
+  });
+  const items: any[] = data?.items ?? [];
+  return (
+    <Drawer title="Reviewers" sub="People in the review teams who decide through a personal link, without a console account" onClose={onClose}>
+      <div className="stack">
+        <Note>
+          A reviewer opens their link, sees the requests waiting for their team, and records the decision and comments.
+          Everything appears here at once. {data?.email_enabled
+            ? "The link is emailed to them when you add them."
+            : "Email is not configured, so copy the link and send it to them yourself."} A new link replaces the old one.
+        </Note>
+        <ErrorBox message={error || actionError} />
+        <Card title="Add a reviewer">
+          <div className="form-grid">
+            <Field label="Name"><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="Work email"><input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+            <Field label="Review team">
+              <select className="select" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })}>
+                {teams.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </Field>
+          </div>
+          <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+            <button className="btn primary" onClick={add} disabled={busy || form.name.trim().length < 2 || !form.email.includes("@")}><Plus size={14} />Add reviewer</button>
+          </div>
+        </Card>
+        {teams.map((t) => {
+          const members = items.filter((r) => r.team === t);
+          return (
+            <Card key={t} title={t} sub={members.filter((r) => !r.revoked).length ? undefined : "No reviewer yet"}>
+              {members.length === 0 ? <span className="muted" style={{ fontSize: 13 }}>Add someone from the {t} team above.</span> : members.map((r) => (
+                <div className="reviewer-row" key={r.id}>
+                  <div>
+                    <div style={{ fontWeight: 500 }}>{r.name} {r.revoked && <span className="badge outline" style={{ marginLeft: 6 }}>Revoked</span>}</div>
+                    <div className="muted" style={{ fontSize: 12.5 }}>{r.email} · {r.last_used_at ? `last opened ${ago(r.last_used_at)}` : "not opened yet"}</div>
+                  </div>
+                  <div className="actions">
+                    <button className="btn sm" disabled={busy} onClick={() => run(() => api(`/reviewers/${r.id}/new-link`, { method: "POST" }))}>New link</button>
+                    {!r.revoked && <button className="btn sm danger" disabled={busy} onClick={() => run(() => api(`/reviewers/${r.id}`, { method: "DELETE" }))}>Revoke</button>}
+                  </div>
+                  {r.link && <CopyField value={r.link} label={`Review link for ${r.name}`} />}
+                </div>
+              ))}
+            </Card>
+          );
+        })}
+      </div>
+    </Drawer>
   );
 }
 
@@ -250,13 +343,14 @@ export default function Inventory() {
   const [decision, setDecision] = useState("");
   const [risk, setRisk] = useState("");
   const [form, setForm] = useState<any | null>(null);
+  const [reviewers, setReviewers] = useState(false);
   const [version, setVersion] = useState(0);
   const meta = useApi<any>("/inventory/meta");
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(q), 250);
     return () => window.clearTimeout(timer);
   }, [q]);
-  const { data, error, loading, reload } = useApi<any>(`/inventory${query({ q: debounced, stage, decision_filter: decision, risk })}`);
+  const { data, error, loading, reload } = useApi<any>(`/inventory${query({ q: debounced, stage, decision_filter: decision, risk })}`, 30000);
   const open = (id: string | null) => {
     const copy = new URLSearchParams(params);
     if (id) copy.set("id", id); else copy.delete("id");
@@ -272,11 +366,12 @@ export default function Inventory() {
     <div className="stack">
       <PageHeader title="AI inventory" sub={`Every AI use case in the company, its review by ${teamList.join(", ")}, and how much it is actually used.`}>
         <a className="btn" href="/request" target="_blank" rel="noopener"><ExternalLink size={14} />Request form</a>
+        {canEdit && <button className="btn" onClick={() => setReviewers(true)}><UserRoundCheck size={14} />Reviewers</button>}
         <a className="btn" href="/api/inventory/export" download><Download size={14} />Export</a>
         {canEdit && <button className="btn primary" onClick={() => setForm({})}><Plus size={15} />Register use case</button>}
       </PageHeader>
 
-      <div className={`grid cols-6 ${loading ? "loading-fade" : ""}`}>
+      <div className={`metrics ${loading ? "loading-fade" : ""}`}>
         <Stat label="Use cases" value={num(s.total)} foot={<span>{s.production} in production</span>} />
         <Stat label="New requests" value={num(s.new_requests)} foot={<span>Not reviewed yet</span>} />
         <Stat label="Being reviewed" value={num(s.awaiting)} />
@@ -388,6 +483,7 @@ export default function Inventory() {
           <UseCaseDetail key={`${selected}-${version}`} id={selected} meta={meta.data} onChanged={reload} onEdit={(uc) => setForm(uc)} />
         </Drawer>
       )}
+      {reviewers && <Reviewers teams={teamList} onClose={() => setReviewers(false)} />}
       {form && (
         <UseCaseForm initial={form} meta={meta.data} onClose={() => setForm(null)}
           onSaved={(id) => { setForm(null); setVersion(version + 1); reload(); open(id); }} />

@@ -152,6 +152,7 @@ class M365CopilotConnector:
             created = _parse_ts(prompt["createdDateTime"])
             await recorder.persist(Record(
                 user_id=ref.id, user_label=ref.label, app_id=self.id, app_name="Microsoft 365 Copilot", policy=policy,
+                app_slug=self.id,
                 ts=created, source="m365_copilot", external_id=ids[key],
                 protocol="connector", provider="microsoft", host_app=host_app(prompt.get("appClass")),
                 action="observed", segments=segments, findings=findings,

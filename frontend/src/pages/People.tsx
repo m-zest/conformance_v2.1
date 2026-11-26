@@ -91,7 +91,7 @@ export function Person() {
         </div>
       </div>
 
-      <div className={`grid cols-4 ${loading ? "loading-fade" : ""}`}>
+      <div className={`metrics ${loading ? "loading-fade" : ""}`}>
         <Stat label="Interactions" value={num(stats.requests)} />
         <Stat label="Sensitive content" value={num(stats.flagged)} />
         <Stat label="Masked or blocked" value={num(stats.masked + stats.blocked)} />

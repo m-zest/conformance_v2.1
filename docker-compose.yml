@@ -1,6 +1,6 @@
 # Conformance: full local stack.
 #
-#   docker compose up -d --build        start everything
+#   docker compose up -d --build        start everything: gateway, dashboard, OpenLIT and the demo services
 #   docker compose logs -f gateway      follow the gateway
 #   docker compose down                 stop (data is kept)
 #   docker compose down -v              stop and delete all data
@@ -11,6 +11,12 @@ name: conformance
 
 x-restart: &restart
   restart: unless-stopped
+  # Keep container logs bounded on a long-running server.
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
 
 services:
   postgres:
@@ -59,6 +65,13 @@ services:
       GUARD_LLM_URL: ${GUARD_LLM_URL:-http://ollama:11434}
       DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:8080}
       GATEWAY_PUBLIC_URL: ${GATEWAY_PUBLIC_URL:-http://localhost:8000}
+      # Observability: every interaction is sent to OpenLIT as an OpenTelemetry trace.
+      # Set OTEL_EXPORTER_OTLP_ENDPOINT to an empty value to switch the export off.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-http://openlit:4318}
+      OTEL_EXPORT_CONTENT: ${OTEL_EXPORT_CONTENT:-redacted}
+      OTEL_EXPORT_USER: ${OTEL_EXPORT_USER:-id}
+      OTEL_DEPLOYMENT_ENVIRONMENT: ${OTEL_DEPLOYMENT_ENVIRONMENT:-demo}
+      OPENLIT_URL: ${OPENLIT_URL:-http://localhost:3000}
     volumes:
       - gateway-data:/data
     ports:
@@ -78,6 +91,98 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
+
+  # ----- observability: OpenLIT (traces, cost, models, evaluations) -----
+  # OpenLIT is Apache 2.0 software by the OpenLIT authors (https://github.com/openlit/openlit).
+  # The image is built from deploy/openlit: OpenLIT with the Conformance theme and navigation.
+  # Its ClickHouse and NATS configuration files are in deploy/openlit/ as well.
+
+  clickhouse:
+    <<: *restart
+    image: clickhouse/clickhouse-server:24.4.1
+    environment:
+      CLICKHOUSE_USER: ${OPENLIT_DB_USER:-default}
+      CLICKHOUSE_PASSWORD: ${OPENLIT_DB_PASSWORD:-OPENLIT}
+      CLICKHOUSE_DATABASE: ${OPENLIT_DB_NAME:-openlit}
+      CLICKHOUSE_ALWAYS_RUN_INITDB_SCRIPTS: "true"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      - ./deploy/openlit/clickhouse-config.xml:/etc/clickhouse-server/config.d/custom-config.xml:ro
+      - ./deploy/openlit/clickhouse-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --user=$$CLICKHOUSE_USER --password=$$CLICKHOUSE_PASSWORD --query='SELECT 1' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 60s
+
+  nats:
+    <<: *restart
+    image: nats:2.10-alpine
+    command: ["-c", "/etc/nats/nats.conf"]
+    environment:
+      NATS_RECEIVER_PASSWORD: ${NATS_RECEIVER_PASSWORD:-openlit-receiver-change-me}
+      NATS_ENGINE_PASSWORD: ${NATS_ENGINE_PASSWORD:-openlit-engine-change-me}
+    volumes:
+      - nats-data:/data
+      - ./deploy/openlit/nats.conf:/etc/nats/nats.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- 'http://127.0.0.1:8222/healthz?js-enabled-only=true' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  openlit:
+    <<: *restart
+    image: conformance-openlit:2.2.0
+    build:
+      context: ./deploy/openlit
+      args:
+        # Use a mirror here when ghcr.io is not reachable from the server.
+        OPENLIT_BASE: ${OPENLIT_BASE_IMAGE:-ghcr.io/openlit/openlit:2.2.0}
+    environment:
+      TELEMETRY_ENABLED: "false"
+      INIT_DB_HOST: clickhouse
+      INIT_DB_PORT: 8123
+      INIT_DB_DATABASE: ${OPENLIT_DB_NAME:-openlit}
+      INIT_DB_USERNAME: ${OPENLIT_DB_USER:-default}
+      INIT_DB_PASSWORD: ${OPENLIT_DB_PASSWORD:-OPENLIT}
+      SQLITE_DATABASE_URL: file:/app/client/data/data.db
+      NATS_URL: nats://nats:4222
+      NATS_RECEIVER_USER: openlit-receiver
+      NATS_RECEIVER_PASSWORD: ${NATS_RECEIVER_PASSWORD:-openlit-receiver-change-me}
+      NATS_ENGINE_USER: openlit-engine
+      NATS_ENGINE_PASSWORD: ${NATS_ENGINE_PASSWORD:-openlit-engine-change-me}
+      NEXTAUTH_URL: ${OPENLIT_URL:-http://localhost:3000}
+      # Target of "AI governance" in the navigation
+      CONFORMANCE_CONSOLE_URL: ${DASHBOARD_URL:-http://localhost:8080}
+      PORT: 3000
+      DOCKER_PORT: 3000
+      # Optional single sign-on for OpenLIT
+      AZURE_AD_CLIENT_ID: ${AZURE_AD_CLIENT_ID:-}
+      AZURE_AD_CLIENT_SECRET: ${AZURE_AD_CLIENT_SECRET:-}
+      AZURE_AD_TENANT_ID: ${AZURE_AD_TENANT_ID:-}
+      OKTA_CLIENT_ID: ${OKTA_CLIENT_ID:-}
+      OKTA_CLIENT_SECRET: ${OKTA_CLIENT_SECRET:-}
+      OKTA_ISSUER: ${OKTA_ISSUER:-}
+    volumes:
+      - openlit-data:/app/client/data
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${OPENLIT_PORT:-3000}:3000"
+      # OTLP endpoints for applications instrumented with the OpenLIT SDK
+      - "${BIND_ADDRESS:-0.0.0.0}:${OTLP_GRPC_PORT:-4317}:4317"
+      - "${BIND_ADDRESS:-0.0.0.0}:${OTLP_HTTP_PORT:-4318}:4318"
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "Promise.all([fetch('http://127.0.0.1:3000'),fetch('http://127.0.0.1:4318/health')]).then(rs=>process.exit(rs.every(r=>r.ok)?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
 
   # ----- everything below is for testing and demos only -----
 
@@ -102,6 +207,11 @@ services:
       GATEWAY_URL: http://gateway:8000
       GATEWAY_KEY: ${DEMO_APP_KEY:-gw_demo_internal_assistant_local_only}
       DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:8080}
+      # Model the sample tool asks for. Set it to a model of your provider when OPENAI_BASE_URL is real.
+      MODEL: ${DEMO_APP_MODEL:-simulator-small}
+      # demo: the 36 people of the demo company; starter: the four people in demo/starter.json
+      CHATBOT_ROSTER: ${CHATBOT_ROSTER:-demo}
+      COMPANY_DOMAIN: ${COMPANY_DOMAIN:-}
     ports:
       - "${BIND_ADDRESS:-0.0.0.0}:${DEMO_APP_PORT:-8090}:8090"
     depends_on:
@@ -131,3 +241,6 @@ volumes:
   pgdata:
   gateway-data:
   ollama:
+  clickhouse-data:
+  openlit-data:
+  nats-data:

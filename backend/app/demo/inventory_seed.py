@@ -110,19 +110,24 @@ USE_CASES = [
 
 
 async def seed_inventory() -> int:
+    return await seed_use_cases(USE_CASES, "meridian.example")
+
+
+async def seed_use_cases(specs: list[dict], domain: str) -> int:
+    """Create the given use cases with their review history, once, in an empty inventory."""
     async with SessionLocal() as session:
         if (await session.execute(select(func.count(UseCase.id)))).scalar_one() > 0:
             return 0
         apps = {a.slug: a.id for a in (await session.execute(select(Application))).scalars()}
         team_list = teams()
         now = utcnow()
-        for number, spec in enumerate(USE_CASES, start=1):
+        for number, spec in enumerate(specs, start=1):
             created = now - timedelta(days=spec["days"])
             first = spec["owner_name"].split()[0].lower()
             last = "".join(spec["owner_name"].split()[1:]).lower()
-            owner_email = f"{first}.{last}@meridian.example"
+            owner_email = f"{first}.{last}@{domain}"
             source = spec.get("source", "dashboard")
-            author = f"{owner_email} (request form)" if source == "request_form" else "governance@meridian.example"
+            author = f"{owner_email} (request form)" if source == "request_form" else f"ai-governance@{domain}"
             u = UseCase(
                 ref=f"AI-{number:04d}", name=spec["name"], purpose=spec["purpose"], owner_name=spec["owner_name"],
                 owner_email=owner_email, department=spec["department"], stage=spec["stage"],
@@ -142,14 +147,16 @@ async def seed_inventory() -> int:
                 decided = created + timedelta(hours=6 + 20 * index) if status != "pending" else None
                 if decided and decided > now:
                     decided = now - timedelta(minutes=5 * (len(team_list) - index))
-                reviewer = f"{team.lower().replace(' ', '.')}@meridian.example" if decided else None
+                reviewer = f"{team.lower().replace(' ', '.')}@{domain}" if decided else None
+                shared = bool(note) and status in ("changes_requested", "rejected")
                 session.add(UseCaseReview(use_case_id=u.id, team=team, status=status, note=note, reviewer=reviewer,
-                                          decided_at=decided))
+                                          decided_at=decided, note_shared=shared))
                 if decided:
                     label = {"approved": "Approved", "rejected": "Rejected", "changes_requested": "Changes requested",
                              "not_applicable": "Not applicable"}[status]
                     session.add(UseCaseComment(use_case_id=u.id, ts=decided, author=reviewer, team=team,
-                                               kind="decision", text=f"{team}: {label}." + (f" {note}" if note else "")))
+                                               kind="decision", text=f"{team}: {label}." + (f" {note}" if note else ""),
+                                               shared=shared))
                     u.updated_at, u.updated_by = max(u.updated_at, decided), reviewer
         await session.commit()
-        return len(USE_CASES)
+        return len(specs)
