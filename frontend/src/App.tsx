@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { api, useApi } from "./api";
 import { Avatar, ErrorBox } from "./components/ui";
+import { Brand } from "./components/Logo";
 import Overview from "./pages/Overview";
 import Alerts from "./pages/Alerts";
 import ActivityPage from "./pages/Activity";
@@ -15,6 +16,8 @@ import Copilot from "./pages/Copilot";
 import Policies from "./pages/Policies";
 import Inventory from "./pages/Inventory";
 import RequestForm from "./pages/RequestForm";
+import RequestTrack from "./pages/RequestTrack";
+import ReviewPortal from "./pages/ReviewPortal";
 import Audit from "./pages/Audit";
 import SettingsPage from "./pages/Settings";
 
@@ -37,18 +40,6 @@ export function useTheme(): [string, () => void] {
     try { localStorage.setItem("conformance-theme", next); } catch { /* preference is not persisted */ }
   };
   return [theme, toggle];
-}
-
-function Brand() {
-  return (
-    <div className="brand">
-      <span className="brand-mark"><ShieldCheck size={16} strokeWidth={2.25} /></span>
-      <div>
-        <div className="brand-name">Conformance</div>
-        <div className="brand-sub">AI governance console</div>
-      </div>
-    </div>
-  );
 }
 
 function Login({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
@@ -233,7 +224,10 @@ export default function App() {
   }, [refresh]);
   useTheme();
   const location = useLocation();
-  if (location.pathname.startsWith("/request")) return <RequestForm />;   // public: no dashboard account needed
+  // Public pages: no console account needed. The two personal pages carry their token in the URL fragment.
+  if (location.pathname.startsWith("/request/track")) return <RequestTrack />;
+  if (location.pathname.startsWith("/request")) return <RequestForm />;
+  if (location.pathname.startsWith("/review")) return <ReviewPortal />;
   if (me === undefined) return null;
   if (me === null) return <Login onSignedIn={setMe} />;
   const signOut = async () => {

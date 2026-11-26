@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import delete, text
 
 from . import bootstrap
-from .api import admin, auth, copilot, insights, intake, inventory
+from .api import admin, auth, copilot, insights, intake, inventory, portal
 from .config import VERSION, settings
 from .connectors.scheduler import scheduler
 from .db import SessionLocal, engine as db_engine, init_models, utcnow
@@ -107,6 +107,7 @@ app.include_router(admin.router)
 app.include_router(copilot.router)
 app.include_router(inventory.router)
 app.include_router(intake.router)
+app.include_router(portal.router)
 
 
 @app.get("/healthz", include_in_schema=False)

@@ -346,6 +346,9 @@ class UseCaseReview(Base):
     reviewer: Mapped[str | None] = mapped_column(String(255))
     decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     note: Mapped[str] = mapped_column(Text, default="")
+    # Whether the requester sees the note. None (rows from before this column) means: shared
+    # only when the requester has to act on it (changes requested, rejected).
+    note_shared: Mapped[bool | None] = mapped_column(Boolean)
 
     __table_args__ = (UniqueConstraint("use_case_id", "team"),)
 
@@ -359,6 +362,23 @@ class UseCaseComment(Base):
     ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     author: Mapped[str] = mapped_column(String(255))
     team: Mapped[str | None] = mapped_column(String(60))
-    kind: Mapped[str] = mapped_column(String(16), default="comment")  # comment | decision | change
+    kind: Mapped[str] = mapped_column(String(16), default="comment")  # comment | decision | change | requester
     text: Mapped[str] = mapped_column(Text, default="")
+    # Comments are internal unless shared with the requester. Requester replies are always shared.
+    shared: Mapped[bool | None] = mapped_column(Boolean)
+
+
+class Reviewer(Base):
+    """A member of a review team who reviews use cases through a personal link, without a console account."""
+
+    __tablename__ = "reviewers"
+    id: Mapped[str] = mapped_column(String(20), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(160))
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    team: Mapped[str] = mapped_column(String(60))
+    link_version: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    created_by: Mapped[str] = mapped_column(String(255), default="")
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 

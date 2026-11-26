@@ -1,7 +1,7 @@
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, Check, CircleAlert, CircleCheck, Eye, EyeOff, Info,
+  AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, Check, CircleAlert, CircleCheck, Copy, Eye, EyeOff, Info,
   ScanSearch, X,
 } from "lucide-react";
 import { initials, titleCase } from "../format";
@@ -229,4 +229,26 @@ export function Field(props: { label: ReactNode; hint?: string; children: ReactN
 export function SourceLabel({ source }: { source: string }) {
   const label = source === "gateway" ? "Gateway" : source === "m365_copilot" ? "Microsoft 365 Copilot" : source === "github_copilot" ? "GitHub Copilot" : source;
   return <span className="chip">{label}</span>;
+}
+
+/** A link shown in a read-only field with a copy button. Falls back to selecting the text where the clipboard API is not available (plain HTTP). */
+export function CopyField({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      ref.current?.select();
+      document.execCommand("copy");
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+  return (
+    <div className="copy-field">
+      <input ref={ref} className="input mono" readOnly value={value} aria-label={label} onFocus={(e) => e.currentTarget.select()} />
+      <button className="btn" type="button" onClick={copy}>{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? "Copied" : "Copy"}</button>
+    </div>
+  );
 }

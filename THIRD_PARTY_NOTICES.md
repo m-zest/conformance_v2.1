@@ -8,7 +8,9 @@ Conformance is licensed under the Apache License 2.0. It runs alongside, and inc
 - License: Apache License 2.0
 - Copyright: the OpenLIT authors
 
-Used as the observability service in `docker-compose.yml` (image `ghcr.io/openlit/openlit`, unmodified).
+Used as the observability service in `docker-compose.yml`. The service image is built by `deploy/openlit/Dockerfile` from the official image `ghcr.io/openlit/openlit:2.2.0` and the OpenLIT 2.2.0 source.
+
+**Modifications.** The web interface (the `src/client` directory of OpenLIT) is changed by `deploy/openlit/conformance.patch`: Conformance name, logo, colours and fonts; a reordered navigation with a link to the Conformance console; external links (founder card, call button, documentation, GitHub) removed. The fonts and icon added are in `deploy/openlit/brand/`. Every modified source file starts with a comment stating that it was modified. The OTLP receiver, the realtime engine, the database schema and the APIs are not modified. The OpenLIT name and version remain visible in the interface. OpenLIT is a trademark of its owners; this build is not endorsed by the OpenLIT project.
 
 The following files are copied from the OpenLIT repository, version 2.2.0, and are distributed under the Apache License 2.0:
 

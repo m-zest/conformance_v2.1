@@ -86,9 +86,10 @@ services:
       gateway:
         condition: service_healthy
 
-  # ----- observability: OpenLIT (traces, cost, evaluations, GPU) -----
+  # ----- observability: OpenLIT (traces, cost, models, evaluations) -----
   # OpenLIT is Apache 2.0 software by the OpenLIT authors (https://github.com/openlit/openlit).
-  # Its ClickHouse and NATS configuration files are in deploy/openlit/.
+  # The image is built from deploy/openlit: OpenLIT with the Conformance theme and navigation.
+  # Its ClickHouse and NATS configuration files are in deploy/openlit/ as well.
 
   clickhouse:
     <<: *restart
@@ -127,7 +128,12 @@ services:
 
   openlit:
     <<: *restart
-    image: ${OPENLIT_IMAGE:-ghcr.io/openlit/openlit:2.2.0}
+    image: conformance-openlit:2.2.0
+    build:
+      context: ./deploy/openlit
+      args:
+        # Use a mirror here when ghcr.io is not reachable from the server.
+        OPENLIT_BASE: ${OPENLIT_BASE_IMAGE:-ghcr.io/openlit/openlit:2.2.0}
     environment:
       TELEMETRY_ENABLED: "false"
       INIT_DB_HOST: clickhouse
@@ -142,6 +148,8 @@ services:
       NATS_ENGINE_USER: openlit-engine
       NATS_ENGINE_PASSWORD: ${NATS_ENGINE_PASSWORD:-openlit-engine-change-me}
       NEXTAUTH_URL: ${OPENLIT_URL:-http://localhost:3000}
+      # Target of "AI governance" in the navigation
+      CONFORMANCE_CONSOLE_URL: ${DASHBOARD_URL:-http://localhost:8080}
       PORT: 3000
       DOCKER_PORT: 3000
       # Optional single sign-on for OpenLIT

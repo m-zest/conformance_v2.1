@@ -7,15 +7,19 @@ Conformance does four things:
 1. **Governs** the AI tools you can route: internal applications, Claude Code, Codex and anything else that speaks the OpenAI or Anthropic API. Requests are scanned inline and logged, masked or blocked according to policy.
 2. **Observes** the AI tools you cannot route: Microsoft 365 Copilot and GitHub Copilot. Their vendor logs are imported and, where content is available, scanned with the same detectors.
 3. **Proves** what happened: every interaction is written to a signed, hash-chained ledger, and every forwarded request carries a signed compliance token that downstream services can verify.
-4. **Traces** every interaction in OpenLIT, the open source AI observability platform, which runs in the same stack. Each trace carries the policy decision, and the console links straight to it.
+4. **Traces** every interaction in Conformance Observability, a build of the open source OpenLIT platform with the Conformance look and navigation, running in the same stack. Each trace carries the policy decision, and the console links straight to it.
+
+Around this sits an **AI inventory** with a review by Security, Privacy, Legal and Architecture. Employees request a tool on a public form, reviewers decide in a simple portal without a console account, and the requester follows the review on a private page.
 
 ![Overview](docs/images/overview.png)
 
 | Sample internal tool: masked and blocked requests | Interaction detail: redacted prompt and findings |
 |---|---|
 | ![Sample tool](docs/images/sample-tool.png) | ![Interaction](docs/images/interaction.png) |
-| **The same interaction in OpenLIT, with the policy decision** | **AI inventory with four review teams** |
+| **The same interaction in Conformance Observability (OpenLIT)** | **AI inventory with four review teams** |
 | ![OpenLIT trace](docs/images/openlit-trace.png) | ![AI inventory](docs/images/inventory.png) |
+| **Review portal for the teams, no account needed** | **The requester's private page** |
+| ![Review portal](docs/images/review-portal.png) | ![Requester page](docs/images/request-track.png) |
 | **Alert inbox** | **Copilot oversight** |
 | ![Alerts](docs/images/alerts.png) | ![Copilot](docs/images/copilot.png) |
 
@@ -86,13 +90,14 @@ cd conformance_v2.1
 docker compose up -d --build
 ```
 
-The first build takes a few minutes. The first start then loads two weeks of synthetic demo activity and sends it to OpenLIT, which takes about a minute. Check progress with `docker compose ps`: the stack is ready when `gateway` and `openlit` are healthy.
+The first build takes 10 to 15 minutes, most of it for the Conformance build of OpenLIT. The first start then loads two weeks of synthetic demo activity and sends it to OpenLIT, which takes about a minute. Check progress with `docker compose ps`: the stack is ready when `gateway` and `openlit` are healthy.
 
 | What | Address | Notes |
 |---|---|---|
 | Console | http://localhost:8080 | Sign in with `admin@meridian.example` and `ChangeMe-Pilot-2026` |
 | Request form | http://localhost:8080/request | For employees, no sign-in |
-| OpenLIT | http://localhost:3000 | Traces, cost, evaluations. Sign in with `user@openlit.io` and `openlituser` |
+| Observability (OpenLIT) | http://localhost:3000 | Traces, cost, models, evaluations. Sign in with `user@openlit.io` and `openlituser` |
+| Review portal | personal links from AI inventory, Reviewers | For the review teams, no console account |
 | Sample internal tool | http://localhost:8090 | A chat assistant that calls the gateway |
 | Gateway API | http://localhost:8000 | What AI tools are pointed at |
 | OTLP endpoint | http://localhost:4318 | For applications instrumented with the OpenLIT SDK |
@@ -121,10 +126,10 @@ For a pilot without the demo content, the simulator and the sample tool, use the
    - **Copilot** shows the Microsoft 365 Copilot and GitHub Copilot views, fed by the simulator in demo mode.
    - **Audit** has "Verify ledger", which recomputes the whole hash chain.
    - **AI inventory** lists every AI use case with each review team's decision and its live usage. "AI in use without approval" shows tools that have traffic but no approved use case.
-3. **Submit a request as an employee** at http://localhost:8080/request (no login). It appears in the AI inventory as a new request. Review it there, then check its status on the request page with the reference and email address.
+3. **Submit a request as an employee** at http://localhost:8080/request (no login). The confirmation gives a private link to follow the request. In the console, **AI inventory**, **Reviewers**, add a reviewer for Privacy and open their link: the request waits there. Request changes with a note, and the requester's page shows the note and lets them reply.
 4. **From the command line**, `./scripts/send-examples.sh` sends the same kinds of request with curl and prints the gateway's decision headers. The last step calls the model provider directly, without the gateway, and is rejected because it carries no compliance token.
 5. **Switch a policy to monitor mode** under Policies and repeat a sample prompt. It is now forwarded unchanged and reported as "Would mask" or "Would block". This is how a rollout starts.
-6. **Open OpenLIT** at http://localhost:3000, then **Telemetry**. Each tool is a service, and every interaction has its tokens, cost, latency and `conformance.*` attributes.
+6. **Open Observability** at http://localhost:3000, then **Traces**. Each tool is a service, and every interaction has its tokens, cost, latency and `conformance.*` attributes. **Costs** and **Models** show spend per model and tool, and **AI governance** goes back to the console.
 
 [docs/TESTING.md](docs/TESTING.md) is the complete test plan: automated tests, every API call, each console page, the OpenLIT integration, a real application, real providers, notifications, the audit tamper test and a load test.
 
@@ -175,8 +180,9 @@ For Claude Code, Codex, Microsoft 365 Copilot and GitHub Copilot see [docs/INTEG
 | Signing | ES256 compliance token bound to the forwarded body, JWKS endpoint, verifier in `sdk/` |
 | Copilot | Microsoft 365 Copilot connector with content scanning, GitHub Copilot connector for seats and usage |
 | AI inventory | Register of every AI use case with owner, purpose, data used, risk class, and a decision from each review team (Security, Privacy, Legal, Architecture by default). Linked to live usage, with a list of tools in use without approval. CSV export |
-| Request form | Public page at `/request` where employees submit an AI tool or use case, describe the personal data involved, and later check the review status with their reference |
-| Observability | OpenLIT in the same stack: one OpenTelemetry trace per interaction with GenAI attributes (model, tokens, cost) and the decision (`conformance.*`), redacted content only, trace context joined with the calling application, queued and retried when OpenLIT is down. Works with any OTLP backend |
+| Request form | Public page at `/request` where employees submit an AI tool or use case and describe the personal data involved. They get a private link to follow the review, read the teams' notes and reply |
+| Review portal | Each review team member gets a personal link: the requests waiting for their team, the full request, every team's decision, and a form to approve, request changes or reject, with notes they choose to share with the requester. No console account or password. Saved straight into the inventory |
+| Observability | OpenLIT in the same stack, rebuilt with the Conformance logo, theme and navigation and without external links: one OpenTelemetry trace per interaction with GenAI attributes (model, tokens, cost) and the decision (`conformance.*`), redacted content only, trace context joined with the calling application, queued and retried when OpenLIT is down. Works with any OTLP backend |
 | Console | Overview, alerts, activity, people, tools, Copilot, AI inventory, policies, audit, settings. Light and dark themes, works on a phone |
 | Operations | Docker Compose, Postgres, non-root containers, health checks, JSON logs, additive schema migration, retention, role-based access, load test script |
 
@@ -241,7 +247,7 @@ demo-app/       Sample internal tool
 demo/           Synthetic roster, prompt corpus and value generators
 sdk/            Compliance token verifier and integration examples
 examples/       Application instrumented with the OpenLIT SDK
-deploy/openlit/ ClickHouse and NATS configuration for OpenLIT
+deploy/openlit/ Conformance build of OpenLIT (patch, brand assets), ClickHouse and NATS configuration
 scripts/        Example requests and the load test
 docs/           Guides
 latex/          Research papers that preceded this implementation

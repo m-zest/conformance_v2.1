@@ -5,7 +5,8 @@ Conformance exposes three groups of endpoints on the gateway (port 8000):
 | Group | Path | Who calls it | Authentication |
 |---|---|---|---|
 | Gateway | `/v1/...` | AI tools | Gateway key or OIDC token |
-| Public | `/api/intake/...`, `/.well-known/jwks.json`, `/healthz`, `/readyz` | Employees, verifiers, monitoring | None |
+| Public | `/api/intake/...`, `/.well-known/jwks.json`, `/healthz`, `/readyz` | Employees, verifiers, monitoring | None, or a personal link token |
+| Review portal | `/api/review/...` | Review team members without a console account | Personal link token |
 | Console | `/api/...` | The dashboard and scripts | Session cookie from `/api/auth/login` |
 
 The interactive OpenAPI description is at `http://<gateway>:8000/api/docs`, and the raw schema is at `/api/openapi.json`.
@@ -94,8 +95,30 @@ Every forwarded request carries `X-Compliance-Token`, an ES256 JWT. The public k
 | `GET /api/intake/config` | Review teams and data categories for the request form |
 | `POST /api/intake` | Submit an AI tool request. Rate limited per address (`INTAKE_MAX_PER_HOUR`) |
 | `GET /api/intake/status?ref=AI-0012&email=...` | Review status of a request. Needs both values |
+| `GET /api/intake/track` | Everything the requester may see: what they submitted, each team's status, the notes and comments shared with them. Needs the requester token |
+| `POST /api/intake/track/reply` `{text}` | The requester replies to the teams. Needs the requester token |
 
-`INTAKE_ENABLED=false` turns the three intake endpoints off.
+`INTAKE_ENABLED=false` turns the intake endpoints off.
+
+### Personal links
+
+Requesters and reviewers have no console account. They use a personal link such as `https://console.example.com/request/track#q.<id>.<signature>` or `https://console.example.com/review#r.<id>.<signature>`. The part after `#` is the token: the browser never sends it to the server as part of the address, so it does not appear in access logs. The page sends it as `Authorization: Bearer <token>`.
+
+The signature is an HMAC with the installation secret (`SECRET_KEY`). Nothing secret is stored in the database. A reviewer link stops working when the reviewer is revoked or given a new link. A requester link is valid for the life of the request. Changing `SECRET_KEY` invalidates every link.
+
+## Review portal
+
+For members of the review teams. The token identifies the reviewer and their team.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /api/review/me` | Name, email, team |
+| `GET /api/review/cases` | All requests with this team's status, newest first, and counts |
+| `GET /api/review/cases/{id}` | One request: details, every team's decision and note, discussion, live usage |
+| `POST /api/review/cases/{id}/decision` `{status, note, share_note}` | Record this team's decision. A note is required for `changes_requested` and `rejected` |
+| `POST /api/review/cases/{id}/comments` `{text, share}` | Comment. `share: true` shows it to the requester |
+
+`share_note` defaults to sharing the note only when the requester has to act (changes requested, rejected).
 
 ## Console API
 
@@ -148,8 +171,13 @@ Roles: **admin** can do everything, **analyst** can triage and edit the inventor
 | `POST /api/inventory` | analyst | Register a use case |
 | `GET /api/inventory/{id}` | any | Use case with reviews, usage and history |
 | `PATCH /api/inventory/{id}` | analyst | Change fields (recorded in the history) |
-| `POST /api/inventory/{id}/reviews/{team}` `{status, note}` | analyst | Record a team decision. A note is required for changes requested and rejected |
-| `POST /api/inventory/{id}/comments` `{text, team}` | analyst | Comment |
+| `POST /api/inventory/{id}/reviews/{team}` `{status, note, share_note}` | analyst | Record a team decision. A note is required for changes requested and rejected |
+| `POST /api/inventory/{id}/comments` `{text, team, share}` | analyst | Comment. `share: true` shows it to the requester |
+| `GET /api/inventory/{id}/requester-link` | analyst | The requester's private link |
+| `GET /api/reviewers` | analyst | Reviewers and their links |
+| `POST /api/reviewers` `{name, email, team}` | analyst | Add a reviewer. The link is emailed when SMTP is configured |
+| `POST /api/reviewers/{id}/new-link` | analyst | Issue a new link. The old one stops working |
+| `DELETE /api/reviewers/{id}` | analyst | Revoke |
 | `GET /api/inventory/export` | any | CSV register |
 
 ### Copilot

@@ -1,8 +1,9 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
-import { CircleCheck, ShieldCheck } from "lucide-react";
+import { CircleCheck } from "lucide-react";
 import { api } from "../api";
 import { DATA_HELP, DecisionBadge, ReviewBadge, SENSITIVE } from "../components/inventory";
-import { ErrorBox, Field, Note, Segmented } from "../components/ui";
+import { CopyField, ErrorBox, Field, Segmented } from "../components/ui";
+import { Brand } from "../components/Logo";
 import { fullDateTime } from "../format";
 
 const INITIAL = {
@@ -73,12 +74,19 @@ function NewRequest({ config }: { config: any }) {
         <div className="divider" />
         <p style={{ fontWeight: 600, marginBottom: 6 }}>What happens next</p>
         <ol className="secondary" style={{ margin: 0, paddingLeft: 20, lineHeight: 1.8 }}>
-          <li>Each team reviews the request and may contact you with questions.</li>
-          <li>If a team asks for changes, you will see what they need under "Check status".</li>
+          <li>Each team reviews the request and may ask questions.</li>
+          <li>Your private page shows each team's status, their notes for you, and lets you reply.</li>
           <li>Do not use the tool with company or personal data until the request is approved.</li>
         </ol>
-        <Note>Keep your reference <strong className="mono">{done.ref}</strong>. You need it and your email address to check the status.</Note>
-        <div className="row" style={{ marginTop: 16 }}>
+        <div className="divider" />
+        <p style={{ fontWeight: 600, marginBottom: 6 }}>Your private link</p>
+        <CopyField value={done.link} label="Your private link" />
+        <p className="hint" style={{ marginTop: 6 }}>
+          Bookmark it{done.emailed ? ". We also emailed it to you" : ""}. Anyone with the link can see the request, so keep it to yourself.
+          Your reference is <strong className="mono">{done.ref}</strong>.
+        </p>
+        <div className="row" style={{ marginTop: 16, flexWrap: "wrap" }}>
+          <a className="btn primary" href={new URL(done.link).pathname + new URL(done.link).hash}>Open my request page</a>
           <button className="btn" onClick={() => { setDone(null); setForm({ ...INITIAL }); }}>Submit another request</button>
         </div>
       </div>
@@ -238,13 +246,7 @@ export default function RequestForm() {
   return (
     <div className="public-page">
       <header className="public-bar">
-        <div className="brand">
-          <span className="brand-mark"><ShieldCheck size={16} strokeWidth={2.25} /></span>
-          <div>
-            <div className="brand-name">Conformance</div>
-            <div className="brand-sub">AI tool requests{config?.company ? `, ${config.company}` : ""}</div>
-          </div>
-        </div>
+        <Brand sub={`AI tool requests${config?.company ? `, ${config.company}` : ""}`} />
       </header>
       <div className="public-wrap stack">
         <div className="public-head">

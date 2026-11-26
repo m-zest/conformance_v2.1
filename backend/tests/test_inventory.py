@@ -125,3 +125,111 @@ async def test_inventory_export(admin):
     header = export.text.splitlines()[0]
     assert "security_review" in header and "architecture_review" in header and "personal_data_details" in header
     assert "CV screening assistant" in export.text
+
+
+async def _submit(public, name="Meeting minutes assistant", email="lea.fontaine@meridian.example"):
+    form = {"requester_name": "Lea Fontaine", "requester_email": email, "department": "Operations", "name": name,
+            "purpose": "Draft minutes from meeting transcripts for the operations team.", "usage": "idea",
+            "audience": "internal", "data_categories": ["employee"], "pii_details": "Names of attendees.",
+            "oversight": "always"}
+    resp = await public.post("/api/intake", json=form)
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+async def test_review_portal_reviewer_decides_without_an_account(admin):
+    public = public_client(admin)
+    submitted = await _submit(public)
+    uc_id = (await admin.get("/api/inventory", params={"q": submitted["ref"]})).json()["items"][0]["id"]
+
+    assert (await admin.post("/api/reviewers", json={"name": "Sara Lindqvist", "email": "sara@meridian.example",
+                                                     "team": "Unknown"})).status_code == 400
+    created = await admin.post("/api/reviewers", json={"name": "Sara Lindqvist", "email": "Sara@meridian.example",
+                                                       "team": "Privacy"})
+    assert created.status_code == 200, created.text
+    reviewer = created.json()
+    assert reviewer["email"] == "sara@meridian.example" and "/review#r." in reviewer["link"]
+    token = reviewer["link"].split("#", 1)[1]
+    auth = {"Authorization": f"Bearer {token}"}
+
+    assert (await public.get("/api/review/me")).status_code == 401
+    assert (await public.get("/api/review/me", headers={"Authorization": "Bearer r.x.y"})).status_code == 401
+    assert (await public.get("/api/review/me", headers={"Authorization": f"Bearer {token[:-2]}aa"})).status_code == 401
+    me = (await public.get("/api/review/me", headers=auth)).json()
+    assert me["team"] == "Privacy" and me["teams"] == TEAMS
+
+    cases = (await public.get("/api/review/cases", headers=auth)).json()
+    waiting = [c for c in cases["items"] if c["my_status"] == "pending"]
+    assert any(c["id"] == uc_id for c in waiting) and cases["counts"]["waiting"] >= 1
+    detail = (await public.get(f"/api/review/cases/{uc_id}", headers=auth)).json()
+    assert detail["purpose"].startswith("Draft minutes") and detail["data_categories"] == ["Employee data"]
+    assert [r["team"] for r in detail["reviews"]] == TEAMS
+
+    bad = await public.post(f"/api/review/cases/{uc_id}/decision", headers=auth, json={"status": "rejected"})
+    assert bad.status_code == 400
+    decided = (await public.post(f"/api/review/cases/{uc_id}/decision", headers=auth, json={
+        "status": "changes_requested", "note": "Delete transcripts after 30 days.", "share_note": True})).json()
+    assert decided["decision"] == "changes_requested" and decided["my_status"] == "changes_requested"
+    await public.post(f"/api/review/cases/{uc_id}/comments", headers=auth,
+                      json={"text": "Checked with the works council.", "share": False})
+
+    # The console sees the decision at once, made by the reviewer through the portal.
+    uc = (await admin.get(f"/api/inventory/{uc_id}")).json()
+    privacy = next(r for r in uc["reviews"] if r["team"] == "Privacy")
+    assert privacy["status"] == "changes_requested" and privacy["reviewer"] == "sara@meridian.example"
+    assert privacy["note_shared"] is True
+    assert uc["comments"][-1]["text"] == "Checked with the works council." and uc["comments"][-1]["shared"] is False
+    log = (await admin.get("/api/audit/admin-log")).json()
+    assert any(e["action"] == "inventory.review" and "review portal" in e["actor"] for e in log)
+
+    renewed = (await admin.post(f"/api/reviewers/{reviewer['id']}/new-link")).json()
+    assert renewed["link"] != reviewer["link"]
+    assert (await public.get("/api/review/me", headers=auth)).status_code == 401
+    new_auth = {"Authorization": "Bearer " + renewed["link"].split("#", 1)[1]}
+    assert (await public.get("/api/review/me", headers=new_auth)).status_code == 200
+    revoked = (await admin.delete(f"/api/reviewers/{reviewer['id']}")).json()
+    assert revoked["revoked"] is True and revoked["link"] is None
+    assert (await public.get("/api/review/me", headers=new_auth)).status_code == 401
+    await public.aclose()
+
+
+async def test_requester_link_shows_status_shared_notes_and_takes_replies(admin):
+    public = public_client(admin)
+    submitted = await _submit(public, name="Expense receipt reader", email="tom.weber@meridian.example")
+    assert "/request/track#q." in submitted["link"]
+    token = submitted["link"].split("#", 1)[1]
+    auth = {"Authorization": f"Bearer {token}"}
+    uc_id = (await admin.get("/api/inventory", params={"q": submitted["ref"]})).json()["items"][0]["id"]
+
+    assert (await public.get("/api/intake/track")).status_code == 401
+    assert (await public.get("/api/intake/track", headers={"Authorization": f"Bearer q.{uc_id}.forged"})).status_code == 401
+    view = (await public.get("/api/intake/track", headers=auth)).json()
+    assert view["ref"] == submitted["ref"] and view["decision"] == "awaiting_review"
+    assert view["details"]["purpose"].startswith("Draft minutes") and len(view["reviews"]) == 4
+
+    url = f"/api/inventory/{uc_id}"
+    await admin.post(f"{url}/reviews/Security", json={"status": "approved", "note": "Internal: vendor checked."})
+    await admin.post(f"{url}/reviews/Legal", json={"status": "approved", "note": "Keep receipts in the EU.",
+                                                   "share_note": True})
+    await admin.post(f"{url}/reviews/Privacy", json={"status": "changes_requested", "note": "Blur card numbers."})
+    await admin.post(f"{url}/comments", json={"text": "Internal discussion only."})
+    await admin.post(f"{url}/comments", json={"text": "We aim to decide by Friday.", "share": True})
+
+    view = (await public.get("/api/intake/track", headers=auth)).json()
+    notes = {r["team"]: r["note"] for r in view["reviews"]}
+    assert notes == {"Security": "", "Privacy": "Blur card numbers.", "Legal": "Keep receipts in the EU.",
+                     "Architecture": ""}
+    texts = [u["text"] for u in view["updates"]]
+    assert "Approved." in texts and not any("vendor checked" in t for t in texts)
+    assert "We aim to decide by Friday." in texts and "Internal discussion only." not in texts
+
+    assert (await public.post("/api/intake/track/reply", headers=auth, json={"text": "x"})).status_code == 422
+    replied = (await public.post("/api/intake/track/reply", headers=auth,
+                                 json={"text": "Card numbers are now blurred before upload."})).json()
+    assert replied["updates"][-1] == {**replied["updates"][-1], "kind": "requester", "who": "You"}
+    uc = (await admin.get(url)).json()
+    assert uc["comments"][-1]["kind"] == "requester" and uc["comments"][-1]["shared"] is True
+
+    link = (await admin.get(f"{url}/requester-link")).json()
+    assert link["link"] == submitted["link"] and link["email"] == "tom.weber@meridian.example"
+    await public.aclose()

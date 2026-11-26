@@ -1,6 +1,7 @@
 """AI inventory: the register of AI use cases, their review by each team, and their live usage."""
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 from datetime import timedelta
@@ -11,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .. import links, notifications
 from ..config import settings
 from ..db import get_session, utcnow
 from ..models import Admin, Alert, Application, RequestLog, UseCase, UseCaseComment, UseCaseReview
@@ -103,11 +105,26 @@ class UseCasePatch(BaseModel):
 class ReviewBody(BaseModel):
     status: str
     note: str = Field(default="", max_length=5000)
+    share_note: bool | None = None   # show the note to the requester; default: only when they must act
 
 
 class CommentBody(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     team: str | None = None
+    share: bool = False          # show the comment to the requester
+
+
+def note_shared(r: UseCaseReview) -> bool:
+    """Whether the requester sees this team's note."""
+    if not r.note:
+        return False
+    if r.note_shared is None:   # decided before sharing was a choice
+        return r.status in ("changes_requested", "rejected")
+    return bool(r.note_shared)
+
+
+def comment_shared(c: UseCaseComment) -> bool:
+    return c.kind == "requester" or bool(c.shared)
 
 
 def _validate(values: dict) -> None:
@@ -172,7 +189,7 @@ async def _usage(session: AsyncSession, app_ids: list[str]) -> dict[str, dict]:
 
 def _review_public(r: UseCaseReview) -> dict:
     return {"team": r.team, "status": r.status, "reviewer": r.reviewer, "decided_at": iso(r.decided_at),
-            "note": r.note}
+            "note": r.note, "note_shared": note_shared(r)}
 
 
 def _public(u: UseCase, reviews: list[UseCaseReview], apps: dict, usage: dict) -> dict:
@@ -269,7 +286,7 @@ async def _detail(session: AsyncSession, u: UseCase) -> dict:
                                       .order_by(UseCaseComment.ts, UseCaseComment.id))).scalars().all()
     return {**_public(u, reviews, apps, usage),
             "comments": [{"id": c.id, "ts": iso(c.ts), "author": c.author, "team": c.team, "kind": c.kind,
-                          "text": c.text} for c in comments]}
+                          "text": c.text, "shared": comment_shared(c)} for c in comments]}
 
 
 @router.get("/export")
@@ -375,30 +392,62 @@ async def update_use_case(use_case_id: str, body: UseCasePatch, actor: Admin = D
     return await _detail(session, u)
 
 
-@router.post("/{use_case_id}/reviews/{team}")
-async def review_use_case(use_case_id: str, team: str, body: ReviewBody, actor: Admin = Depends(analyst_or_admin),
-                          session: AsyncSession = Depends(get_session)):
-    u = await _load(session, use_case_id)
+async def record_decision(session: AsyncSession, u: UseCase, team: str, status: str, note: str,
+                          share: bool | None, actor: str, via: str = "") -> None:
+    """Record one team's decision. Used by the console and the review portal. Caller commits."""
     if team not in teams():
         raise HTTPException(404, "Unknown review team")
-    if body.status not in REVIEW_STATUSES:
+    if status not in REVIEW_STATUSES:
         raise HTTPException(400, "Unknown review status")
-    if body.status in ("changes_requested", "rejected") and not body.note.strip():
+    note = note.strip()
+    if status in ("changes_requested", "rejected") and not note:
         raise HTTPException(400, "Explain what needs to change or why the use case is rejected")
+    if share is None:
+        share = status in ("changes_requested", "rejected")
     await _ensure_reviews(session, [u.id])
     review = (await session.execute(select(UseCaseReview).where(
         UseCaseReview.use_case_id == u.id, UseCaseReview.team == team))).scalar_one()
     now = utcnow()
-    review.status, review.note = body.status, body.note.strip()
-    review.reviewer = None if body.status == "pending" else actor.email
-    review.decided_at = None if body.status == "pending" else now
-    text = f"{team}: {REVIEW_STATUSES[body.status]}."
-    if body.note.strip():
-        text += " " + body.note.strip()
-    session.add(UseCaseComment(use_case_id=u.id, ts=now, author=actor.email, team=team, kind="decision", text=text))
-    u.updated_at, u.updated_by = now, actor.email
-    await audit(session, actor.email, "inventory.review", u.ref, {"team": team, "status": body.status})
+    review.status, review.note, review.note_shared = status, note, bool(share and note)
+    review.reviewer = None if status == "pending" else actor
+    review.decided_at = None if status == "pending" else now
+    text = f"{team}: {REVIEW_STATUSES[status]}."
+    if note:
+        text += " " + note
+    session.add(UseCaseComment(use_case_id=u.id, ts=now, author=actor, team=team, kind="decision", text=text,
+                               shared=bool(share and note)))
+    u.updated_at, u.updated_by = now, actor
+    await audit(session, actor + via, "inventory.review", u.ref, {"team": team, "status": status})
+
+
+async def add_comment(session: AsyncSession, u: UseCase, text: str, author: str, team: str | None = None,
+                      share: bool = False, kind: str = "comment") -> None:
+    """Add a comment. Used by the console, the review portal and the requester. Caller commits."""
+    if team and team not in teams():
+        raise HTTPException(400, "Unknown review team")
+    session.add(UseCaseComment(use_case_id=u.id, author=author, team=team or None, kind=kind, text=text.strip(),
+                               shared=True if kind == "requester" else share))
+    u.updated_at, u.updated_by = utcnow(), author
+
+
+def notify_requester(u: UseCase, headline: str) -> None:
+    """Email the requester that something changed, with their private link. Needs SMTP."""
+    if not u.owner_email or not notifications.email_enabled():
+        return
+    body = (f"{headline}\n\nRequest: {u.ref} {u.name}\n\n"
+            f"See each team's status and any notes, and reply, at your private link:\n"
+            f"{links.requester_link(u.id, u.ref)}\n\nKeep this link to yourself. Anyone with it can see the request.\n")
+    asyncio.create_task(notifications.email([u.owner_email], f"Update on your AI request {u.ref}", body))
+
+
+@router.post("/{use_case_id}/reviews/{team}")
+async def review_use_case(use_case_id: str, team: str, body: ReviewBody, actor: Admin = Depends(analyst_or_admin),
+                          session: AsyncSession = Depends(get_session)):
+    u = await _load(session, use_case_id)
+    await record_decision(session, u, team, body.status, body.note, body.share_note, actor.email)
     await session.commit()
+    if body.status != "pending":
+        notify_requester(u, f"{team}: {REVIEW_STATUSES[body.status]}.")
     return await _detail(session, u)
 
 
@@ -406,10 +455,18 @@ async def review_use_case(use_case_id: str, team: str, body: ReviewBody, actor: 
 async def comment_use_case(use_case_id: str, body: CommentBody, actor: Admin = Depends(analyst_or_admin),
                            session: AsyncSession = Depends(get_session)):
     u = await _load(session, use_case_id)
-    if body.team and body.team not in teams():
-        raise HTTPException(400, "Unknown review team")
-    session.add(UseCaseComment(use_case_id=u.id, author=actor.email, team=body.team or None, kind="comment",
-                               text=body.text.strip()))
-    u.updated_at, u.updated_by = utcnow(), actor.email
+    await add_comment(session, u, body.text, actor.email, body.team, body.share)
     await session.commit()
+    if body.share:
+        notify_requester(u, "The AI governance team added a comment to your request.")
     return await _detail(session, u)
+
+
+@router.get("/{use_case_id}/requester-link")
+async def requester_link(use_case_id: str, actor: Admin = Depends(analyst_or_admin),
+                         session: AsyncSession = Depends(get_session)):
+    """The requester's private link, to send to them when email is not configured."""
+    u = await _load(session, use_case_id)
+    await audit(session, actor.email, "inventory.requester_link", u.ref, {})
+    await session.commit()
+    return {"link": links.requester_link(u.id, u.ref), "email": u.owner_email}

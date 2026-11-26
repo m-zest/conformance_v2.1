@@ -21,11 +21,26 @@ flowchart LR
 
 | Service | Image | Purpose |
 |---|---|---|
-| `openlit` | `ghcr.io/openlit/openlit:2.2.0` | OpenLIT UI (port 3000) and OTLP receiver (4317 gRPC, 4318 HTTP) |
+| `openlit` | `conformance-openlit:2.2.0`, built from `deploy/openlit` | OpenLIT UI as "Conformance Observability" (port 3000) and the OTLP receiver (4317 gRPC, 4318 HTTP) |
 | `clickhouse` | `clickhouse/clickhouse-server:24.4.1` | Trace and metric storage for OpenLIT |
 | `nats` | `nats:2.10-alpine` | Internal message bus between OpenLIT's receiver and its engine |
 
 Their configuration files are in `deploy/openlit/`, taken from the OpenLIT repository. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+
+### The Conformance build of OpenLIT
+
+OpenLIT's web interface is rebuilt so that it looks and works like part of Conformance:
+
+- the Conformance logo and name, the teal accent, IBM Plex fonts and a dark navigation rail, in light and dark mode
+- the navigation starts with what people use every day: Overview, Traces, Costs, Models, Evaluations, Alerts, Dashboards, and **AI governance**, which opens the Conformance console. The other OpenLIT tools are under **More tools**
+- no external links: no founder card or call button, no links to OpenLIT documentation or GitHub, no "Ask Otter" button in the header (the assistant is under More tools, Assistant)
+- "OpenLIT 2.2.0" stays visible under the name in the navigation, as attribution
+
+Only the web interface changes. The OTLP receiver, the realtime engine, the database schema and the APIs are the official OpenLIT 2.2.0 image, so SDKs and integrations behave exactly as documented by OpenLIT.
+
+The changes are a patch, `deploy/openlit/conformance.patch`, plus fonts and the icon in `deploy/openlit/brand/`. `deploy/openlit/Dockerfile` clones OpenLIT at the release tag, applies the patch, builds the interface and puts it into the official image. Docker Compose does this on the first `docker compose up -d --build`: it takes about 10 minutes and needs about 4 GB of memory and access to github.com, ghcr.io and the npm registry. Later starts reuse the image.
+
+To move to a newer OpenLIT release, change `OPENLIT_VERSION` in the Dockerfile and the base image tag, check that the patch still applies (`git apply --check`), and adjust it where OpenLIT changed those files.
 
 OpenLIT keeps its own sign-in. The first account is `user@openlit.io` with the password `openlituser`. Change it in OpenLIT's settings before anyone else can reach port 3000, or configure Microsoft Entra ID or Okta sign-in with the `AZURE_AD_*` or `OKTA_*` settings in `.env`.
 
@@ -109,7 +124,7 @@ The export follows the same rules as the Conformance database:
 | `OPENLIT_PORT`, `OTLP_GRPC_PORT`, `OTLP_HTTP_PORT` | 3000, 4317, 4318 | Published ports |
 | `OPENLIT_DB_PASSWORD` | `OPENLIT` | ClickHouse password. Change before the first start |
 | `NATS_RECEIVER_PASSWORD`, `NATS_ENGINE_PASSWORD` | placeholders | Internal NATS credentials. Change before the first start |
-| `OPENLIT_IMAGE` | `ghcr.io/openlit/openlit:2.2.0` | Use a mirrored or locally built image where ghcr.io is not reachable |
+| `OPENLIT_BASE_IMAGE` | `ghcr.io/openlit/openlit:2.2.0` | The official image the Conformance build starts from. Point it at a mirror where ghcr.io is not reachable |
 
 ### Using another backend
 
@@ -130,5 +145,5 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT=` (empty) and scale the three services to zero 
 | Backup | The `clickhouse-data` volume holds traces. `openlit-data` holds OpenLIT's users, prompts and settings |
 | Retention | OpenLIT's ClickHouse tables keep traces for 730 hours (about 30 days). Change the table TTL in ClickHouse if you need longer |
 | Memory | Plan 1.5 GB for the three services. Idle, ClickHouse uses about 300 MB and OpenLIT about 100 MB |
-| Upgrade | Change the image tag, then `docker compose up -d openlit`. Read the OpenLIT release notes first |
+| Upgrade | See "The Conformance build of OpenLIT" above. Read the OpenLIT release notes first |
 | TLS | Put port 3000 behind your reverse proxy like the console, and set `OPENLIT_URL` to the HTTPS address. Keep 4317 and 4318 internal or restrict them to the application network |

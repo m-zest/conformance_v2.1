@@ -9,7 +9,7 @@ Everything runs in Docker. This guide covers a first trial on a laptop, a pilot 
 | Docker Engine with the Compose plugin | Compose 2.24 or newer (`docker compose version`) |
 | Memory | 6 GB free (about 1.5 GB of it for OpenLIT). Add 4 GB if you enable the guard model |
 | Disk | 8 GB for images, plus the databases |
-| Network during the build | Access to Docker Hub, GitHub Container Registry (OpenLIT image), PyPI, npm and GitHub releases (for the language model) |
+| Network during the build | Access to Docker Hub, GitHub Container Registry (OpenLIT image), github.com (OpenLIT source), PyPI, npm and GitHub releases (for the language model) |
 | Network at run time | The gateway must reach your model provider and, for live connectors, Microsoft Graph and the GitHub API |
 
 Linux, macOS and Windows with WSL 2 all work.
@@ -23,7 +23,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-Wait until `gateway` and `openlit` show `healthy`. The first start creates the database, the administrator account, the sample tools and two weeks of synthetic activity, and sends that activity to OpenLIT.
+Wait until `gateway` and `openlit` show `healthy`. The first build takes 10 to 15 minutes, most of it for the Conformance build of OpenLIT (see [OBSERVABILITY.md](OBSERVABILITY.md#the-conformance-build-of-openlit)). The first start then creates the database, the administrator account, the sample tools and two weeks of synthetic activity, and sends that activity to OpenLIT.
 
 | Service | Address | Purpose |
 |---|---|---|
@@ -255,7 +255,7 @@ Without `DATABASE_URL` the gateway uses a SQLite file under `./data`.
 | The simulator answers `missing compliance token` | You called the simulator directly. Call the gateway on port 8000 |
 | Connector shows "Failed" | Hover the status on the Tools page, or read the gateway log. Usually missing permissions or consent |
 | Port already in use | Change `GATEWAY_PORT`, `DASHBOARD_PORT`, `OPENLIT_PORT`, `OTLP_GRPC_PORT`, `OTLP_HTTP_PORT`, `DEMO_APP_PORT` or `SIMULATOR_PORT` in `.env` |
-| `openlit` image cannot be pulled | `ghcr.io` is not reachable from the server. Mirror `ghcr.io/openlit/openlit:2.2.0` to your registry and set `OPENLIT_IMAGE` |
+| The `openlit` build fails | It needs github.com, ghcr.io and the npm registry, and about 4 GB of memory. Where ghcr.io is blocked, mirror `ghcr.io/openlit/openlit:2.2.0` and set `OPENLIT_BASE_IMAGE`. See [OBSERVABILITY.md](OBSERVABILITY.md#the-conformance-build-of-openlit) |
 | OpenLIT sign-in returns to the login page | `OPENLIT_URL` must be exactly the address in the browser, including the port |
 | Settings shows "Endpoint unreachable, retrying" | OpenLIT is down or still starting. Traces are queued and delivered when it is back |
 | `env_file` error on `docker compose up` | Your Compose version is older than 2.24. Upgrade, or create an empty `.env` file |

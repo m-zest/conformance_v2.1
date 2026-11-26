@@ -251,14 +251,36 @@ Without a channel configured, the demo sends notifications to the simulator. To 
 curl -s http://localhost:9000/hooks/alerts | head -c 600
 ```
 
-## 9. AI inventory and request form
+## 9. AI inventory, review portal and requester link
 
-1. Open http://localhost:8080/request in a private window. Submit a request with "Personal data" ticked, and note the reference.
-2. In the console, open **AI inventory**. The request is at the top, "Awaiting review".
-3. Set Privacy to "Changes requested" with a note, and Security to "Approved".
-4. On the request page, choose **Check status** with the reference and email. Privacy shows its note; Security shows no note.
-5. Approve all four teams. The overall decision becomes Approved.
-6. Register a new tool under Tools, call it with its key, and look at "AI in use without approval" in the inventory. The tool is listed until a use case linked to it is approved.
+The review teams (Security, Privacy, Legal, Architecture by default) do not need console accounts. Each member gets a personal link to the review portal. Requesters get a private link to follow their request.
+
+**Set up reviewers**
+
+1. In the console, open **AI inventory**, then **Reviewers**.
+2. Add one person per team with their name, email and team. Each gets a link. With SMTP configured it is emailed to them; otherwise copy it and send it.
+
+**Request and review**
+
+1. Open http://localhost:8080/request in a private window. Submit a request with "Personal data" ticked.
+2. The confirmation shows **Your private link**. Click **Open my request page**: all four teams show Pending.
+3. Open the Privacy reviewer's link in another private window. The request is under **Waiting**. Open it, choose **Request changes**, write a note, keep **Show this note to the requester** ticked, and save.
+4. In the console, the inventory shows Privacy as Changes requested, decided by that reviewer, within 20 seconds and without reloading. The admin log records the decision as made through the review portal.
+5. On the requester page (it refreshes every minute, or reload it), the status is **Changes requested** with Privacy's note. Write a reply and send it.
+6. In the portal and in the console, the reply appears in the discussion marked **Requester**.
+7. Open the Security reviewer's link, approve with a note and untick **Show this note to the requester**. The requester sees "Approved" for Security, but not the note.
+8. Add a comment in the portal without **Also show it to the requester**: the requester does not see it. Tick it on a second comment: they do.
+9. Approve with all four teams. The overall decision becomes Approved, for the console, the portal and the requester.
+
+**Links**
+
+- In the console, open a use case and click **Requester link** to get the requester's link again.
+- Under **Reviewers**, **New link** replaces a reviewer's link (the old one shows "This review link is not valid any more") and **Revoke** removes access.
+- The older status check still works: **Check status** on the request page with the reference and email shows each team's status.
+
+**Unapproved use**
+
+Register a new tool under Tools, call it with its key, and look at "AI in use without approval" in the inventory. The tool is listed until a use case linked to it is approved.
 
 ## 10. Audit integrity
 

@@ -59,6 +59,48 @@ def _send_email(alert: dict) -> str:
     return f"sent to {len(settings.smtp_to)} recipient(s)"
 
 
+def email_enabled() -> bool:
+    return bool(settings.smtp_host)
+
+
+def _deliver(to: list[str], subject: str, body: str) -> str:
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = settings.smtp_from or settings.smtp_user
+    msg["To"] = ", ".join(to)
+    msg.set_content(body)
+    with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=15) as smtp:
+        if settings.smtp_starttls:
+            smtp.starttls()
+        if settings.smtp_user:
+            smtp.login(settings.smtp_user, settings.smtp_password)
+        smtp.send_message(msg)
+    return f"sent to {len(to)} recipient(s)"
+
+
+async def email(to: list[str], subject: str, body: str) -> None:
+    """Send a plain email to specific people (requesters, reviewers) and record the outcome.
+
+    Does nothing when SMTP is not configured. Never raises: a failed email must not fail the request
+    that triggered it.
+    """
+    to = [a for a in dict.fromkeys(a.strip() for a in to) if a]
+    if not to or not email_enabled():
+        return
+    try:
+        detail, status = await asyncio.to_thread(_deliver, to, subject, body), "sent"
+    except Exception as exc:
+        detail, status = f"{type(exc).__name__}: {exc}"[:300], "failed"
+        log.warning("email to %d recipient(s) failed: %s", len(to), detail)
+    try:
+        async with SessionLocal() as session:
+            session.add(Notification(channel="email", alert_id=None, subject=subject[:255], status=status,
+                                     detail=detail))
+            await session.commit()
+    except Exception:
+        log.exception("could not record the email result")
+
+
 async def send(alert: dict, only: str | None = None, event: str = "alert.created") -> list[dict]:
     """Deliver one alert to every configured channel and record the outcome."""
     results: list[dict] = []
