@@ -42,6 +42,8 @@ else:
 log = logging.getLogger("conformance")
 for noisy in ("httpx", "httpcore", "presidio-analyzer"):   # per-request lines and model label warnings
     logging.getLogger(noisy).setLevel(logging.WARNING if noisy != "presidio-analyzer" else logging.ERROR)
+# Undelivered traces are queued and retried (see telemetry.py); the status shows in Settings.
+logging.getLogger("opentelemetry.exporter.otlp.proto.http.trace_exporter").setLevel(logging.CRITICAL)
 
 
 async def _maintenance() -> None:

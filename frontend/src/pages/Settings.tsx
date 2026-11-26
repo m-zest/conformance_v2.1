@@ -11,7 +11,7 @@ function Observability({ system }: { system: any }) {
   const state = !t.enabled
     ? <span className="badge"><CircleDashed size={12} />Off</span>
     : t.last_error
-      ? <span className="badge critical"><CircleX size={12} />Export failing</span>
+      ? <span className="badge critical"><CircleX size={12} />{t.queued ? "Endpoint unreachable, retrying" : "Export failing"}</span>
       : <span className="badge good"><CircleCheck size={12} />Exporting</span>;
   return (
     <Card title="Observability" sub="Every interaction is sent to OpenLIT as an OpenTelemetry trace, for tracing, cost and quality analysis"
@@ -19,7 +19,7 @@ function Observability({ system }: { system: any }) {
       <dl className="kv" style={{ gridTemplateColumns: "190px minmax(0, 1fr)" }}>
         <dt>Status</dt><dd>{state}</dd>
         <dt>OTLP endpoint</dt><dd className="mono">{t.endpoint || "Not configured (OTEL_EXPORTER_OTLP_ENDPOINT)"}</dd>
-        {t.enabled && <><dt>Since last restart</dt><dd className="num">{t.exported.toLocaleString()} exported, {t.failed.toLocaleString()} failed</dd></>}
+        {t.enabled && <><dt>Since last restart</dt><dd className="num">{t.exported.toLocaleString()} exported{t.queued ? `, ${t.queued.toLocaleString()} queued for retry` : ""}{t.failed ? `, ${t.failed.toLocaleString()} dropped` : ""}</dd></>}
         {t.last_error && <><dt>Last error</dt><dd>{t.last_error}</dd></>}
         <dt>Content in traces</dt><dd>{t.content === "redacted" ? "Redacted text only, the same as stored here" : "None: metadata only"}</dd>
         <dt>User in traces</dt><dd>{t.user === "email" ? "Display name" : t.user === "id" ? "Internal pseudonymous ID" : "Not included"}</dd>

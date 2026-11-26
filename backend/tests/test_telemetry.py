@@ -94,3 +94,34 @@ def test_additive_migration_adds_missing_columns(tmp_path):
     with engine.begin() as conn:
         assert _add_missing_columns(conn) == []   # running it again changes nothing
         assert conn.exec_driver_sql("SELECT model FROM requests WHERE id = 'r1'").scalar() == "gpt"
+
+
+def test_undelivered_spans_are_kept_and_retried(monkeypatch):
+    import opentelemetry.exporter.otlp.proto.http.trace_exporter as otlp
+    from opentelemetry.sdk.trace.export import SpanExportResult
+
+    delivered, state = [], {"up": False}
+
+    class FakeExporter:
+        def __init__(self, **_):
+            pass
+
+        def export(self, spans):
+            if not state["up"]:
+                raise ConnectionError("openlit is still starting")
+            delivered.extend(spans)
+            return SpanExportResult.SUCCESS
+
+        def shutdown(self):
+            pass
+
+    monkeypatch.setattr(otlp, "OTLPSpanExporter", FakeExporter)
+    monkeypatch.setattr(telemetry, "_backlogs", [])
+    exporter = telemetry._exporter()
+    assert exporter.export(["a", "b"]) == SpanExportResult.SUCCESS   # never reported as dropped
+    assert exporter.export(["c"]) == SpanExportResult.SUCCESS
+    assert delivered == [] and telemetry.status()["queued"] == 3
+    state["up"] = True
+    exporter.export(["d"])
+    assert delivered == ["a", "b", "c", "d"]   # backlog first, in order
+    assert telemetry.status()["queued"] == 0

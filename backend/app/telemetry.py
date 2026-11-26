@@ -30,10 +30,14 @@ if TYPE_CHECKING:  # pragma: no cover
 log = logging.getLogger("conformance.telemetry")
 
 
+BACKLOG_LIMIT = 50_000
+RETRY_SECONDS = 15
+
+
 class _Stats:
     def __init__(self) -> None:
         self.exported = 0
-        self.failed = 0
+        self.failed = 0          # spans dropped for good (backlog full)
         self.last_error = ""
         self.lock = threading.Lock()
 
@@ -43,6 +47,7 @@ class Telemetry:
         self.enabled = bool(settings.otel_endpoint)
         self.stats = _Stats()
         self._providers: dict[str, object] = {}
+        self._backlogs: list = []
         self._lock = threading.Lock()
         self._propagator = None
         if self.enabled:
@@ -58,37 +63,91 @@ class Telemetry:
     # ------------------------------------------------------------------ providers
 
     def _exporter(self):
+        """An OTLP exporter that keeps undelivered spans and retries them.
+
+        The OpenTelemetry exporter retries for a few seconds and then drops the batch. Spans that
+        could not be delivered (OpenLIT still starting, a short outage) are kept in a bounded
+        backlog and re-sent by a background thread, so nothing is lost while the backend is down.
+        """
+        from collections import deque
+
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
         from opentelemetry.sdk.trace.export import SpanExportResult
 
         stats = self.stats
         base = OTLPSpanExporter(endpoint=settings.otel_endpoint.rstrip("/") + "/v1/traces",
-                                headers=settings.otel_headers or None, timeout=10)
+                                headers=settings.otel_headers or None, timeout=5)
+        backlog: deque = deque()
+        send_lock = threading.Lock()
 
-        class CountingExporter:
-            def export(self, spans):
-                try:
-                    result = base.export(spans)
-                except Exception as exc:
-                    result = SpanExportResult.FAILURE
+        def send(spans) -> bool:
+            try:
+                ok = base.export(spans) == SpanExportResult.SUCCESS
+                error = "" if ok else "the OTLP endpoint rejected the spans"
+            except Exception as exc:
+                ok, error = False, f"{type(exc).__name__}: {exc}"[:300]
+            with stats.lock:
+                was_down = bool(stats.last_error)
+                if ok:
+                    stats.exported += len(spans)
+                    stats.last_error = ""
+                else:
+                    stats.last_error = error or stats.last_error
+            if ok and was_down:
+                log.info("OTLP endpoint %s is reachable again; delivering queued traces", settings.otel_endpoint)
+            elif not ok and not was_down:
+                log.warning("OTLP endpoint %s is unreachable (%s); traces are queued and retried every %ss",
+                            settings.otel_endpoint, error, RETRY_SECONDS)
+            return ok
+
+        def keep(spans) -> None:
+            with stats.lock:
+                backlog.extend(spans)
+                overflow = len(backlog) - BACKLOG_LIMIT
+                for _ in range(max(0, overflow)):
+                    backlog.popleft()
+                if overflow > 0:
+                    stats.failed += overflow
+
+        def drain() -> None:
+            with send_lock:
+                while True:
                     with stats.lock:
-                        stats.last_error = f"{type(exc).__name__}: {exc}"[:300]
-                with stats.lock:
-                    if result == SpanExportResult.SUCCESS:
-                        stats.exported += len(spans)
-                        stats.last_error = ""
-                    else:
-                        stats.failed += len(spans)
-                        stats.last_error = stats.last_error or "the OTLP endpoint rejected the spans"
-                return result
+                        batch = [backlog.popleft() for _ in range(min(512, len(backlog)))]
+                    if not batch:
+                        return
+                    if not send(batch):
+                        with stats.lock:
+                            backlog.extendleft(reversed(batch))
+                        return
+
+        def retry_loop() -> None:
+            import time
+            while True:
+                time.sleep(RETRY_SECONDS)
+                if backlog:
+                    drain()
+
+        threading.Thread(target=retry_loop, name="otel-retry", daemon=True).start()
+        self._backlogs.append(backlog)
+
+        class RetryingExporter:
+            def export(self, spans):
+                if backlog:
+                    drain()
+                if backlog or not send(spans):
+                    keep(spans)
+                return SpanExportResult.SUCCESS   # kept for retry, never dropped by the processor
 
             def shutdown(self):
+                if backlog:
+                    drain()
                 base.shutdown()
 
             def force_flush(self, timeout_millis: int = 30000):
                 return True
 
-        return CountingExporter()
+        return RetryingExporter()
 
     def _tracer(self, service: str):
         """One tracer provider per tool, so OpenLIT lists every tool as its own application."""
@@ -218,9 +277,10 @@ class Telemetry:
         return f"{settings.openlit_url}/telemetry/traces/{span_id}?traceId={trace_id}"
 
     def status(self) -> dict:
+        backlog = sum(len(b) for b in getattr(self, "_backlogs", []))
         with self.stats.lock:
             return {"enabled": self.enabled, "endpoint": settings.otel_endpoint, "exported": self.stats.exported,
-                    "failed": self.stats.failed, "last_error": self.stats.last_error,
+                    "failed": self.stats.failed, "queued": backlog, "last_error": self.stats.last_error,
                     "content": settings.otel_export_content, "user": settings.otel_export_user,
                     "openlit_url": settings.openlit_url}
 

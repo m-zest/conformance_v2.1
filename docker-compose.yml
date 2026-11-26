@@ -144,6 +144,13 @@ services:
       NEXTAUTH_URL: ${OPENLIT_URL:-http://localhost:3000}
       PORT: 3000
       DOCKER_PORT: 3000
+      # Optional single sign-on for OpenLIT
+      AZURE_AD_CLIENT_ID: ${AZURE_AD_CLIENT_ID:-}
+      AZURE_AD_CLIENT_SECRET: ${AZURE_AD_CLIENT_SECRET:-}
+      AZURE_AD_TENANT_ID: ${AZURE_AD_TENANT_ID:-}
+      OKTA_CLIENT_ID: ${OKTA_CLIENT_ID:-}
+      OKTA_CLIENT_SECRET: ${OKTA_CLIENT_SECRET:-}
+      OKTA_ISSUER: ${OKTA_ISSUER:-}
     volumes:
       - openlit-data:/app/client/data
     ports:
