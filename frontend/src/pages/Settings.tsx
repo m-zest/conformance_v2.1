@@ -1,9 +1,32 @@
 import { useState } from "react";
-import { CircleCheck, CircleDashed, CircleX, Plus, Send } from "lucide-react";
+import { CircleCheck, CircleDashed, CircleX, ExternalLink, Plus, Send } from "lucide-react";
 import { api, useApi } from "../api";
 import { useMe } from "../App";
 import { Card, ErrorBox, Field, Modal, Note, PageHeader, Switch } from "../components/ui";
 import { ago, fullDateTime, titleCase } from "../format";
+
+function Observability({ system }: { system: any }) {
+  const t = system.telemetry;
+  if (!t) return null;
+  const state = !t.enabled
+    ? <span className="badge"><CircleDashed size={12} />Off</span>
+    : t.last_error
+      ? <span className="badge critical"><CircleX size={12} />Export failing</span>
+      : <span className="badge good"><CircleCheck size={12} />Exporting</span>;
+  return (
+    <Card title="Observability" sub="Every interaction is sent to OpenLIT as an OpenTelemetry trace, for tracing, cost and quality analysis"
+      actions={t.openlit_url && <a className="btn sm" href={t.openlit_url} target="_blank" rel="noopener">Open OpenLIT<ExternalLink size={12} /></a>}>
+      <dl className="kv" style={{ gridTemplateColumns: "190px minmax(0, 1fr)" }}>
+        <dt>Status</dt><dd>{state}</dd>
+        <dt>OTLP endpoint</dt><dd className="mono">{t.endpoint || "Not configured (OTEL_EXPORTER_OTLP_ENDPOINT)"}</dd>
+        {t.enabled && <><dt>Since last restart</dt><dd className="num">{t.exported.toLocaleString()} exported, {t.failed.toLocaleString()} failed</dd></>}
+        {t.last_error && <><dt>Last error</dt><dd>{t.last_error}</dd></>}
+        <dt>Content in traces</dt><dd>{t.content === "redacted" ? "Redacted text only, the same as stored here" : "None: metadata only"}</dd>
+        <dt>User in traces</dt><dd>{t.user === "email" ? "Display name" : t.user === "id" ? "Internal pseudonymous ID" : "Not included"}</dd>
+      </dl>
+    </Card>
+  );
+}
 
 function Detectors({ system }: { system: any }) {
   const icon = (state: string) => state === "ready" ? <CircleCheck size={15} style={{ color: "var(--good)" }} />
@@ -230,6 +253,7 @@ export default function Settings() {
     <div className="stack">
       <PageHeader title="Settings" sub="Detection, alerting and access. Values marked as environment settings are changed in the deployment configuration." />
       <Detectors system={system} />
+      <Observability system={system} />
       <AlertRules isAdmin={isAdmin} />
       <Notifications system={system} isAdmin={isAdmin} reload={reload} />
       <div className="grid cols-2">

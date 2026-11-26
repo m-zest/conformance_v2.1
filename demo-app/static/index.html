@@ -4,19 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="description" content="Sample internal AI assistant that sends every request through the Conformance gateway.">
 <title>Internal Assistant</title>
 <style>
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("/static/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("/static/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
   :root {
     color-scheme: light dark;
-    --page: #f5f6f8; --surface: #ffffff; --surface-2: #f3f4f6; --border: #e2e5ea; --border-strong: #cdd2d9;
-    --text: #11151b; --text-2: #4a5360; --text-3: #76808d; --accent: #1f62b5; --accent-soft: #e8f1fc; --accent-text: #184f95;
-    --warn-soft: #fdf3d9; --block-soft: #fdebe3; --ok-soft: #eef0f3;
-    --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --page: #f3f4f6; --surface: #ffffff; --surface-2: #f7f8f9; --border: #e2e5e9; --border-strong: #cdd2d8;
+    --text: #14171c; --text-2: #4b525c; --text-3: #646b75; --accent: #0c6b66; --accent-soft: #e3f1ef; --accent-text: #0a5c57;
+    --warn-soft: #fdf5e1; --block-soft: #fdeee7; --ok-soft: #eef0f3; --focus: #0f9488;
+    --font: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --page: #0e1013; --surface: #16181c; --surface-2: #1d2025; --border: #272b31; --border-strong: #363b43;
-      --text: #eceef1; --text-2: #b3bac4; --text-3: #848d99; --accent: #3987e5; --accent-soft: #15273d; --accent-text: #86b6ef;
-      --warn-soft: #33290f; --block-soft: #35211a; --ok-soft: #22252a; }
+    :root { --page: #0d0f12; --surface: #16191d; --surface-2: #1b1f24; --border: #262b31; --border-strong: #363c44;
+      --text: #e8eaed; --text-2: #b0b7c0; --text-3: #8a929c; --accent: #187a70; --accent-soft: #12302c; --accent-text: #5cc8b8;
+      --warn-soft: #2d2412; --block-soft: #31211a; --ok-soft: #232830; --focus: #2ab3a2; }
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -51,7 +54,7 @@
   form { display: flex; gap: 8px; padding: 14px max(24px, calc(50% - 400px)) 20px; border-top: 1px solid var(--border); background: var(--surface); }
   textarea { flex: 1; resize: none; height: 64px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface);
     padding: 10px 12px; }
-  textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
   .send { align-self: flex-end; height: 36px; padding: 0 16px; border-radius: 6px; border: 0; background: var(--accent); color: #fff;
     font-weight: 600; cursor: pointer; }
   .send:disabled { opacity: 0.55; cursor: default; }
@@ -74,7 +77,7 @@
     <div id="samples"></div>
     <button class="ghost" id="reset" type="button">New conversation</button>
 
-    <a class="ghost" id="request" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit;margin-left:6px">Request a new AI tool</a>
+    <a class="ghost" id="request" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">Request a new AI tool</a>
 
     <div class="note">
       Every message goes to the gateway first. Open the

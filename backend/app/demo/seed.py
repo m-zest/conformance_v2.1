@@ -142,7 +142,8 @@ async def seed(days: int | None = None, seed_value: int = 20261113) -> int:
         overhead = rng.uniform(1.2, 4.5) + len(prompt) / 900
         ref = refs[user["email"]]
         await recorder.persist(Record(
-            user_id=ref.id, user_label=ref.label, app_id=app.id, app_name=app.name, policy=policy, ts=event["ts"],
+            user_id=ref.id, user_label=ref.label, app_id=app.id, app_name=app.name, app_slug=slug, policy=policy,
+            ts=event["ts"],
             protocol=protocol, provider=provider, model=model, stream=rng.random() < 0.7, action=action,
             would_action=decision.would if decision.would != "allow" and decision.enforced == "allow" else None,
             segments=segments, findings=findings, response_text=response,

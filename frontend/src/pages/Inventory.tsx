@@ -276,7 +276,7 @@ export default function Inventory() {
         {canEdit && <button className="btn primary" onClick={() => setForm({})}><Plus size={15} />Register use case</button>}
       </PageHeader>
 
-      <div className={`grid cols-6 ${loading ? "loading-fade" : ""}`}>
+      <div className={`metrics ${loading ? "loading-fade" : ""}`}>
         <Stat label="Use cases" value={num(s.total)} foot={<span>{s.production} in production</span>} />
         <Stat label="New requests" value={num(s.new_requests)} foot={<span>Not reviewed yet</span>} />
         <Stat label="Being reviewed" value={num(s.awaiting)} />

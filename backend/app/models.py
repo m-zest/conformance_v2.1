@@ -114,6 +114,8 @@ class RequestLog(Base):
     policy_id: Mapped[str | None] = mapped_column(String(20))
     policy_version: Mapped[int | None] = mapped_column(Integer)
     token_jti: Mapped[str | None] = mapped_column(String(40))
+    trace_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    span_id: Mapped[str | None] = mapped_column(String(16))
     error: Mapped[str | None] = mapped_column(Text)
 
     __table_args__ = (Index("ix_requests_user_ts", "user_id", "ts"), Index("ix_requests_app_ts", "app_id", "ts"))

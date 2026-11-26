@@ -58,6 +58,9 @@ async def run() -> None:
                 session.add(AlertRule(id=rule["id"], name=rule["name"], description=rule["description"],
                                       kind=rule["kind"], params=rule["params"], position=position))
         if (await session.execute(select(func.count(Admin.id)))).scalar_one() == 0:
+            if not settings.demo_mode and settings.using_default_admin_password:
+                raise RuntimeError("ADMIN_PASSWORD is still the default value. Set a strong ADMIN_PASSWORD in .env "
+                                   "before the first start of a non-demo installation.")
             session.add(Admin(email=settings.admin_email, name="Administrator", role="admin",
                               password_hash=hash_password(settings.admin_password)))
             log.info("created admin account %s", settings.admin_email)

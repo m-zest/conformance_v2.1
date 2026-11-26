@@ -20,6 +20,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from demo import synth
@@ -33,6 +34,7 @@ STATIC = Path(__file__).parent / "static"
 app = FastAPI(title="Internal Assistant (sample tool)", docs_url=None, redoc_url=None)
 ROSTER = {u["email"]: u for u in synth.load_roster()["users"]}
 client = httpx.AsyncClient(timeout=httpx.Timeout(120, connect=10))
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
 class ChatBody(BaseModel):

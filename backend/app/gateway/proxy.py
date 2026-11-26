@@ -19,6 +19,7 @@ from ..detection.model import entity_label
 from ..policy import apply_policy, policies
 from ..recorder import Record, latest_turn, recorder
 from ..signing import TOKEN_HEADER, signer
+from ..telemetry import telemetry
 from .adapters import ADAPTERS, Adapter
 from .identity import AuthError, directory
 
@@ -90,7 +91,8 @@ class Gateway:
         record = Record(user_id=user.id, user_label=user.label, app_id=caller.app.id, app_name=caller.app.name,
                         policy=policy, protocol=adapter.protocol, provider=adapter.provider,
                         model=str(body.get("model") or ""), stream=bool(body.get("stream")), segments=segments,
-                        findings=findings, guard_task=guard_task)
+                        findings=findings, guard_task=guard_task, app_slug=caller.app.slug)
+        trace_headers = telemetry.start(record, caller.app.slug, request.headers.get("traceparent"))
         if truncated:
             record.error = "request exceeded MAX_SCAN_CHARS, older content was not scanned"
         if decision.would != "allow" and decision.enforced == "allow":
@@ -102,6 +104,8 @@ class Gateway:
                 "x-conformance-findings-latest": str(sum(1 for f in findings if f.segment in latest)),
                 "x-conformance-masked-latest": str(sum(1 for f in findings if f.segment in latest and f.action == "mask")),
                 "x-conformance-policy-mode": policy.mode}
+        if record.trace_id:
+            info["x-conformance-trace-id"] = record.trace_id
 
         if decision.enforced == "block":
             record.action = "blocked"
@@ -129,6 +133,7 @@ class Gateway:
         info["x-conformance-action"] = record.action
 
         headers = adapter.upstream_headers(request)
+        headers.update(trace_headers)
         if settings.signing_enabled:
             headers[TOKEN_HEADER] = signer.issue(
                 request_id=record.id, subject=user.id, app=caller.app.slug, policy_id=policy.id,

@@ -52,7 +52,7 @@ function M365({ data, loading, reload }: { data: any; loading: boolean; reload: 
       </Note>
       {m.connector?.mode === "disabled" ? <Card><Empty title="Connector is not configured">Set M365_COPILOT_MODE and the Entra application credentials. The integration guide lists the steps.</Empty></Card> : (
         <>
-          <div className={`grid cols-4 ${loading ? "loading-fade" : ""}`}>
+          <div className={`metrics ${loading ? "loading-fade" : ""}`}>
             <Stat label="Interactions" value={num(m.interactions)} />
             <Stat label="Active users" value={num(m.active_users)} />
             <Stat label="Sensitive content" value={num(m.flagged)} />
@@ -110,7 +110,7 @@ function GitHub({ data, loading, reload }: { data: any; loading: boolean; reload
       </Note>
       {g.connector?.mode === "disabled" ? <Card><Empty title="Connector is not configured">Set GITHUB_COPILOT_MODE, GITHUB_ORG and GITHUB_TOKEN. The integration guide lists the steps.</Empty></Card> : (
         <>
-          <div className={`grid cols-4 ${loading ? "loading-fade" : ""}`}>
+          <div className={`metrics ${loading ? "loading-fade" : ""}`}>
             <Stat label="Assigned seats" value={num(g.seats)} foot={<span>{g.active_7d} active in the last 7 days</span>} />
             <Stat label="Idle seats (30 days)" value={num(g.inactive_30d)} foot={<span>Candidates to reclaim</span>} />
             <Stat label="Acceptance rate" value={g.acceptance_rate == null ? "No data" : pct(g.acceptance_rate)} />

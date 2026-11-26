@@ -70,7 +70,7 @@ export function Stat(props: { label: string; value: ReactNode; delta?: number | 
     );
   }
   return (
-    <div className="card stat">
+    <div className="stat">
       <div className="stat-label">{props.icon}{props.label}</div>
       <div className="stat-value">{props.value}</div>
       <div className="stat-foot">

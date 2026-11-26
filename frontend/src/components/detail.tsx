@@ -1,6 +1,6 @@
 import { Fragment, ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { FileCheck2, ShieldCheck } from "lucide-react";
+import { ExternalLink, FileCheck2, ShieldCheck } from "lucide-react";
 import { useApi } from "../api";
 import { fullDateTime, money, ms, num, titleCase } from "../format";
 import { ActionBadge, Drawer, Empty, ErrorBox, ModeBadge, Note, SeverityBadge, SourceLabel, UserCell } from "./ui";
@@ -107,6 +107,21 @@ export function RequestDetail({ id }: { id: string }) {
         {r.prompt_sha256 && <><dt>Body SHA-256</dt><dd className="mono muted">{r.prompt_sha256.slice(0, 32)}</dd></>}
         {r.compliance_token && <><dt>Compliance token</dt><dd><span className="row"><ShieldCheck size={14} />Signed and attached to the forwarded request</span></dd></>}
       </dl>
+
+      {r.trace_id && (
+        <>
+          <div className="section-title">Trace</div>
+          <div className="trace-row">
+            <div className="grow">
+              <div className="mono truncate">{r.trace_id}</div>
+              <div className="muted" style={{ fontSize: 12 }}>OpenTelemetry trace with model, tokens, cost, latency and this policy decision</div>
+            </div>
+            {r.trace_url
+              ? <a className="btn sm" href={r.trace_url} target="_blank" rel="noopener">Open in OpenLIT<ExternalLink size={12} /></a>
+              : <span className="muted" style={{ fontSize: 12 }}>Set OPENLIT_URL to link to it</span>}
+          </div>
+        </>
+      )}
 
       {r.alerts?.length > 0 && (
         <>

@@ -28,7 +28,7 @@ export default function Overview() {
         <RangePicker value={range} onChange={setRange} />
       </PageHeader>
 
-      <div className={`grid cols-6 ${loading ? "loading-fade" : ""}`}>
+      <div className={`metrics ${loading ? "loading-fade" : ""}`}>
         <Stat label="Interactions" value={short(kpis.requests)} delta={deltas.requests} />
         <Stat label="Active users" value={num(kpis.active_users)} delta={deltas.active_users} />
         <Stat label="Sensitive content" value={num(kpis.flagged)} delta={deltas.flagged} upIsGood={false} />

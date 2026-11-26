@@ -13,6 +13,7 @@ from ..db import bucket_to_iso, get_session, time_bucket, utcnow
 from ..detection.model import CATEGORIES, SEVERITY, SEVERITY_NAMES, entity_label
 from ..models import Admin, Alert, AlertEvent, Application, Finding, LedgerEntry, RequestLog, User
 from ..security import analyst_or_admin, any_role, audit
+from ..telemetry import telemetry
 from .common import (RISK_WEIGHTS, alert_row, app_brief, finding_row, iso, name_maps, request_row, risk_score,
                      user_brief, window)
 
@@ -228,7 +229,8 @@ async def activity_detail(request_id: str, _: Admin = Depends(any_role),
         "prompt_chars": r.prompt_chars, "prompt_sha256": r.prompt_sha256, "upstream_ms": r.upstream_ms,
         "upstream_status": r.upstream_status, "usage_estimated": r.usage_estimated, "error": r.error,
         "policy_id": r.policy_id, "policy_version": r.policy_version, "provider": r.provider,
-        "compliance_token": bool(r.token_jti),
+        "compliance_token": bool(r.token_jti), "trace_id": r.trace_id, "span_id": r.span_id,
+        "trace_url": telemetry.trace_url(r.trace_id, r.span_id),
         "findings": [finding_row(f) for f in findings],
         "ledger": {"seq": entry.seq, "entry_hash": entry.entry_hash, "prev_hash": entry.prev_hash,
                    "signed": bool(entry.signature)} if entry else None,
