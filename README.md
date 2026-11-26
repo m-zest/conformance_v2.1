@@ -119,7 +119,7 @@ For a pilot without the demo content, the simulator and the sample tool, use the
    - *A cloud access key* is blocked. The request never leaves the gateway.
    - *Confidential project* and *Prompt injection* are forwarded and raise alerts.
 2. **Open the console** at http://localhost:8080.
-   - **Activity** shows your requests at the top. Click one to see the redacted prompt, the findings and the ledger entry. **Open in OpenLIT** shows the same interaction as a trace, with tokens, cost and the policy decision.
+   - **Activity** shows your requests at the top. Click one to see the redacted prompt, the findings and the ledger entry. **Open trace** shows the same interaction as a trace, with tokens, cost and the policy decision.
    - **Alerts** shows the alerts your prompts raised. Open one, add a note and resolve it.
    - **People** ranks employees by risk. Open a person to see their history.
    - **Policies** has a "Test a prompt" box: paste any text to see what the detectors find and what each policy would do, without storing anything.
@@ -220,8 +220,9 @@ What has been verified in this repository and what has not:
 
 | Item | Status |
 |---|---|
-| Backend test suite (`make test`, 47 tests) | Passing. Covers detection, the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, both connectors against the simulator, the AI inventory and request form, trace export with the retry queue, and the schema migration |
+| Backend test suite (`make test`, 49 tests) | Passing. Covers detection, the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, both connectors against the simulator, the AI inventory, request form, review portal and requester links (including invalid, renewed and revoked links), trace export with the retry queue, and the schema migration |
 | Full Docker Compose stack | Built and run end to end from empty volumes on Linux, including OpenLIT, the sample tool and the console. Every interaction arrived in OpenLIT (4,024 recorded, 4,024 traces) |
+| Conformance build of OpenLIT | `deploy/openlit/Dockerfile` built from a fresh clone of OpenLIT 2.2.0 with the patch applied, and run in the stack: login, overview, traces, costs, models and the link to the console checked in light and dark mode |
 | OpenLIT integration | Run against OpenLIT 2.2.0: traces grouped by tool with tokens and cost, redacted prompts, the deep link from the console, and one joined trace from an application instrumented with the OpenLIT SDK. Traces sent while OpenLIT was down were delivered when it came back |
 | Throughput | `scripts/loadtest.py` on a 4-vCPU machine running the whole stack: about 86 requests per second at 30 concurrent requests, p50 262 ms, p95 850 ms, against the simulator |
 | Named entity detection | Run with Presidio and `en_core_web_sm` |

@@ -1008,7 +1008,7 @@ index c608552..0c75f3c 100644
  		</div>
  	);
 diff --git a/src/client/src/components/(playground)/sidebar/index.tsx b/src/client/src/components/(playground)/sidebar/index.tsx
-index 375aba2..d18e396 100644
+index 375aba2..4c3e084 100644
 --- a/src/client/src/components/(playground)/sidebar/index.tsx
 +++ b/src/client/src/components/(playground)/sidebar/index.tsx
 @@ -1,7 +1,8 @@
@@ -1029,15 +1029,27 @@ index 375aba2..d18e396 100644
  import { Button } from "@/components/ui/button";
  import {
  	Command,
-@@ -37,7 +37,6 @@ import UserActions from "./user-actions";
+@@ -25,19 +25,14 @@ import { SIDEBAR_ITEMS } from "@/constants/sidebar";
+ import getMessage from "@/constants/messages";
+ import { useIsNavLinkLocked } from "@/features/nav-locks";
+ import { cn } from "@/lib/utils";
+-import { getCurrentUserId } from "@/selectors/user";
+-import { useRootStore } from "@/store";
+ import {
+ 	SidebarActionItem,
+ 	SidebarItemProps,
+ 	SidebarSection,
+ } from "@/types/sidebar";
+-import { useSidebarPreferences } from "@/utils/hooks/useSidebarPreferences";
+ import UserActions from "./user-actions";
  import OtterSidebar from "./otter-sidebar";
  import ThemeToggleSwitch from "./theme-switch";
- import MyApps from "./my-apps";
+-import MyApps from "./my-apps";
 -import FounderCallCard from "./founder-call-card";
  import { useSidebarLayout } from "../sidebar-layout-context";
  
  const isActive = (pathname: string, item: SidebarActionItem, currentUrl: string) => {
-@@ -55,6 +54,7 @@ const isActive = (pathname: string, item: SidebarActionItem, currentUrl: string)
+@@ -55,6 +50,7 @@ const isActive = (pathname: string, item: SidebarActionItem, currentUrl: string)
  		return pathname.startsWith("/organisation/projects");
  	}
  	if (item.link === "/dashboards") return pathname.startsWith("/dashboards") || pathname.startsWith("/d/");
@@ -1045,7 +1057,7 @@ index 375aba2..d18e396 100644
  	if (item.link === "/dashboard") return pathname.startsWith("/dashboard") && !pathname.startsWith("/dashboards");
  	return pathname.startsWith(item.link);
  };
-@@ -195,13 +195,16 @@ function SectionPanel({ section, pathname, currentUrl, onClose }: { section: Sid
+@@ -195,32 +191,16 @@ function SectionPanel({ section, pathname, currentUrl, onClose }: { section: Sid
  
  export default function Sidebar() {
  	const pathname = usePathname();
@@ -1054,7 +1066,7 @@ index 375aba2..d18e396 100644
  	const { isExpanded } = useSidebarLayout();
  	const [openSection, setOpenSection] = useState<SidebarSection | null>(null);
  	const [commandOpen, setCommandOpen] = useState(false);
- 	const userId = useRootStore(getCurrentUserId);
+-	const userId = useRootStore(getCurrentUserId);
 -	const currentUrl = searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
 +	// Query-based links (Models is /costs?tab=models) are only matched after hydration: the server
 +	// render of a static page has no search params, and both renders must agree.
@@ -1062,18 +1074,42 @@ index 375aba2..d18e396 100644
 +	useEffect(() => setHydrated(true), []);
 +	const currentUrl = hydrated && searchParams.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
  	const allItems = useMemo(() => flatItems(SIDEBAR_ITEMS), []);
- 	const appGroups = useMemo(() => {
- 		const section = SIDEBAR_ITEMS.find(
-@@ -211,7 +214,7 @@ export default function Sidebar() {
- 	}, []);
- 	const appsSectionIcon = useMemo(() => {
- 		const section = SIDEBAR_ITEMS.find(
+-	const appGroups = useMemo(() => {
+-		const section = SIDEBAR_ITEMS.find(
+-			(item): item is SidebarSection => item.type === "section" && Boolean(item.groups)
+-		);
+-		return section?.groups ?? [];
+-	}, []);
+-	const appsSectionIcon = useMemo(() => {
+-		const section = SIDEBAR_ITEMS.find(
 -			(item): item is SidebarSection => item.type === "section" && item.title === "Apps"
-+			(item): item is SidebarSection => item.type === "section" && item.title === "More tools"
- 		);
- 		return section?.icon;
+-		);
+-		return section?.icon;
+-	}, []);
+-	const appItems = useMemo(
+-		() => appGroups.flatMap((group) => group.children).filter((item) => item.link && !item.target),
+-		[appGroups]
+-	);
+-	const myApps = useSidebarPreferences(userId);
+-	const { loaded: myAppsLoaded, show: showMyApp } = myApps;
+ 	const isOtterActive = pathname.startsWith("/chat");
+ 
+ 	useEffect(() => {
+@@ -235,13 +215,6 @@ export default function Sidebar() {
+ 		return () => window.removeEventListener("keydown", onKeyDown);
  	}, []);
-@@ -264,15 +267,6 @@ export default function Sidebar() {
+ 
+-	useEffect(() => {
+-		if (!myAppsLoaded) return;
+-		const visitedApp = [...appItems]
+-			.sort((a, b) => (b.link?.length || 0) - (a.link?.length || 0))
+-			.find((item) => isActive(pathname, item, currentUrl));
+-		if (visitedApp?.link) showMyApp(visitedApp.link);
+-	}, [appItems, pathname, currentUrl, myAppsLoaded, showMyApp]);
+ 
+ 	return (
+ 		<aside aria-label="Main navigation" className="relative flex h-full min-h-0 w-full flex-col bg-stone-50 dark:bg-stone-950">
+@@ -264,35 +237,17 @@ export default function Sidebar() {
  					</Button>
  				</div>
  
@@ -1089,9 +1125,15 @@ index 375aba2..d18e396 100644
  				{isOtterActive && isExpanded ? <div className="min-h-0 grow"><OtterSidebar /></div> : <nav className="scrollbar-hidden flex grow flex-col gap-1 overflow-y-auto px-2 py-2" aria-label="Product navigation">
  					<div className="flex flex-col w-full shrink-0">
  						{SIDEBAR_ITEMS.map((item) => <PrimaryItem key={item.type === "section" ? item.title : item.text} item={item} pathname={pathname} currentUrl={currentUrl} compact={!isExpanded} openSection={openSection?.title || null} setOpenSection={setOpenSection} />)}
-@@ -286,13 +280,12 @@ export default function Sidebar() {
- 						onNavigate={() => setOpenSection(null)}
- 					/>
+ 					</div>
+-					<MyApps
+-						groups={appGroups}
+-						icon={appsSectionIcon}
+-						preferences={myApps}
+-						compact={!isExpanded}
+-						isActive={(item) => !openSection && isActive(pathname, item, currentUrl)}
+-						onNavigate={() => setOpenSection(null)}
+-					/>
  				</nav>}
 -				<FounderCallCard />
  				<div className="border-t border-stone-200 p-2 dark:border-stone-800"><UserActions /></div>

@@ -55,4 +55,4 @@ if __name__ == "__main__":
                  "elena.marchetti@meridian.example")
     print(answer[:300])
     trace.get_tracer_provider().force_flush()
-    print("\nOpen OpenLIT (http://localhost:3000), Telemetry, and filter by service openlit-example-app.")
+    print("\nOpen Observability (http://localhost:3000), Traces, and filter by service openlit-example-app.")

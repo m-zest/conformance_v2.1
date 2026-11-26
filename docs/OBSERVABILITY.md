@@ -14,7 +14,7 @@ flowchart LR
     O --> C[("ClickHouse")]
     P --> UI["Conformance console :8080"]
     C --> OL["OpenLIT UI :3000"]
-    UI <-- "Open in OpenLIT / conformance.url" --> OL
+    UI <-- "Open trace / conformance.url" --> OL
 ```
 
 ## What is in the stack

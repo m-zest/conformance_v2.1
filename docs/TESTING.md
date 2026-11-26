@@ -51,7 +51,7 @@ ssh -L 8080:127.0.0.1:8080 -L 3000:127.0.0.1:3000 -L 8090:127.0.0.1:8090 -L 8000
 docker run --rm -v "$PWD":/src -w /src/backend python:3.12-slim sh -c "pip install -q -r requirements-dev.txt && python -m pytest -q"
 ```
 
-Expected: `47 passed`. The suite covers detection, all three gateway protocols with streaming, masking and blocking, policies, keys, alerts, the ledger with tamper detection, both Copilot connectors, the AI inventory and request form, trace export to OpenTelemetry (including the retry queue), and the schema migration.
+Expected: `49 passed`. The suite covers detection, all three gateway protocols with streaming, masking and blocking, policies, keys, alerts, the ledger with tamper detection, both Copilot connectors, the AI inventory, request form, review portal and requester links, trace export to OpenTelemetry (including the retry queue), and the schema migration.
 
 ## 3. The gateway API
 
@@ -115,7 +115,7 @@ Open http://localhost:8080 and check each page.
 | Page | What to do | Expected |
 |---|---|---|
 | Overview | Change the time range, hover a chart, click the table icon | Figures and charts update; the table shows the same numbers |
-| Activity | Open the top request from step 3 | Redacted prompt with highlighted placeholders, findings, ledger entry, and a Trace section with "Open in OpenLIT" |
+| Activity | Open the top request from step 3 | Redacted prompt with highlighted placeholders, findings, ledger entry, and a Trace section with "Open trace" |
 | Alerts | Open an alert, add a note, acknowledge, resolve | The history records each step |
 | People | Open a person | Risk score, detected items, tools, alerts |
 | Tools | Register a tool, create a key, revoke it | The key is shown once. A call with the revoked key is refused |
@@ -129,8 +129,8 @@ Open http://localhost:8080 and check each page.
 
 ## 5. The OpenLIT integration
 
-1. In Activity, open any interaction and click **Open in OpenLIT**. OpenLIT opens that trace: model, tokens, cost, duration and service (the tool). Under **Span Attributes** you see `conformance.action`, `conformance.policy`, `conformance.findings`, `conformance.url` (a link back to the console) and the redacted prompt in `gen_ai.input.messages`.
-2. In OpenLIT, open **Telemetry**. Every tool appears as its own service: `internal-assistant`, `support-desk`, `developer-tools`, `contract-review`, `m365-copilot`.
+1. In Activity, open any interaction and click **Open trace**. OpenLIT opens that trace: model, tokens, cost, duration and service (the tool). Under **Span Attributes** you see `conformance.action`, `conformance.policy`, `conformance.findings`, `conformance.url` (a link back to the console) and the redacted prompt in `gen_ai.input.messages`.
+2. In Observability (port 3000), open **Traces**. Every tool appears as its own service: `internal-assistant`, `support-desk`, `developer-tools`, `contract-review`, `m365-copilot`.
 3. Check that nothing was lost. The two numbers should be equal:
 
    ```bash
@@ -328,7 +328,7 @@ The script prints throughput, latency percentiles and outcomes. Against the simu
 | `gateway` not healthy | `docker compose logs gateway`. On the first start it is loading demo data |
 | `openlit` not healthy | `docker compose logs openlit clickhouse`. ClickHouse needs memory; plan 1.5 GB for the OpenLIT services |
 | Settings shows "Endpoint unreachable, retrying" | OpenLIT is down or still starting. Traces are queued and delivered when it is back |
-| "Open in OpenLIT" goes to the wrong address | Set `OPENLIT_URL` to the address you use in the browser |
+| "Open trace" goes to the wrong address | Set `OPENLIT_URL` to the address you use in the browser |
 | OpenLIT login loops back to the login page | `OPENLIT_URL` must match the address in the browser, including the port |
 | 401 Unknown gateway key | Wrong or revoked key. Create one under Tools |
 | 403 policy_violation | The policy blocked the request. The message says why |

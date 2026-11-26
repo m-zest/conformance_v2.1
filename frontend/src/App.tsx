@@ -70,7 +70,7 @@ function Login({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
           <li><Eye size={17} /><span><strong>See who uses what.</strong> Usage, sensitive content and cost per person, team and tool, including Microsoft 365 and GitHub Copilot.</span></li>
           <li><FileCheck2 size={17} /><span><strong>Prove it.</strong> A signed, tamper-evident record of every interaction and every administrative change.</span></li>
         </ul>
-        <div className="foot">Traces, cost and quality analysis are provided by the integrated OpenLIT workspace.</div>
+        <div className="foot">Traces, cost, models and evaluations are in Conformance Observability, built on OpenLIT.</div>
       </aside>
       <main className="login-main">
         <div className="login-card">
@@ -151,7 +151,7 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
             ))}
             {g.label === "Coverage" && openlit && (
               <a className="nav-item" href={openlit} target="_blank" rel="noopener">
-                <Radar size={16} />Traces and cost<ExternalLink size={13} className="ext" />
+                <Radar size={16} />Observability<ExternalLink size={13} className="ext" />
               </a>
             )}
           </div>
@@ -176,8 +176,8 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           <div className="spacer" />
           {demo?.data && <span className="env-chip" title={`Synthetic activity for the fictional company ${demo.data.company}`}><span className="dot" />Demo<span className="label-wide">data</span></span>}
           {openlit && (
-            <a className="btn sm" href={openlit} target="_blank" rel="noopener" title="Open the OpenLIT workspace: traces, cost and evaluations">
-              <Radar size={14} /><span className="label-wide">OpenLIT</span><ExternalLink size={12} />
+            <a className="btn sm" href={openlit} target="_blank" rel="noopener" title="Open Observability: traces, cost, models and evaluations">
+              <Radar size={14} /><span className="label-wide">Observability</span><ExternalLink size={12} />
             </a>
           )}
           <button className="btn ghost icon" onClick={toggleTheme} aria-label="Switch colour theme" title="Switch colour theme">

@@ -117,7 +117,7 @@ export function RequestDetail({ id }: { id: string }) {
               <div className="muted" style={{ fontSize: 12 }}>OpenTelemetry trace with model, tokens, cost, latency and this policy decision</div>
             </div>
             {r.trace_url
-              ? <a className="btn sm" href={r.trace_url} target="_blank" rel="noopener">Open in OpenLIT<ExternalLink size={12} /></a>
+              ? <a className="btn sm" href={r.trace_url} target="_blank" rel="noopener">Open trace<ExternalLink size={12} /></a>
               : <span className="muted" style={{ fontSize: 12 }}>Set OPENLIT_URL to link to it</span>}
           </div>
         </>

@@ -14,8 +14,8 @@ function Observability({ system }: { system: any }) {
       ? <span className="badge critical"><CircleX size={12} />{t.queued ? "Endpoint unreachable, retrying" : "Export failing"}</span>
       : <span className="badge good"><CircleCheck size={12} />Exporting</span>;
   return (
-    <Card title="Observability" sub="Every interaction is sent to OpenLIT as an OpenTelemetry trace, for tracing, cost and quality analysis"
-      actions={t.openlit_url && <a className="btn sm" href={t.openlit_url} target="_blank" rel="noopener">Open OpenLIT<ExternalLink size={12} /></a>}>
+    <Card title="Observability" sub="Every interaction is sent to Conformance Observability (OpenLIT) as an OpenTelemetry trace, for tracing, cost and quality analysis"
+      actions={t.openlit_url && <a className="btn sm" href={t.openlit_url} target="_blank" rel="noopener">Open Observability<ExternalLink size={12} /></a>}>
       <dl className="kv" style={{ gridTemplateColumns: "190px minmax(0, 1fr)" }}>
         <dt>Status</dt><dd>{state}</dd>
         <dt>OTLP endpoint</dt><dd className="mono">{t.endpoint || "Not configured (OTEL_EXPORTER_OTLP_ENDPOINT)"}</dd>
