@@ -86,6 +86,11 @@ async def lifespan(_: FastAPI):
     elif settings.starter_data:
         from .demo import starter
         await starter.load()
+    if settings.routing_enabled:
+        from .routing.router import router as route_planner
+        state = route_planner.status()
+        if state["ok"]:
+            log.info("routing enabled: %s", ", ".join(f"{t['tier']}={t['alias']}" for t in state["tiers"]))
     scheduler.start()
     maintenance = asyncio.create_task(_maintenance(), name="maintenance")
     if settings.using_default_admin_password:
@@ -111,6 +116,9 @@ app.include_router(copilot.router)
 app.include_router(inventory.router)
 app.include_router(intake.router)
 app.include_router(portal.router)
+if settings.routing_enabled:   # routing endpoints exist only on a gateway started with routing
+    from .routing.api import router as routing_router
+    app.include_router(routing_router)
 
 
 @app.get("/healthz", include_in_schema=False)

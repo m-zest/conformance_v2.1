@@ -55,7 +55,7 @@ class Signer:
                           "x": self._x, "y": self._y}]}
 
     def issue(self, *, request_id: str, subject: str, app: str, policy_id: str, policy_version: int, mode: str,
-              decision: str, body: bytes) -> str:
+              decision: str, body: bytes, extra: dict | None = None) -> str:
         now = int(time.time())
         claims = {
             "iss": settings.signing_issuer, "aud": settings.signing_audience,
@@ -64,6 +64,8 @@ class Signer:
             "pol": {"id": policy_id, "ver": policy_version, "mode": mode},
             "dec": decision, "bh": body_hash(body),
         }
+        if extra:
+            claims.update({k: v for k, v in extra.items() if k not in claims})
         return jwt.encode(claims, self._key, algorithm="ES256", headers={"kid": self.kid})
 
     def sign(self, data: bytes) -> str:

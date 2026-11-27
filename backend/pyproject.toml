@@ -1,0 +1,27 @@
+# Lint and type settings. The routing package and its tests are held to these settings in CI
+# (make lint-routing); the older modules predate them.
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app", "conftest", "demo", "sdk", "simulator"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+ignore_missing_imports = true
+follow_imports = "silent"
+
+[[tool.mypy.overrides]]
+module = ["app.*"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["app.routing", "app.routing.*"]
+ignore_errors = false

@@ -1,0 +1,97 @@
+# Routing: send each AI coding request to the smallest model tier that can solve it, through LiteLLM.
+# Optional. Without this file nothing about routing is started, built or loaded.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.routing.yml up -d --build
+#
+# or add it to COMPOSE_FILE in .env (scripts/setup-routing.sh does that for a live installation).
+#
+# What it adds:
+#   litellm         LiteLLM proxy with one model group per tier. Reached only by the gateway.
+#   tier-simulator  a second simulator behind LiteLLM, for the simulator tiers (no API key needed)
+#   ollama          the data residency tier (qwen2.5-coder:1.5b on CPU), with the local-tier profile
+#
+# Tiers: ROUTING_TIERS_CONFIG selects the LiteLLM configuration in deploy/litellm/.
+#   config.simulator.yaml   default. Every tier is the simulator: checks the plumbing, measures nothing
+#   config.yaml             real models. Needs ROUTING_GROQ_API_KEY and ROUTING_LARGE_API_KEY, and
+#                           COMPOSE_PROFILES=local-tier for the residency tier
+#
+# Routing stays off for every policy until a policy's routing mode is set to shadow or enforce.
+# Llama Guard is switched off while routing runs, to keep the memory for LiteLLM and the local tier.
+
+services:
+  litellm:
+    image: conformance-litellm:1.109.1
+    build:
+      context: ./deploy/litellm
+      args:
+        LITELLM_VERSION: "1.109.1"
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-conformance-routing-local-only}
+      ROUTING_GROQ_API_KEY: ${ROUTING_GROQ_API_KEY:-}
+      ROUTING_LARGE_API_KEY: ${ROUTING_LARGE_API_KEY:-}
+    volumes:
+      - ./deploy/litellm/${ROUTING_TIERS_CONFIG:-config.simulator.yaml}:/etc/litellm/config.yaml:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/litellm
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+
+  tier-simulator:
+    build:
+      context: .
+      dockerfile: simulator/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Behind LiteLLM the body is rewritten (model name), so the gateway's token cannot match it.
+      # This simulator is reachable only inside the compose network and only serves the tiers.
+      REQUIRE_COMPLIANCE_TOKEN: "false"
+      SIMULATOR_PUBLIC_URL: http://tier-simulator:9000
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  gateway:
+    build:
+      args:
+        INSTALL_ROUTING: "true"
+    environment:
+      ROUTING_ENABLED: "true"
+      ROUTING_UPSTREAM_URL: http://litellm:4000
+      ROUTING_UPSTREAM_KEY: ${LITELLM_MASTER_KEY:-sk-conformance-routing-local-only}
+      ROUTING_TIERS_FILE: /etc/conformance/litellm.yaml
+      GUARD_LLM_ENABLED: "false"
+    volumes:
+      - ./deploy/litellm/${ROUTING_TIERS_CONFIG:-config.simulator.yaml}:/etc/conformance/litellm.yaml:ro
+    depends_on:
+      litellm:
+        condition: service_healthy
+
+  # Data residency tier. Start with COMPOSE_PROFILES=local-tier (config.yaml only).
+  ollama:
+    profiles: !reset ["guard", "local-tier"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  ollama-pull-local:
+    image: ollama/ollama:latest
+    profiles: ["local-tier"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    # Must match the tier-local model in deploy/litellm/config.yaml.
+    entrypoint: ["ollama", "pull", "${ROUTING_LOCAL_MODEL:-qwen2.5-coder:1.5b}"]
+    restart: on-failure
+    depends_on:
+      ollama:
+        condition: service_healthy

@@ -1,0 +1,95 @@
+# Conformance routing tiers, simulator version.
+#
+# The four tiers point at the bundled simulator, so the routing stack and the demo run without
+# any API key. The simulator echoes the request; it measures nothing about model quality.
+# Evaluation reports made against it carry "source": "simulator".
+#
+# Prices are the same as in config.yaml, so cost and saving figures are computed the same way.
+# The gateway reads this file for the tier list and the prices (ROUTING_TIERS_FILE).
+#
+# conformance_* keys in model_info are read by the gateway and ignored by LiteLLM:
+#   conformance_tier             small | medium | large | local. Groups without it are not tiers.
+#   conformance_role             quality (a size step) or residency (on-premises, never escalated to cloud)
+#   conformance_price_source     where the price was taken from
+#   conformance_price_confirmed  true only after the price was checked on the provider's own page
+
+model_list:
+  - model_name: tier-small
+    litellm_params:
+      model: openai/sim-tier-small
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.00000005
+      output_cost_per_token: 0.00000008
+      conformance_tier: small
+      conformance_role: quality
+      conformance_price_source: copy of config.yaml
+      conformance_price_confirmed: false
+
+  - model_name: tier-medium
+    litellm_params:
+      model: openai/sim-tier-medium
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.000000075
+      output_cost_per_token: 0.0000003
+      conformance_tier: medium
+      conformance_role: quality
+      conformance_price_source: copy of config.yaml
+      conformance_price_confirmed: false
+
+  - model_name: tier-large
+    litellm_params:
+      model: openai/sim-tier-large
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.000002
+      output_cost_per_token: 0.00001
+      cache_read_input_token_cost: 0.0000001
+      cache_creation_input_token_cost: 0.0000025
+      conformance_tier: large
+      conformance_role: quality
+      conformance_price_source: copy of config.yaml
+      conformance_price_confirmed: false
+
+  - model_name: tier-local
+    litellm_params:
+      model: openai/sim-tier-local
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      conformance_tier: local
+      conformance_role: residency
+      conformance_price_source: runs on this server
+      conformance_price_confirmed: true
+
+  # Evaluation only: an extra comparison strategy, not a routing tier.
+  - model_name: compare-gpt-oss-120b
+    litellm_params:
+      model: openai/sim-compare-gpt-oss-120b
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
+      conformance_price_source: copy of config.yaml
+      conformance_price_confirmed: false
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 600
+  num_retries: 0
+
+router_settings:
+  # Availability fallbacks (rate limits, outages). The local tier has none: it never goes to the cloud.
+  fallbacks:
+    - tier-small: [tier-medium]
+    - tier-medium: [tier-large]
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY

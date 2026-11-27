@@ -234,6 +234,9 @@ class _AnthropicStream(StreamParser):
             usage = event.get("usage") or {}
             if usage.get("output_tokens") is not None:
                 self.output_tokens = usage["output_tokens"]
+            if usage.get("input_tokens"):   # cumulative usage; some proxies send input tokens only here
+                self.input_tokens = usage["input_tokens"] + (usage.get("cache_read_input_tokens") or 0) + (
+                    usage.get("cache_creation_input_tokens") or 0)
 
 
 class AnthropicMessagesAdapter(Adapter):

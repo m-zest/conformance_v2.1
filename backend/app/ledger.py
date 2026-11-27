@@ -32,13 +32,19 @@ def _ts(value) -> str:
 
 
 def request_payload(r: RequestLog) -> dict:
-    return {
+    payload = {
         "id": r.id, "ts": _ts(r.ts), "source": r.source, "user": r.user_id or "",
         "app": r.app_id or "", "model": r.model, "mode": r.mode, "action": r.action,
         "would": r.would_action or "", "severity": r.severity, "findings": r.finding_count,
         "prompt_sha256": r.prompt_sha256, "response_sha256": r.response_sha256, "policy": r.policy_id or "",
         "policy_version": r.policy_version or 0, "jti": r.token_jti or "",
     }
+    if r.route_mode:   # only routed records carry route fields, so earlier entries verify unchanged
+        payload["route"] = {"mode": r.route_mode, "tier": r.route_tier or "", "alias": r.route_alias or "",
+                            "reason": r.route_reason or "", "requested_model": r.route_requested_model or "",
+                            "answered_tier": r.route_answered_tier or "", "tau": r.route_tau,
+                            "p_success": r.route_p_success, "escalations": r.route_escalations or 0}
+    return payload
 
 
 def audit_payload(a: AuditLog) -> dict:

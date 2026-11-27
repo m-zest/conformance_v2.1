@@ -46,6 +46,7 @@ These endpoints follow the provider APIs exactly, so official SDKs work unchange
 | `x-conformance-masked-latest` | Items masked in the latest message |
 | `x-conformance-policy-mode` | `monitor` or `enforce` |
 | `x-conformance-trace-id` | OpenTelemetry trace ID, when trace export is on |
+| `x-conformance-route-mode`, `-tier`, `-reason` | Only when the policy routes ([ROUTING.md](ROUTING.md)): `shadow` or `enforce`, the tier chosen (`small`, `medium`, `large`, `local`, or `pinned`) and why |
 
 ### Errors
 
@@ -82,6 +83,7 @@ Every forwarded request carries `X-Compliance-Token`, an ES256 JWT. The public k
 | `pol` | `{id, ver, mode}` of the policy that decided |
 | `dec` | `allowed` or `masked` |
 | `bh` | Base64url SHA-256 of the exact body forwarded |
+| `route` | Only when the policy routes: `{mode, tier, alias, reason}`. In enforce mode `bh` covers the routed body |
 
 `sdk/conformance_verifier.py` verifies it in a few lines.
 
@@ -159,7 +161,8 @@ Roles: **admin** can do everything, **analyst** can triage and edit the inventor
 | `POST /api/apps/{id}/keys` `{name, user_email, expires_days}` | admin | Create a key. The full key is returned once |
 | `DELETE /api/keys/{id}` | admin | Revoke |
 | `GET /api/policies` | any | Policies and categories |
-| `POST /api/policies`, `PUT /api/policies/{id}` | admin | Create or change (versioned) |
+| `POST /api/policies`, `PUT /api/policies/{id}` | admin | Create or change (versioned). With routing enabled, an optional `routing` block ([ROUTING.md](ROUTING.md)): left out keeps the stored block, `null` removes it |
+| `GET /api/routing/status` | any | Only with routing enabled: tiers, models and prices from the LiteLLM configuration |
 | `POST /api/policies/test` `{text, policy_id}` | any | Dry run. Nothing is stored |
 
 ### AI inventory

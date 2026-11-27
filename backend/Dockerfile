@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
-COPY backend/requirements.txt backend/requirements-ner.txt ./
+COPY backend/requirements.txt backend/requirements-ner.txt backend/requirements-routing.txt ./
 RUN pip install -r requirements.txt
 
 # Named entity detection (Presidio with a small spaCy model). Adds about 400 MB.
@@ -17,6 +17,10 @@ RUN pip install -r requirements.txt
 ARG INSTALL_NER=true
 ARG NER_MODEL_URL=https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
 RUN if [ "$INSTALL_NER" = "true" ]; then pip install -r requirements-ner.txt "$NER_MODEL_URL"; fi
+
+# Routing (docker-compose.routing.yml sets this). Off by default: the routing code is not loaded without it.
+ARG INSTALL_ROUTING=false
+RUN if [ "$INSTALL_ROUTING" = "true" ]; then pip install -r requirements-routing.txt; fi
 
 COPY backend/app ./app
 COPY demo ./demo

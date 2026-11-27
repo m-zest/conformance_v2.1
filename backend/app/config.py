@@ -153,6 +153,12 @@ class Settings:
         self.intake_per_hour = _int("INTAKE_MAX_PER_HOUR", 10)
         self.company_name = _str("COMPANY_NAME", "")
 
+        # Routing (optional, docker-compose.routing.yml). Off means the routing package is never imported.
+        self.routing_enabled = _bool("ROUTING_ENABLED", False)
+        self.routing_upstream_url = _str("ROUTING_UPSTREAM_URL", "http://litellm:4000").rstrip("/")
+        self.routing_upstream_key = _str("ROUTING_UPSTREAM_KEY")
+        self.routing_tiers_file = _str("ROUTING_TIERS_FILE", "/etc/conformance/litellm.yaml")
+
     def _load_secret(self) -> str:
         value = _str("SECRET_KEY")
         if value:

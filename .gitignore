@@ -45,3 +45,4 @@ data/
 backend/data/
 *.pem
 frontend/tsconfig.tsbuildinfo
+.coverage

@@ -183,6 +183,8 @@ class PolicyBody(BaseModel):
     mode: str = "monitor"
     rules: dict[str, str] = {}
     custom_terms: list[dict] = []
+    # Optional routing block (docs/ROUTING.md). Leave it out to keep the stored block; null removes it.
+    routing: dict | None = None
 
 
 class PolicyTest(BaseModel):
@@ -191,10 +193,30 @@ class PolicyTest(BaseModel):
 
 
 def _policy_public(p: Policy, usage: dict) -> dict:
-    return {"id": p.id, "name": p.name, "description": p.description, "mode": p.mode,
-            "rules": normalize_rules(p.rules), "custom_terms": p.custom_terms or [], "version": p.version,
-            "is_default": p.is_default, "updated_at": iso(p.updated_at), "updated_by": p.updated_by,
-            "tools": usage.get(p.id, [])}
+    out = {"id": p.id, "name": p.name, "description": p.description, "mode": p.mode,
+           "rules": normalize_rules(p.rules), "custom_terms": p.custom_terms or [], "version": p.version,
+           "is_default": p.is_default, "updated_at": iso(p.updated_at), "updated_by": p.updated_by,
+           "tools": usage.get(p.id, [])}
+    if settings.routing_enabled:
+        out["routing"] = p.routing or None
+    return out
+
+
+def _routing_block(body: PolicyBody) -> dict | None:
+    """The validated routing block to store. Only called when the request carries one."""
+    if body.routing is None:
+        return None
+    if not settings.routing_enabled:
+        raise HTTPException(400, "Routing is not enabled on this gateway. Start it with docker-compose.routing.yml.")
+    from ..routing.policy import RoutingPolicyError, parse_routing, validate_against
+    from ..routing.router import router as route_planner
+    from ..routing.tiers import TierConfigError
+    try:
+        parsed = parse_routing(body.routing)
+        validate_against(parsed, route_planner.tiers(), set(CATEGORIES))
+    except (RoutingPolicyError, TierConfigError) as exc:
+        raise HTTPException(400, f"Routing: {exc}")
+    return parsed.to_dict()
 
 
 def _validate_policy(body: PolicyBody) -> None:
@@ -234,12 +256,14 @@ async def list_policies(_: Admin = Depends(any_role), session: AsyncSession = De
 async def create_policy(body: PolicyBody, actor: Admin = Depends(admin_only),
                         session: AsyncSession = Depends(get_session)):
     _validate_policy(body)
+    routing = _routing_block(body) if "routing" in body.model_fields_set else None
     if (await session.execute(select(Policy).where(Policy.name == body.name))).first():
         raise HTTPException(409, "A policy with this name already exists")
     policy = Policy(name=body.name, description=body.description, mode=body.mode, rules=normalize_rules(body.rules),
-                    custom_terms=body.custom_terms, updated_by=actor.email)
+                    custom_terms=body.custom_terms, updated_by=actor.email, routing=routing)
     session.add(policy)
-    await audit(session, actor.email, "policy.created", body.name, {"mode": body.mode})
+    details = {"mode": body.mode, **({"routing": routing} if routing else {})}
+    await audit(session, actor.email, "policy.created", body.name, details)
     await session.commit()
     return _policy_public(policy, {})
 
@@ -248,18 +272,24 @@ async def create_policy(body: PolicyBody, actor: Admin = Depends(admin_only),
 async def update_policy(policy_id: str, body: PolicyBody, actor: Admin = Depends(admin_only),
                         session: AsyncSession = Depends(get_session)):
     _validate_policy(body)
+    routing_given = "routing" in body.model_fields_set
+    routing = _routing_block(body) if routing_given else None
     policy = (await session.execute(select(Policy).where(Policy.id == policy_id))).scalar_one_or_none()
     if policy is None:
         raise HTTPException(404, "Policy not found")
-    before = {"mode": policy.mode, "rules": normalize_rules(policy.rules)}
+    before = {"mode": policy.mode, "rules": normalize_rules(policy.rules), "routing": policy.routing}
     policy.name, policy.description, policy.mode = body.name, body.description, body.mode
     policy.rules = normalize_rules(body.rules)
     policy.custom_terms = body.custom_terms
+    if routing_given:
+        policy.routing = routing
     policy.version += 1
     policy.updated_at, policy.updated_by = utcnow(), actor.email
     changed = {k: v for k, v in policy.rules.items() if before["rules"].get(k) != v}
-    await audit(session, actor.email, "policy.updated", policy.name,
-                {"version": policy.version, "mode": {"from": before["mode"], "to": policy.mode}, "rules": changed})
+    details = {"version": policy.version, "mode": {"from": before["mode"], "to": policy.mode}, "rules": changed}
+    if routing_given and before["routing"] != policy.routing:
+        details["routing"] = {"from": before["routing"], "to": policy.routing}
+    await audit(session, actor.email, "policy.updated", policy.name, details)
     await session.commit()
     policies.invalidate()
     return _policy_public(policy, await _policy_usage(session))

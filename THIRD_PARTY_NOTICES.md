@@ -20,6 +20,14 @@ The following files are copied from the OpenLIT repository, version 2.2.0, and a
 | `deploy/openlit/clickhouse-init.sh` | `assets/clickhouse-init.sh` |
 | `deploy/openlit/nats.conf` | `assets/nats.conf` |
 
+## LiteLLM (optional, routing)
+
+- Project: https://github.com/BerriAI/litellm
+- License: MIT License
+- Copyright: Berri AI
+
+Used as the routing proxy in `docker-compose.routing.yml`. The image is built by `deploy/litellm/Dockerfile`, which installs the unmodified `litellm[proxy]` package, version 1.109.1, from PyPI. `deploy/litellm/config.yaml` and `config.simulator.yaml` are Conformance configuration files.
+
 ## Services run from public images
 
 | Software | Image | License |
@@ -29,6 +37,7 @@ The following files are copied from the OpenLIT repository, version 2.2.0, and a
 | NATS | `nats:2.10-alpine` | Apache License 2.0 |
 | Ollama (optional) | `ollama/ollama` | MIT License |
 | Llama Guard 3 (optional model) | downloaded by Ollama | Llama 3 Community License |
+| Qwen2.5-Coder 1.5B (optional model, routing residency tier) | downloaded by Ollama | Apache License 2.0 |
 
 ## Libraries
 

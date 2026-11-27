@@ -33,6 +33,7 @@ class PolicyView:
     rules: dict
     custom_terms: list
     version: int
+    routing: dict | None = None
 
 
 @dataclass
@@ -106,7 +107,7 @@ def to_view(policy: Policy | None) -> PolicyView:
     if policy is None:
         return PolicyView("builtin", "Built-in default", "monitor", dict(DEFAULT_RULES), [], 1)
     return PolicyView(policy.id, policy.name, policy.mode, normalize_rules(policy.rules), policy.custom_terms or [],
-                      policy.version)
+                      policy.version, policy.routing or None)
 
 
 policies = PolicyStore()

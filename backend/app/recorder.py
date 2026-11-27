@@ -12,6 +12,7 @@ import hashlib
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 import anyio
 from sqlalchemy import select, update
@@ -26,6 +27,9 @@ from .models import AlertRule, Finding, RequestLog, SeenFingerprint, User, new_i
 from .policy import PolicyView, apply_policy
 from .pricing import estimate_cost
 from .telemetry import telemetry
+
+if TYPE_CHECKING:   # the routing package is imported only when routing is enabled
+    from .routing.router import RouteDecision
 
 log = logging.getLogger("conformance.recorder")
 
@@ -65,6 +69,7 @@ class Record:
     span_id: str | None = None
     error: str | None = None
     guard_task: asyncio.Task | None = None
+    route: RouteDecision | None = None
 
 
 def latest_turn(segments: list[Segment]) -> list[tuple[int, Segment]]:
@@ -179,6 +184,10 @@ class Recorder:
         if rec.action == "blocked":
             input_tokens = output_tokens = 0
             usage_estimated = False
+        route_columns = rec.route.columns(input_tokens, output_tokens) if rec.route is not None else {}
+        cost_usd = estimate_cost(rec.model, input_tokens, output_tokens)
+        if rec.route is not None and rec.route.enforced and route_columns.get("route_cost_usd") is not None:
+            cost_usd = route_columns["route_cost_usd"]   # priced from the tier that answered
 
         new_alerts: list[dict] = []
         async with self._lock:
@@ -195,14 +204,14 @@ class Recorder:
                         new_finding_count=sum(1 for f in all_findings if f.is_new),
                         categories=",".join(sorted({f.category for f in all_findings}))[:255],
                         input_tokens=input_tokens, output_tokens=output_tokens, usage_estimated=usage_estimated,
-                        cost_usd=estimate_cost(rec.model, input_tokens, output_tokens),
+                        cost_usd=cost_usd,
                         latency_ms=round(rec.latency_ms, 1), overhead_ms=round(rec.overhead_ms, 2),
                         upstream_ms=round(rec.upstream_ms, 1), upstream_status=rec.upstream_status,
                         prompt_chars=prompt_chars, prompt_text=prompt_text, response_text=response_text,
                         prompt_sha256=rec.forwarded_sha256,
                         response_sha256=hashlib.sha256(rec.response_text.encode()).hexdigest() if rec.response_text else "",
                         policy_id=rec.policy.id, policy_version=rec.policy.version, token_jti=rec.token_jti,
-                        error=rec.error)
+                        error=rec.error, **route_columns)
                     telemetry.finish(rec, row, rec.app_slug or rec.app_name)
                     session.add(row)
                     await session.flush()   # the request row must exist before its findings

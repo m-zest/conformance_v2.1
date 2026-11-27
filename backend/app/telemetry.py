@@ -241,6 +241,9 @@ class Telemetry:
         }
         if row.would_action:
             attrs["conformance.would_action"] = row.would_action
+        if getattr(row, "route_mode", None):   # routed requests only; the routing package is loaded then
+            from .routing.telemetry import span_attributes
+            attrs.update(span_attributes(row))
         if row.categories:
             attrs["conformance.categories"] = row.categories.split(",")
         if record.host_app:

@@ -35,4 +35,13 @@ verify:  ## Verify the audit ledger from the command line
 test:  ## Run the backend test suite locally
 	cd backend && python -m pytest -q
 
-.PHONY: help up down reset logs ps guard examples verify test
+ROUTING := $(COMPOSE) -f docker-compose.yml -f docker-compose.routing.yml
+
+routing-up:  ## Start the stack with routing (LiteLLM tiers; simulator tiers unless .env says otherwise)
+	$(ROUTING) up -d --build
+
+routing-test:  ## Routing tests with coverage, lint and type checks
+	cd backend && python -m pytest -q tests/test_routing.py --cov=app/routing --cov-report=term-missing --cov-fail-under=90
+	cd backend && ruff check app/routing tests/test_routing.py && python -m mypy app/routing
+
+.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test

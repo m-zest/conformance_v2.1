@@ -1,0 +1,2 @@
+# Routing (optional). Installed only when the gateway is built with INSTALL_ROUTING=true.
+pyyaml>=6.0,<7.0

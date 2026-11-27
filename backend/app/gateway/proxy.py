@@ -33,6 +33,12 @@ def _reason_text(reasons: list[str]) -> str:
     return ", ".join(entity_label(r) for r in reasons[:4]) or "restricted content"
 
 
+def _plan_route(policy, adapter: Adapter, body: dict, findings: list):
+    """Routing decision for this request, or None. Called only when routing is enabled."""
+    from ..routing.router import router   # not imported at all while ROUTING_ENABLED is false
+    return router.plan(policy=policy, protocol=adapter.protocol, body=body, findings=findings)
+
+
 class Gateway:
     def __init__(self) -> None:
         self._client: httpx.AsyncClient | None = None
@@ -132,22 +138,36 @@ class Gateway:
             record.action = "masked"
         info["x-conformance-action"] = record.action
 
-        headers = adapter.upstream_headers(request)
+        # Routing (docs/ROUTING.md): after masking, so it never sees a removed value. Off by default.
+        route = _plan_route(policy, adapter, body, findings) if settings.routing_enabled and policy.routing else None
+        url = None
+        if route is not None:
+            record.route = route
+            info.update(route.response_headers())
+        if route is not None and route.enforced:
+            body["model"] = route.alias
+            payload = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
+            headers = route.upstream_headers(adapter.protocol, request.headers)
+            url = route.upstream_url(adapter.protocol)
+        else:
+            headers = adapter.upstream_headers(request)
         headers.update(trace_headers)
         if settings.signing_enabled:
             headers[TOKEN_HEADER] = signer.issue(
                 request_id=record.id, subject=user.id, app=caller.app.slug, policy_id=policy.id,
-                policy_version=policy.version, mode=policy.mode, decision=record.action, body=payload)
+                policy_version=policy.version, mode=policy.mode, decision=record.action, body=payload,
+                extra=route.token_claims() if route is not None else None)
             record.token_jti = record.id
         record.forwarded_sha256 = hashlib.sha256(payload).hexdigest()
         record.overhead_ms = (time.perf_counter() - started) * 1000
-        return await self._forward(request, adapter, record, payload, headers, info, started)
+        return await self._forward(request, adapter, record, payload, headers, info, started, url)
 
     async def _forward(self, request: Request, adapter: Adapter, record: Record, payload: bytes, headers: dict,
-                       info: dict, started: float) -> Response:
+                       info: dict, started: float, url: str | None = None) -> Response:
         upstream_started = time.perf_counter()
+        routed = record.route is not None and record.route.enforced
         try:
-            upstream_request = self.client.build_request("POST", adapter.upstream_url(), content=payload,
+            upstream_request = self.client.build_request("POST", url or adapter.upstream_url(), content=payload,
                                                          headers=headers, params=dict(request.query_params))
             resp = await self.client.send(upstream_request, stream=True)
         except httpx.HTTPError as exc:
@@ -160,6 +180,9 @@ class Gateway:
             return adapter.error(502, "api_error", "The gateway could not reach the model provider.", info)
 
         out_headers = {k: v for k, v in resp.headers.items() if k.lower() not in _DROP_HEADERS}
+        if routed:   # LiteLLM's own headers name internal hosts and spend; the client gets the route headers
+            record.route.observe_response(resp.headers)
+            out_headers = {k: v for k, v in out_headers.items() if not k.lower().startswith("x-litellm-")}
         out_headers.update(info)
         record.upstream_status = resp.status_code
         streaming = (record.stream and resp.status_code == 200
@@ -179,6 +202,8 @@ class Gateway:
                     record.model = data.get("model") or record.model
                 except (ValueError, AttributeError, TypeError):
                     pass
+                if routed and record.route.answered_model:
+                    record.model = record.route.answered_model   # LiteLLM answers with the alias
             else:
                 record.error = f"upstream returned HTTP {resp.status_code}"
             recorder.submit(record)
@@ -199,6 +224,8 @@ class Gateway:
                 record.response_text = parser.text
                 record.input_tokens, record.output_tokens = parser.input_tokens, parser.output_tokens
                 record.model = parser.model or record.model
+                if routed and record.route.answered_model:
+                    record.model = record.route.answered_model
                 record.upstream_ms = (time.perf_counter() - upstream_started) * 1000
                 record.latency_ms = (time.perf_counter() - started) * 1000
                 recorder.submit(record)
