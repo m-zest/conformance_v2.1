@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..config import EvalConfig, SuiteConfig
-from ..fetch import ensure, read_jsonl
+from ..fetch import ensure, ensure_hf_rows, read_jsonl
 from ..harness import script
 from ..tasks import Task
 from . import RunSpec, Suite
@@ -13,7 +13,12 @@ VERSION = "1"
 
 def load(config: EvalConfig, suite: SuiteConfig) -> list[Task]:
     source = suite.source or {}
-    path = ensure("bigcodebench_hard", source["url"], source["file"], config.datasets_dir)
+    if source.get("hf_dataset"):
+        path = ensure_hf_rows(
+            "bigcodebench_hard", source["hf_dataset"], source.get("split", ""), source["file"], config.datasets_dir
+        )
+    else:
+        path = ensure("bigcodebench_hard", source["url"], source["file"], config.datasets_dir)
     tasks = []
     for row in read_jsonl(path):
         code_prompt = str(row.get("code_prompt") or "")

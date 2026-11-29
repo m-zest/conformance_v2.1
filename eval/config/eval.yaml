@@ -89,8 +89,10 @@ suites:
     size: 120
     pilot: 30
     source:
-      url: https://github.com/bigcode-project/bigcodebench-annotation/releases/download/v0.1.4/BigCodeBench-Hard.jsonl.gz
-      file: BigCodeBench-Hard-v0.1.4.jsonl.gz
+      # Published on Hugging Face only; read through the dataset viewer API and pinned like a file.
+      hf_dataset: bigcode/bigcodebench-hard
+      split: v0.1.4
+      file: BigCodeBench-Hard-v0.1.4.jsonl
   tickets:
     size: all              # every bank ticket, in English and in Hungarian
     pilot: 30

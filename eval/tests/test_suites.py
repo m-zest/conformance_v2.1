@@ -104,7 +104,7 @@ def cfg(root: Path) -> config_module.EvalConfig:
     write_jsonl(raw / "HumanEvalPlus-v0.1.10.jsonl.gz", [HUMANEVAL, FIND_ZERO])
     write_jsonl(raw / "MbppPlus-v0.2.0.jsonl.gz", [MBPP, MBPP_FLOAT])
     write_jsonl(raw / "livecodebench-test6.jsonl", [LCB_STDIN, LCB_FUNC, LCB_OLD])
-    write_jsonl(raw / "BigCodeBench-Hard-v0.1.4.jsonl.gz", [BCB])
+    write_jsonl(raw / "BigCodeBench-Hard-v0.1.4.jsonl", [BCB])
     return config_module.load(root=root)
 
 

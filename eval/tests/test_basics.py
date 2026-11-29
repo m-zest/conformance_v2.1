@@ -113,3 +113,30 @@ def test_lock_file_pins_downloads(root: Path) -> None:
         ensure("demo", "https://example.invalid/data.jsonl", "data.jsonl", root / "datasets")
     with pytest.raises(FetchError, match="by hand"):
         ensure("other", "http://127.0.0.1:9/none.jsonl", "none.jsonl", root / "datasets", timeout=2)
+
+
+def test_hugging_face_rows_are_saved_and_pinned(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from conformance_eval import fetch
+
+    rows = [{"task_id": f"T/{i}", "value": i} for i in range(150)]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/splits":
+            return httpx.Response(200, json={"splits": [{"split": "v0.1.3"}, {"split": "v0.1.5"}]})
+        offset, length = int(request.url.params["offset"]), int(request.url.params["length"])
+        assert request.url.params["split"] == "v0.1.5"  # the requested split does not exist: the latest is used
+        page = [{"row": r} for r in rows[offset : offset + length]]
+        return httpx.Response(200, json={"rows": page, "num_rows_total": len(rows)})
+
+    real = httpx.Client
+    monkeypatch.setattr(fetch.httpx, "Client", lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+    path = fetch.ensure_hf_rows("demo", "org/data", "v0.1.4", "demo.jsonl", root / "datasets")
+    assert [r["task_id"] for r in fetch.read_jsonl(path)] == [r["task_id"] for r in rows]
+    lock = json.loads((root / "datasets" / "lock.json").read_text())
+    assert lock["demo"]["split"] == "v0.1.5" and len(lock["demo"]["sha256"]) == 64
+    assert fetch.ensure_hf_rows("demo", "org/data", "v0.1.4", "demo.jsonl", root / "datasets") == path
+    path.write_text('{"changed": true}\n')
+    with pytest.raises(fetch.FetchError, match="checksum"):
+        fetch.ensure_hf_rows("demo", "org/data", "v0.1.4", "demo.jsonl", root / "datasets")
