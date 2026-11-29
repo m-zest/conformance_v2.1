@@ -58,7 +58,7 @@ Every candidate in `eval/config/eval.yaml` answers every task. A candidate is a 
 | `cand-haiku-4-5` | Claude Haiku 4.5 |
 | `cand-sonnet-4-6`, `cand-sonnet-4-6-high` | Claude Sonnet 4.6, default and high effort |
 
-Claude 5.5 models are not offered in eu-central-1; the newest Claude models there are Sonnet 4.6, Opus 4.6 and Haiku 4.5, through the `eu.` inference profiles. Anthropic models need the one-time first-use form in the Bedrock console.
+The Claude 5.5 models are listed in eu-central-1 (`./scripts/bedrock-models.sh`), but AWS refuses them for this account ("not available for this account ... contact AWS Sales"), in the API and in the console. The newest Claude models the account can call are Sonnet 4.6 and Haiku 4.5, through the `eu.` inference profiles. Anthropic models need the one-time first-use form in the Bedrock console.
 
 The **ladder** names the small, medium and large steps the labels are computed against. It starts as Qwen3-Coder 30B, gpt-oss-120b and Sonnet 4.6, and is set from the pilot: because every candidate is measured, the ladder can be changed and the report rebuilt from the cache without new model calls.
 
