@@ -10,6 +10,12 @@ pass_threshold: 0.66       # share of samples that must pass for the label
 max_tokens: 16000          # room for reasoning or thinking tokens plus the answer
 request_timeout_seconds: 600
 concurrency_per_group: 6   # parallel requests per candidate group
+# Groups with tighter provider rate limits. New AWS accounts get low request quotas for Claude on Bedrock.
+concurrency_overrides:
+  cand-haiku-4-5: 2
+  cand-sonnet-4-6: 2
+  cand-sonnet-4-6-high: 1
+max_attempts: 9            # per request; rate limits and outages are retried with exponential backoff
 sandbox_parallel: 4
 
 # Every candidate is labelled on every task. One group per (model, effort) pair.

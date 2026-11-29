@@ -53,6 +53,8 @@ class EvalConfig:
     tiers_file: str = "/etc/litellm/config.yaml"
     tiers_name: str = ""
     max_usd: float = 10.0
+    concurrency_overrides: dict[str, int] = field(default_factory=dict)
+    max_attempts: int = 9
     output_estimate: dict[str, int] = field(default_factory=dict)
     pilot: dict[str, Any] = field(default_factory=dict)
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
@@ -71,6 +73,9 @@ class EvalConfig:
         return replace(
             self, samples=int(pilot.get("samples", self.samples)), candidates=candidates, ladder=ladder, suites=suites
         )
+
+    def concurrency(self, group: str) -> int:
+        return max(1, self.concurrency_overrides.get(group, self.concurrency_per_group))
 
     def output_tokens(self, group: str) -> int:
         estimate = self.output_estimate
@@ -156,6 +161,8 @@ def load(path: Path | None = None, root: Path | None = None) -> EvalConfig:
         tiers_file=os.getenv("EVAL_TIERS_FILE", "/etc/litellm/config.yaml"),
         tiers_name=os.getenv("EVAL_TIERS_NAME", ""),
         max_usd=max_usd,
+        concurrency_overrides={str(k): int(v) for k, v in (raw.get("concurrency_overrides") or {}).items()},
+        max_attempts=int(raw.get("max_attempts", 9)),
         output_estimate=dict(budget.get("output_tokens_estimate") or {}),
         pilot=dict(raw.get("pilot") or {}),
         raw=raw,

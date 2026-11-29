@@ -172,3 +172,5 @@ def test_estimate_and_confirmation(root: Path, monkeypatch: pytest.MonkeyPatch) 
     assert config_module.load(root=root).max_usd == 3.5
     assert config_module.load(root=root).output_tokens("cand-sonnet-4-6-high") == 6000
     assert config_module.load(root=root).output_tokens("cand-gpt-oss-20b") == 3000
+    assert config_module.load(root=root).concurrency("cand-sonnet-4-6") == 2
+    assert config_module.load(root=root).concurrency("cand-gpt-oss-20b") == 6

@@ -66,7 +66,8 @@ def same(entry, dataset, args, out, exp, atol):
         if entry == "are_equivalent":
             return True
         if entry in NOT_NONE:
-            return out == exp if isinstance(out, bool) else exp == (out is not None)
+            # The reference returns a match object or None; EvalPlus compares whether something was found.
+            return (out is not None and out is not False) == (exp is not None and exp is not False)
         if entry in SET_EQ:
             try:
                 return set(out) == set(exp)

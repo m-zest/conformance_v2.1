@@ -193,7 +193,9 @@ async def labelling(
         elif sum(plan.calls.values()) and not yes and not confirm("Start the run? [y/N] "):
             await sandbox.close()
             raise SystemExit("Not started.")
-    client = model or LiteLLMModel(config.litellm_url, config.litellm_key, config.request_timeout)
+    client = model or LiteLLMModel(
+        config.litellm_url, config.litellm_key, config.request_timeout, attempts=config.max_attempts
+    )
     out(f"Labelling {len(chosen)} tasks x {len(config.candidates)} candidates x {config.samples} samples:")
     try:
         outcomes = await run_all(

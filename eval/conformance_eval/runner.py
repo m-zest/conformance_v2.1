@@ -216,7 +216,7 @@ async def run_all(
     With a budget, a call is made only if its estimated cost fits under the cap."""
     params = request_params(config)
     progress = Progress(total=len(tasks) * len(groups) * config.samples, printer=printer)
-    group_slots = {g: asyncio.Semaphore(config.concurrency_per_group) for g in groups}
+    group_slots = {g: asyncio.Semaphore(config.concurrency(g)) for g in groups}
 
     async def one(task: Task, group: str, sample: int) -> Outcome:
         price = prices.get(group)

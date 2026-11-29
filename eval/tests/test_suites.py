@@ -46,6 +46,15 @@ MBPP = {
     "plus_input": [[[1, 2], [3]]],
     "atol": 0,
 }
+MBPP_REGEX = {
+    "task_id": "Mbpp/737",
+    "entry_point": "check_str",
+    "prompt": '"""\nCheck whether the string starts with a vowel.\n"""\n',
+    "canonical_solution": "import re\ndef check_str(s):\n    return re.search(r'^[aeiouAEIOU]', s)\n",
+    "base_input": [["annie"], ["dawood"]],
+    "plus_input": [],
+    "atol": 0,
+}
 MBPP_FLOAT = {
     "task_id": "Mbpp/9",
     "entry_point": "area",
@@ -102,7 +111,7 @@ BCB = {
 def cfg(root: Path) -> config_module.EvalConfig:
     raw = root / "datasets" / "raw"
     write_jsonl(raw / "HumanEvalPlus-v0.1.10.jsonl.gz", [HUMANEVAL, FIND_ZERO])
-    write_jsonl(raw / "MbppPlus-v0.2.0.jsonl.gz", [MBPP, MBPP_FLOAT])
+    write_jsonl(raw / "MbppPlus-v0.2.0.jsonl.gz", [MBPP, MBPP_FLOAT, MBPP_REGEX])
     write_jsonl(raw / "livecodebench-test6.jsonl", [LCB_STDIN, LCB_FUNC, LCB_OLD])
     write_jsonl(raw / "BigCodeBench-Hard-v0.1.4.jsonl", [BCB])
     return config_module.load(root=root)
@@ -143,6 +152,17 @@ async def test_evalplus(cfg: config_module.EvalConfig) -> None:
             "Mbpp-9": ("```python\nimport math\ndef area(r):\n    return math.pi * r ** 2\n```", True),
         },
     )
+    await check(
+        cfg,
+        "mbpp_plus",
+        {
+            "Mbpp-737": (
+                "```python\nimport re\ndef check_str(s):\n    return re.match(r'[aeiou]', s, re.I)\n```",
+                True,
+            ),
+        },
+    )
+    await check(cfg, "mbpp_plus", {"Mbpp-737": ("```python\ndef check_str(s):\n    return True\n```", False)})
     await check(cfg, "mbpp_plus", {"Mbpp-9": ("```python\ndef area(r):\n    return 3.14 * r * r\n```", False)})
 
 
