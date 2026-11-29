@@ -64,6 +64,17 @@ def test_selection_is_deterministic_and_keeps_groups() -> None:
     assert counts == {"train": 20, "calibration": 10, "test": 10}
 
 
+def test_newer_append_replaces_packed_record(tmp_path: Path) -> None:
+    store = Store(tmp_path).load()
+    store.put("responses", "s", "g", {"key": "k", "error": "HTTP 429"})
+    store.pack()
+    retried = Store(tmp_path).load()
+    retried.put("responses", "s", "g", {"key": "k", "text": "answer"})
+    assert Store(tmp_path).load().get("responses", "k") == {"key": "k", "text": "answer"}
+    retried.pack()
+    assert Store(tmp_path).load().get("responses", "k") == {"key": "k", "text": "answer"}
+
+
 def test_store_round_trip_and_deterministic_pack(tmp_path: Path) -> None:
     store = Store(tmp_path)
     for i in range(5):

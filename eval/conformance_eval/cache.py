@@ -57,11 +57,13 @@ class Store:
         base = self.root / kind
         if not base.exists():
             return []
-        return sorted(p for p in base.rglob("*") if p.suffix in (".jsonl", ".gz") and p.is_file())
+        found = [p for p in base.rglob("*") if p.suffix in (".jsonl", ".gz") and p.is_file()]
+        # Packed .jsonl.gz files first, then the .jsonl appends of the current run, so newer records win.
+        return sorted(found, key=lambda p: (p.suffix != ".gz", str(p)))
 
     def load(self) -> Store:
         for kind in KINDS:
-            for path in self.files(kind):  # .jsonl.gz sorts before .jsonl, so newer appends win
+            for path in self.files(kind):
                 for record in iter_records(path):
                     key = record.get("key")
                     if isinstance(key, str):
