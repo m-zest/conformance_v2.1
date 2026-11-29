@@ -156,42 +156,6 @@ model_list:
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
-  - model_name: cand-haiku-5-5
-    litellm_params:
-      model: openai/sim-cand-haiku-5-5
-      api_base: http://tier-simulator:9000/v1
-      api_key: simulator
-    model_info:
-      input_cost_per_token: 0.00000011
-      output_cost_per_token: 0.00000055
-      cache_read_input_token_cost: 0.000000011
-      conformance_price_source: copy of config.bedrock.yaml
-      conformance_price_confirmed: false
-
-  - model_name: cand-sonnet-5-5
-    litellm_params:
-      model: openai/sim-cand-sonnet-5-5
-      api_base: http://tier-simulator:9000/v1
-      api_key: simulator
-    model_info:
-      input_cost_per_token: 0.0000022
-      output_cost_per_token: 0.000011
-      cache_read_input_token_cost: 0.00000011
-      conformance_price_source: copy of config.bedrock.yaml
-      conformance_price_confirmed: false
-
-  - model_name: cand-sonnet-5-5-high
-    litellm_params:
-      model: openai/sim-cand-sonnet-5-5-high
-      api_base: http://tier-simulator:9000/v1
-      api_key: simulator
-    model_info:
-      input_cost_per_token: 0.0000022
-      output_cost_per_token: 0.000011
-      cache_read_input_token_cost: 0.00000011
-      conformance_price_source: copy of config.bedrock.yaml
-      conformance_price_confirmed: false
-
 litellm_settings:
   drop_params: true
   request_timeout: 600
