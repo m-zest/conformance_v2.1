@@ -19,6 +19,16 @@ def task(i: int, group: str = "", difficulty: str = "easy", suite: str = "s") ->
     )
 
 
+def test_extract_takes_the_last_definition_when_the_model_corrects_itself() -> None:
+    text = (
+        "```python\nfrom date import date\n\ndef solve(x):\n    return x + 1  # long first try\n```\n"
+        "Wait, I have an import error. Let me fix:\n"
+        "```python\nfrom datetime import date\n\ndef solve(x):\n    return x + 1\n```\n"
+        "```python\nprint(solve(1))\n```"
+    )
+    assert extract_code(text, "python", "solve").startswith("from datetime import date")
+
+
 def test_extract_prefers_language_and_entry_point() -> None:
     text = "Here:\n```text\nnot code\n```\n```python\nprint(1)\n```\n```python\ndef solve(x):\n    return x\n```\nDone."
     assert extract_code(text, "python", "solve").startswith("def solve")

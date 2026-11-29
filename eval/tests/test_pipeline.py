@@ -69,8 +69,8 @@ async def test_quick_run_end_to_end(root: Path) -> None:
         "large": 4,
     }
     names = [s["name"] for s in results["strategies"]]
-    assert "oracle" in names and "keyword rule" in names and "always cand-sonnet-4-6" in names
-    oracle = next(s for s in results["strategies"] if s["name"] == "oracle")
+    assert "perfect router (ceiling)" in names and "keyword rule" in names and "always cand-sonnet-4-6" in names
+    oracle = next(s for s in results["strategies"] if s["kind"] == "oracle")
     large = next(s for s in results["strategies"] if s["kind"] == "baseline")
     assert oracle["pass_at_1"]["mean"] == large["pass_at_1"]["mean"] == 1.0
     assert 0 < oracle["cost_saved"] < 1 and oracle["routing"]["accuracy"] == 1.0
@@ -174,3 +174,72 @@ def test_estimate_and_confirmation(root: Path, monkeypatch: pytest.MonkeyPatch) 
     assert config_module.load(root=root).output_tokens("cand-gpt-oss-20b") == 3000
     assert config_module.load(root=root).concurrency("cand-sonnet-4-6") == 2
     assert config_module.load(root=root).concurrency("cand-gpt-oss-20b") == 6
+
+
+class WeakLarge(Staged):
+    """Sonnet without high effort solves only medium tasks, so hard tasks go to the escalation group."""
+
+    level: ClassVar[dict[str, int]] = {**Staged.level, "cand-sonnet-4-6": 2}
+
+
+async def test_escalation_runs_only_on_unsolved_tasks(root: Path) -> None:
+    copy_tickets(root, TICKETS)
+    cfg = config_module.load(root=root)
+    assert cfg.escalation == "cand-sonnet-4-6-high" and cfg.escalation not in cfg.candidates
+    model = WeakLarge()
+    path = await labelling(cfg, "full", local=True, model=model, suites_only=["tickets"], yes=True)
+    results = json.loads((path / "results.json").read_text())
+    esc = results["escalation"]
+    hard = results["labels"]["distribution"].get("none", 0)
+    assert hard and esc["tasks"] == hard and esc["solved"] == hard and esc["cost_usd"] > 0
+    assert model.calls == 12 * len(cfg.candidates) * cfg.samples + hard * cfg.samples
+    assert "## Escalation" in (path / "report.md").read_text()
+
+
+class SlowOnce:
+    """A sandbox stand-in whose first `slow` runs time out, as under heavy load."""
+
+    version = "test"
+
+    def __init__(self, slow: int) -> None:
+        self.slow = slow
+        self.runs = 0
+
+    async def run(self, spec: Any) -> dict[str, Any]:
+        self.runs += 1
+        if self.runs <= self.slow:
+            return {"status": "timeout", "result": {}}
+        return {"status": "ok", "result": {"passed": True, "tests_passed": 1, "tests_total": 1}}
+
+    async def bandit(self, code: str) -> dict[str, Any]:
+        return {"findings": []}
+
+    async def close(self) -> None:
+        return None
+
+
+async def test_timeouts_are_graded_again_alone(root: Path) -> None:
+    from conformance_eval.cache import Store
+    from conformance_eval.cli import load_tasks
+    from conformance_eval.prices import load_groups
+    from conformance_eval.runner import run_all
+    from conformance_eval.suites import registry
+
+    copy_tickets(root, ["luhn-check"])
+    cfg = config_module.load(root=root).for_pilot()
+    tasks = load_tasks(cfg, ["tickets"])["tickets"]
+    prices, _ = load_groups(cfg.tiers_file)
+    lines: list[str] = []
+    outcomes = await run_all(
+        tasks,
+        ["cand-sonnet-4-6"],
+        cfg,
+        Staged(),
+        SlowOnce(len(tasks)),
+        Store(root / "cache"),
+        prices,
+        registry(),
+        printer=lines.append,
+    )
+    assert all(o.passed and o.grade and o.grade["regraded_alone"] for o in outcomes)
+    assert any("timed out again" in line for line in lines)

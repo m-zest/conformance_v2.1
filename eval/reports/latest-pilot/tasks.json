@@ -380,25 +380,6 @@
   "prompt_chars": 255
  },
  {
-  "uid": "mbpp_plus/Mbpp-459",
-  "suite": "mbpp_plus",
-  "difficulty": "unknown",
-  "category": "function",
-  "lang": "en",
-  "split": "test",
-  "label": "none",
-  "pass_rate": {
-   "cand-qwen3-coder-30b": 0.0,
-   "cand-gpt-oss-20b": 0.0,
-   "cand-gpt-oss-120b": 0.0,
-   "cand-qwen3-235b": 0.0,
-   "cand-devstral-2": 0.0,
-   "cand-haiku-4-5": 0.0,
-   "cand-sonnet-4-6": 0.0
-  },
-  "prompt_chars": 212
- },
- {
   "uid": "mbpp_plus/Mbpp-14",
   "suite": "mbpp_plus",
   "difficulty": "unknown",
@@ -513,25 +494,6 @@
   "prompt_chars": 243
  },
  {
-  "uid": "mbpp_plus/Mbpp-806",
-  "suite": "mbpp_plus",
-  "difficulty": "unknown",
-  "category": "function",
-  "lang": "en",
-  "split": "train",
-  "label": "none",
-  "pass_rate": {
-   "cand-qwen3-coder-30b": 0.0,
-   "cand-gpt-oss-20b": 0.0,
-   "cand-gpt-oss-120b": 0.0,
-   "cand-qwen3-235b": 0.0,
-   "cand-devstral-2": 0.0,
-   "cand-haiku-4-5": 0.0,
-   "cand-sonnet-4-6": 0.0
-  },
-  "prompt_chars": 207
- },
- {
   "uid": "mbpp_plus/Mbpp-125",
   "suite": "mbpp_plus",
   "difficulty": "unknown",
@@ -556,7 +518,7 @@
   "difficulty": "unknown",
   "category": "function",
   "lang": "en",
-  "split": "calibration",
+  "split": "test",
   "label": "small",
   "pass_rate": {
    "cand-qwen3-coder-30b": 1.0,
@@ -1113,7 +1075,7 @@
    "cand-qwen3-coder-30b": 0.0,
    "cand-gpt-oss-20b": 0.0,
    "cand-gpt-oss-120b": 1.0,
-   "cand-qwen3-235b": 0.0,
+   "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 0.0,
    "cand-haiku-4-5": 1.0,
    "cand-sonnet-4-6": 1.0
@@ -1145,7 +1107,7 @@
   "difficulty": "hard",
   "category": "libraries",
   "lang": "en",
-  "split": "calibration",
+  "split": "train",
   "label": "none",
   "pass_rate": {
    "cand-qwen3-coder-30b": 0.0,
@@ -1221,7 +1183,7 @@
   "difficulty": "hard",
   "category": "libraries",
   "lang": "en",
-  "split": "test",
+  "split": "calibration",
   "label": "small",
   "pass_rate": {
    "cand-qwen3-coder-30b": 1.0,
@@ -1271,25 +1233,6 @@
    "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 759
- },
- {
-  "uid": "bigcodebench_hard/BigCodeBench-1040",
-  "suite": "bigcodebench_hard",
-  "difficulty": "hard",
-  "category": "libraries",
-  "lang": "en",
-  "split": "train",
-  "label": "small",
-  "pass_rate": {
-   "cand-qwen3-coder-30b": 1.0,
-   "cand-gpt-oss-20b": 1.0,
-   "cand-gpt-oss-120b": 1.0,
-   "cand-qwen3-235b": 0.0,
-   "cand-devstral-2": 0.0,
-   "cand-haiku-4-5": 1.0,
-   "cand-sonnet-4-6": 0.0
-  },
-  "prompt_chars": 529
  },
  {
   "uid": "bigcodebench_hard/BigCodeBench-592",
@@ -1876,7 +1819,7 @@
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 0.0,
    "cand-haiku-4-5": 1.0,
-   "cand-sonnet-4-6": 0.0
+   "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 885
  },

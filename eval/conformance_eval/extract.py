@@ -18,7 +18,8 @@ def code_blocks(text: str) -> list[tuple[str, str]]:
 
 
 def extract_code(text: str, language: str = "python", entry_point: str | None = None) -> str:
-    """The code block that most likely holds the solution, or the whole answer if it has none."""
+    """The code block that most likely holds the solution, or the whole answer if it has none: the last
+    block that defines the requested function, otherwise the longest block in the requested language."""
     blocks = code_blocks(text or "")
     if not blocks:
         return (text or "").strip()
@@ -30,7 +31,9 @@ def extract_code(text: str, language: str = "python", entry_point: str | None = 
         pattern = re.compile(rf"^\s*(async\s+def|def|class)\s+{re.escape(entry_point)}\b", re.M)
         defining = [b for b in preferred if pattern.search(b)]
         if defining:
-            preferred = defining
+            # The last block that defines the function is the final answer: models that notice a
+            # mistake ("Let me fix that") repeat the whole function in a new block.
+            return defining[-1].strip()
     return max(preferred, key=len).strip()
 
 

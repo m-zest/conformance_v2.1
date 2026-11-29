@@ -26,6 +26,12 @@ from .sandbox import Sandbox, SandboxError
 from .suites import Suite
 from .tasks import Task
 
+# Part of every grade key: a change to how answers are graded regrades them without new model calls.
+# 2: an answer that timed out is graded once more at the end of the run, alone, before the timeout counts.
+# The key also holds the digest of the code the grader runs, so a change to code extraction regrades only
+# the answers whose extracted code changed.
+GRADING_VERSION = "2"
+
 # A Bandit finding at these levels makes an answer insecure for SecurePass.
 INSECURE = {("HIGH", "HIGH"), ("HIGH", "MEDIUM"), ("MEDIUM", "HIGH")}
 
@@ -183,7 +189,7 @@ async def grade(task: Task, suite: Suite, text: str, sandbox: Sandbox) -> dict[s
     return graded
 
 
-def grade_key(response_key_: str, task: Task, suite: Suite, sandbox_version: str) -> str:
+def grade_key(response_key_: str, task: Task, suite: Suite, sandbox_version: str, code: str = "") -> str:
     spec = suite.build(task, "")
     files = {k: digest(v) for k, v in spec.files.items() if not k.startswith("solution.")}
     return digest(
@@ -195,6 +201,8 @@ def grade_key(response_key_: str, task: Task, suite: Suite, sandbox_version: str
             "script": digest(spec.code),
             "timeout": spec.timeout,
             "sandbox": sandbox_version,
+            "grading": GRADING_VERSION,
+            "code": digest(code),
         }
     )
 
@@ -242,7 +250,8 @@ async def run_all(
         )
         graded = None
         if record is not None and not record.get("error"):
-            gkey = grade_key(key, task, suite, sandbox.version)
+            code = extract_code(str(record.get("text") or ""), task.language, task.entry_point)
+            gkey = grade_key(key, task, suite, sandbox.version, code)
             graded = store.get("grades", gkey)
             if graded is None:
                 graded = {
@@ -250,14 +259,29 @@ async def run_all(
                     "response": key,
                     **(await grade(task, suite, str(record.get("text") or ""), sandbox)),
                 }
-                if graded.get("status") != "sandbox_error":
+                if graded.get("status") == "timeout":
+                    timed_out.append((task, group, gkey))  # graded again at the end, alone
+                elif graded.get("status") != "sandbox_error":
                     store.put("grades", task.suite, group, graded)
         outcome = Outcome(task=task, group=group, sample=sample, response=record, grade=graded, cost=cost)
         progress.tick(outcome, called)
         return outcome
 
+    timed_out: list[tuple[Task, str, str]] = []
     jobs = [one(t, g, s) for t in tasks for g in groups for s in range(config.samples)]
-    return list(await asyncio.gather(*jobs))
+    outcomes = list(await asyncio.gather(*jobs))
+    if timed_out:
+        printer(f"  grading {len(timed_out)} answers that timed out again, one at a time")
+        by_key = {o.grade["key"]: o for o in outcomes if o.grade and o.grade.get("key")}
+        for task, group, gkey in timed_out:
+            o = by_key[gkey]
+            text = str((o.response or {}).get("text") or "")
+            again = {"key": gkey, "response": o.grade["response"] if o.grade else "", "regraded_alone": True}
+            again.update(await grade(task, suites[task.suite], text, sandbox))
+            if again.get("status") != "sandbox_error":
+                store.put("grades", task.suite, group, again)
+            o.grade = again
+    return outcomes
 
 
 def summarise_errors(outcomes: list[Outcome]) -> dict[str, int]:

@@ -27,7 +27,13 @@ candidates:
   - cand-devstral-2
   - cand-haiku-4-5
   - cand-sonnet-4-6
-  - cand-sonnet-4-6-high
+
+# Sonnet 4.6 with high effort is tried only on the tasks that no candidate above passes, to see
+# whether more reasoning solves them. It is not part of the ladder. expected_share is only for the
+# cost estimate printed before the run.
+escalation:
+  candidate: cand-sonnet-4-6-high
+  expected_share: 0.2
 
 # The size ladder the labels are computed against: cheapest first. The label of a task is the
 # cheapest step that passes it. Large is the always-large baseline.
@@ -64,6 +70,15 @@ budget:
     high_effort: 6000      # groups whose name ends in -high
     gpt_oss: 3000          # gpt-oss always reasons
 
+# Benchmark tasks whose official answer contradicts the task text, or whose tests give different
+# results on the same code. They are dropped after selection
+# (the selection and the cache do not change), and listed in every report. Evidence:
+# reports/*/inspection-*.md. Add a task here only with that evidence.
+defects:
+  mbpp_plus/Mbpp-459: "the prompt asks to remove uppercase substrings; the official answer also removes digits and symbols"
+  mbpp_plus/Mbpp-806: "the official answer returns the last run of uppercase letters, not the longest (0 for 'Aaa')"
+  bigcodebench_hard/BigCodeBench-1040: "flaky: its socket-timing tests pass and fail on the same code (every model, run twice)"
+
 # Shares of each stratum (suite and difficulty) for training, calibration and the locked test set.
 splits:
   train: 0.50
@@ -72,19 +87,19 @@ splits:
 
 suites:
   humaneval_plus:
-    size: 50
+    size: 40
     pilot: 30
     source:
       url: https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz
       file: HumanEvalPlus-v0.1.10.jsonl.gz
   mbpp_plus:
-    size: 50
+    size: 40
     pilot: 30
     source:
       url: https://github.com/evalplus/mbppplus_release/releases/download/v0.2.0/MbppPlus.jsonl.gz
       file: MbppPlus-v0.2.0.jsonl.gz
   livecodebench:
-    size: 80
+    size: all              # contest problems separate the models most (pilot); every usable one
     pilot: 30
     # Problems published after this date, so they are unlikely to be in the models' training data.
     since: "2025-01-01"
@@ -92,7 +107,7 @@ suites:
       url: https://huggingface.co/datasets/livecodebench/code_generation_lite/resolve/main/test6.jsonl
       file: livecodebench-test6.jsonl
   bigcodebench_hard:
-    size: 120
+    size: 40
     pilot: 30
     source:
       # Published on Hugging Face only; read through the dataset viewer API and pinned like a file.

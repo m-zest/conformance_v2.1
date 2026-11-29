@@ -57,6 +57,9 @@ class EvalConfig:
     max_attempts: int = 9
     output_estimate: dict[str, int] = field(default_factory=dict)
     pilot: dict[str, Any] = field(default_factory=dict)
+    escalation: str | None = None  # a stronger group tried only on the tasks no candidate passes
+    escalation_share: float = 0.2  # expected share of such tasks, for the cost estimate
+    defects: dict[str, str] = field(default_factory=dict)  # uid -> why the benchmark task is wrong
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def for_pilot(self) -> EvalConfig:
@@ -71,7 +74,12 @@ class EvalConfig:
         per_suite = pilot.get("tasks_per_suite")
         suites = {name: replace(s, pilot=int(per_suite)) if per_suite else s for name, s in self.suites.items()}
         return replace(
-            self, samples=int(pilot.get("samples", self.samples)), candidates=candidates, ladder=ladder, suites=suites
+            self,
+            samples=int(pilot.get("samples", self.samples)),
+            candidates=candidates,
+            ladder=ladder,
+            suites=suites,
+            escalation=pilot.get("escalation"),
         )
 
     def concurrency(self, group: str) -> int:
@@ -138,6 +146,10 @@ def load(path: Path | None = None, root: Path | None = None) -> EvalConfig:
     max_usd = float(os.getenv("EVAL_MAX_USD") or budget.get("max_usd", 10))
     if max_usd <= 0:
         raise ConfigError("the budget must be more than 0 USD")
+    escalation = dict(raw.get("escalation") or {})
+    escalation_group = escalation.get("candidate")
+    if escalation_group in candidates:
+        raise ConfigError("the escalation candidate must not also be a regular candidate")
     samples = int(raw.get("samples", 3))
     if samples < 1:
         raise ConfigError("samples must be at least 1")
@@ -165,5 +177,8 @@ def load(path: Path | None = None, root: Path | None = None) -> EvalConfig:
         max_attempts=int(raw.get("max_attempts", 9)),
         output_estimate=dict(budget.get("output_tokens_estimate") or {}),
         pilot=dict(raw.get("pilot") or {}),
+        escalation=str(escalation_group) if escalation_group else None,
+        escalation_share=float(escalation.get("expected_share", 0.2)),
+        defects={str(k): str(v) for k, v in (raw.get("defects") or {}).items()},
         raw=raw,
     )

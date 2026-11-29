@@ -104,11 +104,13 @@ Each stratum (suite and difficulty) is divided into training (50%), calibration 
 | Strategy | What it does |
 |---|---|
 | always *candidate* | One model for every task. `always` large is the baseline |
-| oracle | For each task, the cheapest ladder step with the best pass rate. The upper bound for any router |
+| perfect router (ceiling) | For each task, the cheapest ladder step with the best pass rate, chosen with the test results. The upper bound for any router, not a result |
 | random | The oracle's tier mix, assigned at random. Scored by its expectation, so it has no sampling noise |
 | prompt length rule | Short prompts to small, long to large; thresholds tuned on the training split |
 | keyword rule | Hard markers (concurrency, security, migration and similar, in English and Hungarian) to large, easy markers to small, the rest to medium |
 | router, router with cascade | Phases 4 and 5 |
+
+The report opens the comparison with a **headline table**: always-large (the required baseline), always-medium, the best single model if it is neither (chosen after the fact, so flagged as such), and the ceiling, each with its difference to always-large and to always-medium and a 95% paired bootstrap interval. The comparison against always-medium answers the question "why not always use the medium model?".
 
 For each strategy: Pass@1 and SecurePass@1 with 95% bootstrap intervals over tasks, cost per task and per 1,000 tasks, output tokens, p50 and p95 latency, quality retained and cost saved against always-large with a paired interval, and for strategies that choose one ladder step per task, routing accuracy, macro-F1 and the confusion matrix against the labels. ROC-AUC and calibration (Brier score, ECE) apply to the router's probabilities and are added in phase 4.
 
@@ -120,9 +122,10 @@ The pilot is kept cheap on purpose (`pilot` in `eval/config/eval.yaml`):
 
 | Setting | Pilot | Full run |
 |---|---|---|
-| Tasks per suite | 20 (10 bank tickets in both languages) | 50 to 120, all bank tickets |
+| Tasks per suite | 20 (10 bank tickets in both languages) | every usable LiveCodeBench problem and bank ticket; 40 each of HumanEval+, MBPP+ and BigCodeBench-Hard |
 | Samples per task | 1 | 3 |
-| Candidates | Qwen3-Coder 30B, gpt-oss-20b, gpt-oss-120b, Qwen3 235B, Devstral 2, Haiku 4.5, Sonnet 4.6 | all eight, including Sonnet 4.6 at high effort |
+| Candidates | Qwen3-Coder 30B, gpt-oss-20b, gpt-oss-120b, Qwen3 235B, Devstral 2, Haiku 4.5, Sonnet 4.6 | the same seven |
+| Escalation | none | Sonnet 4.6 at high effort, only on the tasks no candidate passes |
 | Ladder | Qwen3-Coder 30B, gpt-oss-120b, Sonnet 4.6 | set from the pilot |
 
 The pilot's answers are reused by the full run: the cache key of a sample does not depend on how many samples a run asks for.
@@ -134,7 +137,17 @@ With one sample, the pilot shows whether the tiers separate; it cannot show how 
 
 Such a suite gets fewer tasks in the full run, in favour of LiveCodeBench and the bank tickets. The full run starts only after the pilot report has been reviewed. Pilot numbers are preliminary: they come from 20 tasks per suite and one sample.
 
-### 7.1 Spending controls
+The full run puts its tasks where the pilot found the models differ: contest problems (small step 40%, medium 90%) and bank tickets (50% against 85 to 90%). HumanEval+, MBPP+ and BigCodeBench-Hard keep 40 tasks each, so the router also learns which tasks are easy.
+
+**Escalation.** After the seven candidates, `escalation` in `eval/config/eval.yaml` (Sonnet 4.6 at high effort) is tried only on the tasks that none of them passes. It is not part of the ladder; the report has a section saying how many of those tasks it solves and at what cost. The cost estimate counts it at `expected_share` of the tasks.
+
+### 7.1 Failed answers and benchmark defects
+
+`make eval-inspect RUN=pilot` (or `GROUP=cand-...` for another model) writes `inspection-<group>.md` next to the report: for every task the model failed, which other models passed it, the finish reason and output tokens, the grader's verdict and message, the failing input, the code the grader ran, the raw answer and the tests, plus a check that the reference solution passes in the sandbox today. It calls no model.
+
+Tasks whose official answer contradicts the task text, or whose tests pass and fail on the same code, are listed under `defects` in `eval/config/eval.yaml`, with the reason, and dropped after selection (so the selection and the cache do not change). Every report lists them. A task is added there only with the evidence from an inspection file.
+
+### 7.2 Spending controls
 
 - **Estimate and confirmation.** Before any paid call, the run prints, per model, the new calls, the calls already in the cache, and the estimated cost in USD: the prompt's size in tokens (about 3.5 characters per token, on the high side) times the input price, plus an assumed number of output tokens times the output price (2,000 per call; 3,000 for gpt-oss, which always reasons; 6,000 for high-effort groups). It then asks for confirmation. `YES=1` skips the question.
 - **Hard cap.** `EVAL_MAX_USD` (default 10) is checked before every call: a call is made only if the cost so far (actual for finished calls, estimated for calls in progress) plus its own estimate stays under the cap. When the cap is reached the run makes no more calls, writes the report for what was answered, and says so at the top of the report.
@@ -162,7 +175,7 @@ make eval-pilot
 git add eval/datasets/lock.json eval/datasets/selfcheck.json eval/cache eval/reports && git commit -m "Evaluation pilot"
 ```
 
-Other commands: `make eval-report RUN=pilot` rebuilds a report from the cache without calling any model, `make eval-quick` checks the pipeline on the bank tickets, `make eval-test` runs the evaluation's own tests.
+Other commands: `make eval-inspect RUN=pilot` shows the evidence behind a model's failures (section 7.1), `make eval-report RUN=pilot` rebuilds a report from the cache without calling any model, `make eval-quick` checks the pipeline on the bank tickets, `make eval-test` runs the evaluation's own tests.
 
 ## 9. Reproducing a report
 

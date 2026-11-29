@@ -21,6 +21,8 @@ from .tasks import Task
 # Light-mode chart tokens (dataviz reference palette): three categorical slots, a neutral for the rest.
 INK, INK_2, GRID, SURFACE = "#191919", "#666666", "#e6e6e6", "#ffffff"
 BASELINE, ORACLE, HEURISTIC, OTHER = "#257de0", "#f47230", "#00b894", "#9a9a9a"
+MEDIUM_BASELINE = "#8a5cd8"
+CEILING = "perfect router (ceiling)"
 LOW_SEPARATION_SMALL = 0.90
 LOW_SEPARATION_GAP = 0.10
 
@@ -64,6 +66,7 @@ def build(
     tiers_sha: str,
     sandbox_version: str,
     excluded: dict[str, str],
+    defects: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     cells = table(outcomes)
     groups = list(config.candidates)
@@ -102,12 +105,17 @@ def build(
     train = [t for t in measured if splits.get(t.uid) == "train"] if final else measured
     cut_small, cut_large, train_accuracy = strategies.tune_length_rule(train, labels, ladder)
     lineup: list[tuple[str, strategies.Strategy, str]] = [
-        (f"always {g}", strategies.fixed(g), "baseline" if g == ladder["large"] else "fixed") for g in groups
+        (
+            f"always {g}",
+            strategies.fixed(g),
+            "baseline" if g == ladder["large"] else "baseline-medium" if g == ladder["medium"] else "fixed",
+        )
+        for g in groups
     ]
     lineup += [
-        ("oracle", strategies.oracle(cells, ladder), "oracle"),
+        (CEILING, strategies.oracle(cells, ladder), "oracle"),
         (
-            "random (oracle tier mix)",
+            "random (ceiling's tier mix)",
             strategies.random_mix(strategies.tier_mix({u: labels[u] for u in (t.uid for t in train)}), ladder),
             "heuristic",
         ),
@@ -120,6 +128,7 @@ def build(
         else []
     )
     base = next((r for r in results if r["kind"] == "baseline"), None)
+    medium = next((r for r in results if r["kind"] == "baseline-medium"), None)
     for r in results:
         if base:
             bp, bc = base["pass_at_1"]["mean"], base["cost_per_task"]["mean"]  # type: ignore[index]
@@ -127,6 +136,12 @@ def build(
             r["cost_saved"] = 1 - r["cost_per_task"]["mean"] / bc if bc else None  # type: ignore[index]
             low, high = metrics.paired_bootstrap(r["per_task"]["pass"], base["per_task"]["pass"], config.seed)  # type: ignore[index]
             r["pass_delta_vs_large_ci"] = [low, high]
+        if medium:
+            mp, mc = medium["pass_at_1"]["mean"], medium["cost_per_task"]["mean"]  # type: ignore[index]
+            r["pass_delta_vs_medium"] = r["pass_at_1"]["mean"] - mp  # type: ignore[index]
+            r["cost_vs_medium"] = r["cost_per_task"]["mean"] / mc if mc else None  # type: ignore[index]
+            low, high = metrics.paired_bootstrap(r["per_task"]["pass"], medium["per_task"]["pass"], config.seed)  # type: ignore[index]
+            r["pass_delta_vs_medium_ci"] = [low, high]
     lock_path = config.datasets_dir / "lock.json"
     return {
         "run": run,
@@ -163,6 +178,7 @@ def build(
             "by_suite": {s: len(v) for s, v in sorted(by_suite.items())},
             "by_split": dict(Counter(splits[t.uid] for t in tasks)),
             "excluded_by_selfcheck": excluded,
+            "dropped_as_defects": defects or {},
         },
         "unusable_answers": summarise_errors(outcomes),
         "pass_rates": pass_rates,
@@ -232,7 +248,13 @@ def _charts(results: dict[str, Any], out: Path) -> list[str]:
     points = results["strategies"]
     if points:
         fig, ax = plt.subplots(figsize=(7.5, 4.6), facecolor=SURFACE)
-        colors = {"baseline": BASELINE, "oracle": ORACLE, "heuristic": HEURISTIC, "fixed": OTHER}
+        colors = {
+            "baseline": BASELINE,
+            "baseline-medium": MEDIUM_BASELINE,
+            "oracle": ORACLE,
+            "heuristic": HEURISTIC,
+            "fixed": OTHER,
+        }
         drawn = []
         for p in points:
             x = max(1000 * p["cost_per_task"]["mean"], 1e-6)
@@ -241,7 +263,8 @@ def _charts(results: dict[str, Any], out: Path) -> list[str]:
             color = colors[p["kind"]]
             ax.errorbar([x], [y], yerr=[[y - low], [high - y]], fmt="none", ecolor=color, elinewidth=1, alpha=0.6)
             ax.scatter([x], [y], s=46, color=color, edgecolors=SURFACE, linewidths=2, zorder=3)
-            drawn.append((x, y, p["name"].removeprefix("always cand-").removeprefix("always ")))
+            short = "ceiling" if p["kind"] == "oracle" else p["name"].removeprefix("always cand-")
+            drawn.append((x, y, short.removeprefix("always ")))
         ax.set_xscale("log")
         ax.autoscale_view()
         _place_labels(ax, drawn)
@@ -255,7 +278,8 @@ def _charts(results: dict[str, Any], out: Path) -> list[str]:
             Line2D([], [], marker="o", linestyle="", color=c, label=lbl)
             for lbl, c in (
                 ("always-large baseline", BASELINE),
-                ("oracle (upper bound)", ORACLE),
+                ("always-medium baseline", MEDIUM_BASELINE),
+                ("perfect router (ceiling)", ORACLE),
                 ("heuristics and random", HEURISTIC),
                 ("other fixed models", OTHER),
             )
@@ -315,6 +339,83 @@ def _place_labels(ax: Any, drawn: list[tuple[float, float, str]]) -> None:
         )
 
 
+def escalation_summary(group: str, outcomes: list[Any], threshold: float) -> dict[str, Any]:
+    """How many of the tasks no candidate passes the escalation group solves, and at what cost."""
+    by_task: dict[str, list[Any]] = {}
+    for o in outcomes:
+        by_task.setdefault(o.task.uid, []).append(o)
+    solved = sorted(
+        uid
+        for uid, items in by_task.items()
+        if (valid := [o for o in items if o.valid]) and sum(o.passed for o in valid) / len(valid) >= threshold
+    )
+    return {
+        "group": group,
+        "tasks": len(by_task),
+        "solved": len(solved),
+        "solved_tasks": solved,
+        "unusable": sum(1 for o in outcomes if not o.valid),
+        "cost_usd": round(sum(o.cost for o in outcomes), 6),
+    }
+
+
+def _delta(value: float | None, ci: list[float] | None) -> str:
+    if value is None:
+        return ""
+    text = f"{100 * value:+.1f} pts"
+    return text + (f" ({100 * ci[0]:+.1f} to {100 * ci[1]:+.1f})" if ci else "")
+
+
+def _headline(results: dict[str, Any]) -> list[str]:
+    """Always-large, always-medium, the best single model and the ceiling side by side."""
+    by_kind = {r["kind"]: r for r in results["strategies"] if r["kind"] in ("baseline", "baseline-medium", "oracle")}
+    large, medium = by_kind.get("baseline"), by_kind.get("baseline-medium")
+    if not large:
+        return []
+    fixed = [r for r in results["strategies"] if r["kind"] in ("baseline", "baseline-medium", "fixed")]
+    best = max(fixed, key=lambda r: (r["pass_at_1"]["mean"], -r["cost_per_task"]["mean"]))
+    rows = [("always large", large), ("always medium", medium)]
+    if best is not large and best is not medium:
+        rows.append(("best single model, chosen after the fact", best))
+    rows.append(("perfect router (ceiling)", by_kind.get("oracle")))
+    lines = [
+        "## Headline comparison",
+        "",
+        "| Strategy | Pass@1 (95% CI) | Cost per 1,000 tasks | vs always large | vs always medium |",
+        "|---|---|---|---|---|",
+    ]
+    for title, r in rows:
+        if not r:
+            continue
+        p = r["pass_at_1"]
+        cost = r["cost_per_task"]["mean"]
+        large_cost = large["cost_per_task"]["mean"]
+        vs_large = "baseline"
+        if r is not large:
+            vs_large = _delta(p["mean"] - large["pass_at_1"]["mean"], r.get("pass_delta_vs_large_ci"))
+            if large_cost:
+                vs_large += f", cost {100 * (cost / large_cost - 1):+.0f}%"
+        vs_medium = ""
+        if medium and r is not medium:
+            vs_medium = _delta(r.get("pass_delta_vs_medium"), r.get("pass_delta_vs_medium_ci"))
+            if r.get("cost_vs_medium") is not None:
+                vs_medium += f", cost {100 * (r['cost_vs_medium'] - 1):+.0f}%"
+        name = r["name"].removeprefix("always ")
+        label = title if name == title else f"{title}: {name}"
+        lines.append(
+            f"| {label} | {_pct(p['mean'])} ({_pct(p['ci_low'])} to {_pct(p['ci_high'])}) | "
+            f"{_money(1000 * cost)} | {vs_large} | {vs_medium} |"
+        )
+    lines += [
+        "",
+        "Differences are in percentage points with a 95% paired bootstrap interval; an interval that "
+        "contains 0 means the difference is not established on these tasks. The ceiling is an upper bound "
+        "computed from the test results, not something a router has achieved.",
+        "",
+    ]
+    return lines
+
+
 def markdown(results: dict[str, Any], charts: list[str]) -> str:
     lines: list[str] = []
     title = {"pilot": "Pilot", "full": "Evaluation", "quick": "Pipeline check"}.get(results["run"], results["run"])
@@ -342,6 +443,12 @@ def markdown(results: dict[str, Any], charts: list[str]) -> str:
         lines += [
             f"Excluded because their reference solution fails in the sandbox: {len(t['excluded_by_selfcheck'])} "
             "tasks (listed in `datasets/selfcheck.json`).",
+            "",
+        ]
+    if t.get("dropped_as_defects"):
+        lines += [
+            "Dropped as known benchmark defects (the official answer contradicts the task text, or the tests are "
+            "flaky): " + "; ".join(f"`{u}` ({why})" for u, why in t["dropped_as_defects"].items()) + ".",
             "",
         ]
     if results["unusable_answers"]:
@@ -418,6 +525,7 @@ def markdown(results: dict[str, Any], charts: list[str]) -> str:
         "",
     ]
     if results["strategies"]:
+        lines += _headline(results)
         lines += [
             "## Strategies",
             "",
@@ -444,10 +552,25 @@ def markdown(results: dict[str, Any], charts: list[str]) -> str:
         )
         lines += [
             "",
-            "Quality retained and cost saved are relative to always using the large step. The random "
+            "Quality retained and cost saved are relative to always using the large step. The perfect router "
+            "picks, for each task, the cheapest step that passes it, using the test results: it is the ceiling "
+            "a trained router can approach, not a result. The random "
             f"strategy is scored by its expectation. The length rule's thresholds were {tuning}.",
             "",
         ]
+    esc = results.get("escalation")
+    if esc:
+        lines += [
+            "## Escalation",
+            "",
+            f"`{esc['group']}` was tried only on the {esc['tasks']} tasks that no candidate passes. It solved "
+            f"{esc['solved']} of them, for {esc['cost_usd']:.4f} USD"
+            + (f" ({esc['unusable']} answers unusable)" if esc["unusable"] else "")
+            + ". It is not part of the ladder, so these tasks keep the label none.",
+            "",
+        ]
+        if esc["solved_tasks"]:
+            lines += ["Solved: " + ", ".join(f"`{u}`" for u in esc["solved_tasks"]) + ".", ""]
     lines += [
         "## Reproduce",
         "",

@@ -15,20 +15,21 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
 from typing import Any
 
 from . import config as config_module
-from . import report, secrets_check
+from . import inspect_failures, report, secrets_check
 from .budget import Budget, Estimate, call_estimate
 from .cache import Store
 from .config import EvalConfig
 from .fetch import FetchError
 from .llm import LiteLLMModel, Model, ReferenceModel, StarterModel
 from .prices import load_groups
-from .runner import grade, request_params, response_key, run_all
+from .runner import Outcome, grade, request_params, response_key, run_all
 from .sandbox import HttpSandbox, LocalSandbox, Sandbox
 from .selection import choose
 from .suites import Suite, registry
@@ -134,6 +135,18 @@ def estimate(config: EvalConfig, tasks: list[Task], store: Store, prices: dict[s
     return result
 
 
+def unsolved_tasks(tasks: list[Task], outcomes: list[Outcome], threshold: float) -> list[Task]:
+    """The tasks that no candidate passes on at least `threshold` of its usable samples."""
+    tally: dict[tuple[str, str], list[int]] = {}
+    for o in outcomes:
+        if o.valid:
+            counts = tally.setdefault((o.task.uid, o.group), [0, 0])
+            counts[0] += int(o.passed)
+            counts[1] += 1
+    solved = {uid for (uid, _), (passed, total) in tally.items() if total and passed / total >= threshold}
+    return [t for t in tasks if t.uid not in solved]
+
+
 def confirm(question: str) -> bool:
     if not sys.stdin.isatty():
         out("No terminal to ask for confirmation. Run again with YES=1 (make) or --yes to start without asking.")
@@ -166,7 +179,7 @@ async def labelling(
     if isinstance(sandbox, HttpSandbox):
         await sandbox.start()
     prices, tiers_sha = load_groups(config.tiers_file)
-    missing = [g for g in config.candidates if g not in prices]
+    missing = [g for g in (*config.candidates, config.escalation) if g and g not in prices]
     if missing:
         raise SystemExit(f"These candidates are not in {config.tiers_file}: {', '.join(missing)}")
     out("Tasks:")
@@ -178,6 +191,11 @@ async def labelling(
         suite_config = config.suites[name]
         count = suite_config.pilot if run in ("pilot", "quick") else suite_config.size
         chosen += choose(usable, count, config.seed)
+    # Known benchmark defects are dropped after selection, so the selection (and the cache) stays the same.
+    defects = {t.uid: config.defects[t.uid] for t in chosen if t.uid in config.defects}
+    if defects:
+        chosen = [t for t in chosen if t.uid not in defects]
+        out(f"  {len(defects)} selected tasks dropped as known benchmark defects (config/eval.yaml, defects)")
     store = Store(config.cache_dir).load()
     budget = Budget(config.max_usd)
     if call_models:
@@ -188,6 +206,17 @@ async def labelling(
         )
         for line in plan.lines(prices, config.max_usd):
             out(line)
+        if config.escalation:
+            share = config.escalation_share
+            extra = (
+                share
+                * config.samples
+                * sum(call_estimate(config, t, config.escalation, prices.get(config.escalation)) for t in chosen)
+            )
+            out(
+                f"  Then {config.escalation} on the tasks no candidate passes: about {share:.0%} of the tasks, "
+                f"{extra:.2f} USD. Expected total {plan.total + extra:.2f} USD."
+            )
         if config.source == "simulator":
             out("  Simulator tiers: nothing is billed.")
         elif sum(plan.calls.values()) and not yes and not confirm("Start the run? [y/N] "):
@@ -211,6 +240,23 @@ async def labelling(
             call_models=call_models,
             budget=budget,
         )
+        escalated: list[Outcome] = []
+        if config.escalation:
+            unsolved = unsolved_tasks(chosen, outcomes, config.pass_threshold)
+            out(f"Escalation: {config.escalation} on {len(unsolved)} tasks no candidate passes:")
+            escalated = await run_all(
+                unsolved,
+                [config.escalation],
+                config,
+                client,
+                sandbox,
+                store,
+                prices,
+                registry(),
+                printer=out,
+                call_models=call_models,
+                budget=budget,
+            )
     finally:
         await client.close()
         await sandbox.close()
@@ -228,7 +274,10 @@ async def labelling(
         tiers_sha,
         sandbox.version,
         {u: r for u, r in excluded.items() if any(u.startswith(s + "/") for s in tasks_by_suite)},
+        defects,
     )
+    if config.escalation:
+        results["escalation"] = report.escalation_summary(config.escalation, escalated, config.pass_threshold)
     results["budget"] = {
         "cap_usd": config.max_usd,
         "spent_usd": round(budget.spent, 6),
@@ -273,18 +322,42 @@ async def check_models(config: EvalConfig) -> int:
     return 1 if failed else 0
 
 
+async def inspect_run(config: EvalConfig, run: str, group: str | None, local: bool) -> None:
+    if run in ("pilot", "quick"):
+        config = config.for_pilot()
+    runs = sorted(p for p in config.reports_dir.glob(f"*-{run}") if p.is_dir() and not p.name.startswith("latest"))
+    if not runs:
+        raise SystemExit(f"No {run} report yet. Run the {run} first.")
+    sandbox = make_sandbox(config, local)
+    if isinstance(sandbox, HttpSandbox):
+        await sandbox.start()
+    out("Tasks:")
+    tasks = {t.uid: t for items in load_tasks(config).values() for t in items}
+    try:
+        path = await inspect_failures.inspect(
+            config, sandbox, tasks, runs[-1], group or config.ladder["large"], printer=out
+        )
+    finally:
+        await sandbox.close()
+    latest = config.reports_dir / f"latest-{run}"
+    if latest.is_dir():
+        shutil.copy2(path, latest / path.name)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conformance_eval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "command", choices=["fetch", "selfcheck", "check", "pilot", "label", "report", "check-cache", "pack", "quick"]
+        "command",
+        choices=["fetch", "selfcheck", "check", "pilot", "label", "report", "check-cache", "pack", "quick", "inspect"],
     )
     parser.add_argument("--run", default="pilot", choices=["pilot", "full", "quick"], help="for report: which run")
     parser.add_argument("--local-sandbox", action="store_true", help="run code in this process (tests only)")
     parser.add_argument("--suites", nargs="*", help="limit to these suites")
     parser.add_argument("--config", type=Path, help="evaluation settings (default config/eval.yaml)")
     parser.add_argument("--yes", action="store_true", help="start a paid run without asking")
+    parser.add_argument("--group", help="for inspect: the candidate whose failures to show (default: the large step)")
     args = parser.parse_args(argv)
     config = config_module.load(args.config)
     started = time.monotonic()
@@ -316,6 +389,8 @@ def main(argv: list[str] | None = None) -> int:
                 suites_only=args.suites,
             )
         )
+    elif args.command == "inspect":
+        asyncio.run(inspect_run(config, args.run, args.group, args.local_sandbox))
     elif args.command == "check-cache":
         blocking, checked = secrets_check.scan(config.root)
         for finding in blocking:
