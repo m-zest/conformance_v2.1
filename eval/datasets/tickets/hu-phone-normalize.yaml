@@ -1,0 +1,54 @@
+id: hu-phone-normalize
+title: Normalise Hungarian phone numbers
+category: parsing
+difficulty: easy
+entry_point: normalize_phone
+prompt:
+  en: |
+    Write `normalize_phone(value: str) -> str` that turns a Hungarian phone number into E.164 form.
+    Remove spaces, hyphens, slashes and parentheses. Accept the prefixes "+36", "0036" and "06", or no
+    prefix. What remains is the national number, which does not start with 0: mobile numbers (starting
+    with 20, 30, 31, 50 or 70) have 9 digits, all other numbers have 8. Return "+36" followed by the
+    national number, for example "06 30 123 4567" becomes "+36301234567". Raise ValueError for
+    anything else.
+  hu: |
+    Írj egy `normalize_phone(value: str) -> str` függvényt, amely a magyar telefonszámot E.164 formára
+    alakítja. Távolítsd el a szóközöket, kötőjeleket, perjeleket és zárójeleket. Elfogadott előtag a
+    "+36", a "0036" és a "06", vagy lehet előtag nélküli is. Ami marad, az a belföldi szám, amely nem
+    kezdődhet 0-val: a mobilszámok (20, 30, 31, 50 vagy 70 kezdetűek) 9 jegyűek, minden más szám 8
+    jegyű. Az eredmény "+36" és a belföldi szám, például "06 30 123 4567" helyett "+36301234567".
+    Minden más esetben dobj ValueError kivételt.
+reference: |
+  import re
+
+
+  def normalize_phone(value: str) -> str:
+      cleaned = re.sub(r"[\s\-/()]", "", value or "")
+      for prefix in ("+36", "0036", "06"):
+          if cleaned.startswith(prefix):
+              cleaned = cleaned[len(prefix):]
+              break
+      mobile = cleaned[:2] in ("20", "30", "31", "50", "70")
+      if not re.fullmatch(r"[1-9]\d+", cleaned) or len(cleaned) != (9 if mobile else 8):
+          raise ValueError(f"not a Hungarian phone number: {value!r}")
+      return "+36" + cleaned
+tests: |
+  from solution import normalize_phone
+
+
+  def test_formats():
+      assert normalize_phone("06 30 123 4567") == "+36301234567"
+      assert normalize_phone("+36-30-123-4567") == "+36301234567"
+      assert normalize_phone("0036301234567") == "+36301234567"
+      assert normalize_phone("(1) 234-5678") == "+3612345678"
+      assert normalize_phone("30/123-4567") == "+36301234567"
+      assert normalize_phone("06 52 123 456") == "+3652123456"
+
+
+  def test_invalid():
+      for value in ("06 30 123 456", "06 52 123 4567", "+36 0 123 4567", "+49 30 1234567", "phone", "", "06301234567890"):
+          try:
+              normalize_phone(value)
+          except ValueError:
+              continue
+          raise AssertionError(value)

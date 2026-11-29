@@ -1,0 +1,95 @@
+id: token-bucket
+title: Token bucket rate limiter for the payments API
+category: api
+difficulty: medium
+entry_point: TokenBucket
+prompt:
+  en: |
+    Write a class `TokenBucket(capacity: float, refill_per_second: float, clock=time.monotonic)` with a
+    method `allow(cost: float = 1.0) -> bool`. The bucket starts full. Tokens are added continuously at
+    `refill_per_second`, never above `capacity`. `allow` takes `cost` tokens and returns True if enough
+    are available, otherwise it takes nothing and returns False. Use the injected `clock` for time, so
+    it can be tested. Raise ValueError for a non-positive capacity, a negative refill rate, or a cost
+    that is not positive.
+  hu: |
+    Írj egy `TokenBucket(capacity: float, refill_per_second: float, clock=time.monotonic)` osztályt egy
+    `allow(cost: float = 1.0) -> bool` metódussal. A vödör kezdetben tele van. A tokenek folyamatosan,
+    `refill_per_second` sebességgel töltődnek, de soha nem lépik túl a `capacity` értéket. Az `allow`
+    `cost` darab tokent vesz el, és True-t ad vissza, ha van elég, különben semmit nem vesz el, és
+    False-t ad vissza. Az időhöz a kapott `clock` függvényt használd, hogy tesztelhető legyen. Dobj
+    ValueError kivételt nem pozitív capacity, negatív töltési sebesség vagy nem pozitív cost esetén.
+reference: |
+  import time
+
+
+  class TokenBucket:
+      def __init__(self, capacity: float, refill_per_second: float, clock=time.monotonic):
+          if capacity <= 0 or refill_per_second < 0:
+              raise ValueError("invalid bucket")
+          self.capacity = float(capacity)
+          self.rate = float(refill_per_second)
+          self.clock = clock
+          self.tokens = float(capacity)
+          self.updated = clock()
+
+      def allow(self, cost: float = 1.0) -> bool:
+          if cost <= 0:
+              raise ValueError("cost must be positive")
+          now = self.clock()
+          self.tokens = min(self.capacity, self.tokens + (now - self.updated) * self.rate)
+          self.updated = now
+          if self.tokens + 1e-12 >= cost:
+              self.tokens -= cost
+              return True
+          return False
+tests: |
+  from solution import TokenBucket
+
+
+  class Clock:
+      def __init__(self):
+          self.now = 1000.0
+
+      def __call__(self):
+          return self.now
+
+
+  def test_burst_then_limit():
+      clock = Clock()
+      bucket = TokenBucket(3, 1, clock)
+      assert [bucket.allow() for _ in range(4)] == [True, True, True, False]
+
+
+  def test_refill_over_time_and_cap():
+      clock = Clock()
+      bucket = TokenBucket(2, 0.5, clock)
+      assert bucket.allow(2)
+      assert not bucket.allow()
+      clock.now += 2
+      assert bucket.allow()
+      assert not bucket.allow()
+      clock.now += 100
+      assert bucket.allow(2)
+      assert not bucket.allow(0.5)
+
+
+  def test_failed_request_takes_nothing():
+      clock = Clock()
+      bucket = TokenBucket(5, 1, clock)
+      assert bucket.allow(4)
+      assert not bucket.allow(3)
+      assert bucket.allow(1)
+
+
+  def test_invalid():
+      for args in ((0, 1), (5, -1)):
+          try:
+              TokenBucket(*args, Clock())
+          except ValueError:
+              continue
+          raise AssertionError(args)
+      try:
+          TokenBucket(1, 1, Clock()).allow(0)
+      except ValueError:
+          return
+      raise AssertionError("cost 0 must raise")

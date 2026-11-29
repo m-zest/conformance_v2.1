@@ -1,0 +1,2 @@
+# The sandbox's own tool: a static security scan of generated code.
+bandit==1.7.10

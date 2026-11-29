@@ -1,0 +1,71 @@
+id: hu-iban-validate
+title: Validate a Hungarian IBAN with both domestic check digits
+category: validation
+difficulty: medium
+entry_point: is_valid_hu_iban
+prompt:
+  en: |
+    Write `is_valid_hu_iban(iban: str) -> bool`. Ignore spaces and letter case. A Hungarian IBAN is
+    "HU", two check digits and a 24-digit domestic account number (28 characters). It is valid only
+    if all three checks pass:
+    1. the ISO 13616 MOD-97 check of the whole IBAN gives 1;
+    2. the first 8 digits of the account number (bank, branch and a check digit) pass the Hungarian
+       check: multiply the digits by the weights 9, 7, 3, 1, 9, 7, 3, 1 and the sum must be divisible
+       by 10;
+    3. the remaining 16 digits pass the same check with the weights 9, 7, 3, 1 repeated.
+    Return False for any other input; never raise.
+  hu: |
+    Írj egy `is_valid_hu_iban(iban: str) -> bool` függvényt. A szóközöket és a kis- és nagybetűket
+    hagyd figyelmen kívül. A magyar IBAN "HU", két ellenőrző számjegy és a 24 jegyű belföldi
+    számlaszám (összesen 28 karakter). Csak akkor érvényes, ha mindhárom ellenőrzés teljesül:
+    1. a teljes IBAN ISO 13616 szerinti MOD-97 ellenőrzése 1-et ad;
+    2. a számlaszám első 8 jegye (bank, fiók és egy ellenőrző jegy) megfelel a magyar ellenőrzésnek:
+       a számjegyeket a 9, 7, 3, 1, 9, 7, 3, 1 súlyokkal szorozva az összeg osztható 10-zel;
+    3. a maradék 16 jegy ugyanígy megfelel, ismétlődő 9, 7, 3, 1 súlyokkal.
+    Minden más bemenetre False legyen az eredmény; kivételt ne dobj.
+reference: |
+  def _domestic_ok(digits: str) -> bool:
+      weights = (9, 7, 3, 1)
+      return sum(int(d) * weights[i % 4] for i, d in enumerate(digits)) % 10 == 0
+
+
+  def is_valid_hu_iban(iban: str) -> bool:
+      if not isinstance(iban, str):
+          return False
+      value = iban.replace(" ", "").upper()
+      if len(value) != 28 or not value.startswith("HU") or not value[2:].isdigit() or not value.isascii():
+          return False
+      rearranged = value[4:] + value[:4]
+      number = "".join(str(int(c, 36)) for c in rearranged)
+      if int(number) % 97 != 1:
+          return False
+      bban = value[4:]
+      return _domestic_ok(bban[:8]) and _domestic_ok(bban[8:])
+tests: |
+  from solution import is_valid_hu_iban
+
+
+  def test_valid():
+      assert is_valid_hu_iban("HU42117730161111101800000000")
+      assert is_valid_hu_iban("hu42 1177 3016 1111 1018 0000 0000")
+      assert is_valid_hu_iban("HU94999000160000000000000017")
+
+
+  def test_iso_check_fails():
+      assert not is_valid_hu_iban("HU43117730161111101800000000")
+
+
+  def test_domestic_checks_fail_even_when_mod97_is_fixed():
+      # The domestic check digit of the first group is wrong; the IBAN check digits are recomputed.
+      def with_checksum(bban):
+          number = "".join(str(int(c, 36)) for c in bban + "HU00")
+          return f"HU{98 - int(number) % 97:02d}{bban}"
+      first_group_wrong = with_checksum("117730171111101800000000")
+      second_group_wrong = with_checksum("117730161111101800000001")
+      assert not is_valid_hu_iban(first_group_wrong)
+      assert not is_valid_hu_iban(second_group_wrong)
+
+
+  def test_wrong_shape():
+      for value in ("DE89370400440532013000", "HU4211773016111110180000000", "HU42X17730161111101800000000", "", None):
+          assert not is_valid_hu_iban(value), value

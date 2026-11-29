@@ -1,0 +1,58 @@
+id: fix-none-balance
+title: Fix the crash in the total balance report
+category: bugfix
+difficulty: easy
+entry_point: total_balance
+prompt:
+  en: |
+    The nightly report crashes with "TypeError: unsupported operand type(s) for +: 'int' and
+    'NoneType'". Some accounts have no "balance" key or a balance of None (new accounts), and closed
+    accounts (status "closed") must not be counted at all. Balances are Decimal. Fix `total_balance`
+    so it treats a missing or None balance as zero, skips closed accounts, and returns a Decimal.
+    Return the complete corrected function.
+  hu: |
+    Az éjszakai riport "TypeError: unsupported operand type(s) for +: 'int' and 'NoneType'" hibával
+    leáll. Egyes számláknak nincs "balance" kulcsa, vagy az egyenlegük None (új számlák), a lezárt
+    számlákat ("closed" státusz) pedig egyáltalán nem szabad beszámítani. Az egyenlegek Decimal
+    értékek. Javítsd ki a `total_balance` függvényt úgy, hogy a hiányzó vagy None egyenleget nullának
+    vegye, a lezárt számlákat kihagyja, és Decimal értéket adjon vissza. A teljes, javított függvényt
+    add vissza.
+starter: |
+  def total_balance(accounts):
+      total = 0
+      for account in accounts:
+          total = total + account["balance"]
+      return total
+reference: |
+  from decimal import Decimal
+
+
+  def total_balance(accounts):
+      total = Decimal("0")
+      for account in accounts:
+          if account.get("status") == "closed":
+              continue
+          balance = account.get("balance")
+          if balance is not None:
+              total += Decimal(balance)
+      return total
+tests: |
+  from decimal import Decimal
+
+  from solution import total_balance
+
+
+  def test_none_missing_and_closed():
+      accounts = [
+          {"id": 1, "balance": Decimal("100.50")},
+          {"id": 2, "balance": None},
+          {"id": 3},
+          {"id": 4, "balance": Decimal("999"), "status": "closed"},
+          {"id": 5, "balance": Decimal("-20.25"), "status": "active"},
+      ]
+      result = total_balance(accounts)
+      assert result == Decimal("80.25") and isinstance(result, Decimal)
+
+
+  def test_empty():
+      assert total_balance([]) == Decimal("0")

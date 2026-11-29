@@ -1,0 +1,85 @@
+id: netting
+title: Multilateral netting of interbank obligations
+category: algorithm
+difficulty: hard
+entry_point: settle
+prompt:
+  en: |
+    Write `settle(obligations: list[tuple[str, str, int]]) -> list[tuple[str, str, int]]`. Each
+    obligation (debtor, creditor, amount) means the debtor owes the creditor a positive whole amount.
+    Compute each party's net position and return settlement payments (payer, payee, amount) such that
+    every party's net position is exactly the same as with the original obligations, every amount is
+    positive, no party both pays and receives, and there are at most (number of parties with a non-zero
+    net position) - 1 payments. Return the payments sorted.
+  hu: |
+    Írj egy `settle(obligations: list[tuple[str, str, int]]) -> list[tuple[str, str, int]]` függvényt.
+    Minden kötelezettség (debtor, creditor, amount) azt jelenti, hogy az adós pozitív egész összeggel
+    tartozik a hitelezőnek. Számítsd ki minden fél nettó pozícióját, és adj vissza olyan (payer, payee,
+    amount) kiegyenlítő fizetéseket, hogy minden fél nettó pozíciója pontosan ugyanaz legyen, mint az
+    eredeti kötelezettségekkel, minden összeg pozitív legyen, egyetlen fél se fizessen és kapjon is,
+    és legfeljebb (a nem nulla nettó pozíciójú felek száma) - 1 fizetés legyen. A fizetéseket rendezve
+    add vissza.
+reference: |
+  def settle(obligations):
+      net = {}
+      for debtor, creditor, amount in obligations:
+          net[debtor] = net.get(debtor, 0) - amount
+          net[creditor] = net.get(creditor, 0) + amount
+      payers = sorted(([-v, k] for k, v in net.items() if v < 0), key=lambda x: (-x[0], x[1]))
+      payees = sorted(([v, k] for k, v in net.items() if v > 0), key=lambda x: (-x[0], x[1]))
+      payments = []
+      i = j = 0
+      while i < len(payers) and j < len(payees):
+          amount = min(payers[i][0], payees[j][0])
+          payments.append((payers[i][1], payees[j][1], amount))
+          payers[i][0] -= amount
+          payees[j][0] -= amount
+          if payers[i][0] == 0:
+              i += 1
+          if payees[j][0] == 0:
+              j += 1
+      return sorted(payments)
+tests: |
+  import random
+
+  from solution import settle
+
+
+  def positions(payments):
+      net = {}
+      for payer, payee, amount in payments:
+          net[payer] = net.get(payer, 0) - amount
+          net[payee] = net.get(payee, 0) + amount
+      return {k: v for k, v in net.items() if v}
+
+
+  def check(obligations):
+      result = settle(obligations)
+      assert result == sorted(result)
+      assert positions(result) == positions(obligations)
+      assert all(amount > 0 for _, _, amount in result)
+      payers = {p for p, _, _ in result}
+      payees = {q for _, q, _ in result}
+      assert not payers & payees
+      nonzero = len(positions(obligations))
+      assert len(result) <= max(0, nonzero - 1)
+      return result
+
+
+  def test_simple_chain_collapses():
+      assert check([("A", "B", 100), ("B", "C", 100)]) == [("A", "C", 100)]
+
+
+  def test_cycle_cancels():
+      assert check([("A", "B", 50), ("B", "C", 50), ("C", "A", 50)]) == []
+
+
+  def test_random_books():
+      rng = random.Random(11)
+      banks = [f"BANK{i}" for i in range(12)]
+      for _ in range(20):
+          obligations = []
+          for _ in range(rng.randrange(1, 60)):
+              a, b = rng.sample(banks, 2)
+              obligations.append((a, b, rng.randrange(1, 10_000)))
+          check(obligations)

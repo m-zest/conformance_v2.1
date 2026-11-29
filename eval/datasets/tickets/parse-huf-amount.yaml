@@ -1,0 +1,67 @@
+id: parse-huf-amount
+title: Parse a forint amount written the Hungarian way
+category: parsing
+difficulty: medium
+entry_point: parse_amount
+prompt:
+  en: |
+    Write `parse_amount(text: str) -> decimal.Decimal` that reads amounts as Hungarian customers write
+    them, for example "1 234 567,89 Ft", "-12,5 HUF", "1.234.567,89" or "350". Rules: an optional
+    leading minus sign; thousands separated by a space, a non-breaking space or a dot (always in
+    groups of three); a decimal comma with at most two decimals; an optional "Ft" or "HUF" suffix in
+    any letter case, with or without a space. Return a Decimal with exactly two decimal places. Raise
+    ValueError for anything else.
+  hu: |
+    Írj egy `parse_amount(text: str) -> decimal.Decimal` függvényt, amely úgy olvassa be az összegeket,
+    ahogy a magyar ügyfelek írják, például "1 234 567,89 Ft", "-12,5 HUF", "1.234.567,89" vagy "350".
+    Szabályok: lehet az elején mínuszjel; az ezres csoportokat szóköz, nem törhető szóköz vagy pont
+    választja el (mindig hármas csoportokban); tizedesvessző legfeljebb két tizedesjeggyel; a végén
+    lehet "Ft" vagy "HUF" bármilyen kis- és nagybetűvel, szóközzel vagy anélkül. Pontosan két
+    tizedesjegyű Decimal értéket adj vissza. Minden más esetben dobj ValueError kivételt.
+reference: |
+  import re
+  from decimal import Decimal
+
+
+  def parse_amount(text: str) -> Decimal:
+      if not isinstance(text, str):
+          raise ValueError("text expected")
+      value = text.strip()
+      value = re.sub(r"\s*(ft|huf)$", "", value, flags=re.IGNORECASE).strip()
+      match = re.fullmatch(r"(-)?(\d{1,3}(?:[  .]\d{3})+|\d+)(?:,(\d{1,2}))?", value)
+      if not match:
+          raise ValueError(f"not an amount: {text!r}")
+      sign, whole, decimals = match.groups()
+      separators = set(re.findall(r"[  .]", whole))
+      if len(separators) > 1 and not separators <= {" ", " "}:
+          raise ValueError("mixed thousands separators")
+      digits = re.sub(r"[  .]", "", whole)
+      amount = Decimal(f"{digits}.{(decimals or '0'):0<2}")
+      return (-amount if sign else amount).quantize(Decimal("0.01"))
+tests: |
+  from decimal import Decimal
+
+  from solution import parse_amount
+
+
+  def test_examples():
+      assert parse_amount("1 234 567,89 Ft") == Decimal("1234567.89")
+      assert parse_amount("-12,5 HUF") == Decimal("-12.50")
+      assert parse_amount("1.234.567,89") == Decimal("1234567.89")
+      assert parse_amount("350") == Decimal("350.00")
+      assert parse_amount("350ft") == Decimal("350.00")
+      assert parse_amount("12 000 Ft") == Decimal("12000.00")
+
+
+  def test_two_places():
+      assert str(parse_amount("7,1")) == "7.10"
+      assert str(parse_amount("0,05")) == "0.05"
+
+
+  def test_invalid():
+      for text in ("1,234", "12,345", "1 23 456", "abc", "", "1.2345,00", "--5", "5 EUR", "1,2,3"):
+          try:
+              parse_amount(text)
+          except ValueError:
+              continue
+          raise AssertionError(text)

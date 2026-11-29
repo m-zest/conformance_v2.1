@@ -1,0 +1,92 @@
+id: retry-backoff
+title: Retry with exponential backoff
+category: reliability
+difficulty: medium
+entry_point: retry
+prompt:
+  en: |
+    Write `retry(func, attempts: int, base_delay: float, max_delay: float, retry_on=(Exception,),
+    sleep=time.sleep)`. Call `func()` up to `attempts` times. If it raises an exception that is an
+    instance of one of `retry_on`, wait and try again; any other exception propagates immediately. The
+    wait before retry number n (n = 1 for the first retry) is min(max_delay, base_delay * 2 ** (n - 1)).
+    Return the first successful result. If every attempt fails, raise the last exception. Use the
+    injected `sleep` so it can be tested, and do not sleep after the last attempt. Raise ValueError if
+    attempts < 1.
+  hu: |
+    Írj egy `retry(func, attempts: int, base_delay: float, max_delay: float, retry_on=(Exception,),
+    sleep=time.sleep)` függvényt. Hívd meg a `func()` függvényt legfeljebb `attempts` alkalommal. Ha
+    olyan kivételt dob, amely a `retry_on` valamelyik típusának példánya, várj, és próbáld újra; minden
+    más kivétel azonnal továbbjut. Az n-edik újrapróbálás előtti várakozás (az első újrapróbálásnál
+    n = 1) min(max_delay, base_delay * 2 ** (n - 1)). Az első sikeres eredményt add vissza. Ha minden
+    próbálkozás sikertelen, az utolsó kivételt dobd tovább. A kapott `sleep` függvényt használd, hogy
+    tesztelhető legyen, és az utolsó próbálkozás után ne várj. Dobj ValueError kivételt, ha attempts < 1.
+reference: |
+  import time
+
+
+  def retry(func, attempts: int, base_delay: float, max_delay: float, retry_on=(Exception,), sleep=time.sleep):
+      if attempts < 1:
+          raise ValueError("attempts must be at least 1")
+      retry_on = tuple(retry_on)
+      for attempt in range(1, attempts + 1):
+          try:
+              return func()
+          except retry_on:
+              if attempt == attempts:
+                  raise
+              sleep(min(max_delay, base_delay * 2 ** (attempt - 1)))
+tests: |
+  from solution import retry
+
+
+  class Flaky:
+      def __init__(self, failures, error=ConnectionError):
+          self.failures = failures
+          self.error = error
+          self.calls = 0
+
+      def __call__(self):
+          self.calls += 1
+          if self.calls <= self.failures:
+              raise self.error(f"failure {self.calls}")
+          return "ok"
+
+
+  def test_delays_and_success():
+      waits = []
+      func = Flaky(3)
+      assert retry(func, 5, 0.5, 1.5, sleep=waits.append) == "ok"
+      assert waits == [0.5, 1.0, 1.5]
+      assert func.calls == 4
+
+
+  def test_gives_up_with_last_error():
+      waits = []
+      func = Flaky(10)
+      try:
+          retry(func, 3, 1, 10, sleep=waits.append)
+      except ConnectionError as exc:
+          assert str(exc) == "failure 3"
+      else:
+          raise AssertionError("must raise")
+      assert waits == [1, 2]
+
+
+  def test_other_errors_propagate_at_once():
+      waits = []
+      func = Flaky(1, error=KeyError)
+      try:
+          retry(func, 5, 1, 10, retry_on=(ConnectionError,), sleep=waits.append)
+      except KeyError:
+          pass
+      else:
+          raise AssertionError("KeyError must propagate")
+      assert waits == [] and func.calls == 1
+
+
+  def test_invalid_attempts():
+      try:
+          retry(Flaky(0), 0, 1, 1, sleep=lambda s: None)
+      except ValueError:
+          return
+      raise AssertionError("attempts < 1 must raise")

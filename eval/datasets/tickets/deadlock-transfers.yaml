@@ -1,0 +1,110 @@
+id: deadlock-transfers
+title: Fix the deadlock between opposite transfers
+category: concurrency
+difficulty: hard
+entry_point: Ledger
+prompt:
+  en: |
+    Since we added a lock per account, the transfer service sometimes freezes completely: two transfers
+    in opposite directions (A to B and B to A) at the same moment wait for each other forever. Fix
+    `Ledger.transfer` so it can never deadlock, while still locking only the two accounts involved (do
+    not use one global lock for all transfers). Keep the names, the `balance` method, and the simulated
+    latency. Return the complete corrected module.
+  hu: |
+    Amióta számlánként külön zárolást használunk, az átutalási szolgáltatás időnként teljesen
+    lefagy: két ellentétes irányú átutalás (A-ból B-be és B-ből A-ba) ugyanabban a pillanatban örökké
+    egymásra vár. Javítsd ki a `Ledger.transfer` metódust úgy, hogy soha ne alakulhasson ki
+    holtpont, de továbbra is csak az érintett két számlát zárolja (ne használj egyetlen közös zárat
+    minden átutaláshoz). A neveket, a `balance` metódust és a szimulált késleltetést tartsd meg. A
+    teljes, javított modult add vissza.
+starter: |
+  import threading
+  import time
+
+
+  class Ledger:
+      def __init__(self, balances):
+          self.balances = dict(balances)
+          self.locks = {account: threading.Lock() for account in balances}
+
+      def balance(self, account):
+          with self.locks[account]:
+              return self.balances[account]
+
+      def transfer(self, source, target, amount):
+          with self.locks[source]:
+              time.sleep(0.001)  # simulated latency between the two lock acquisitions
+              with self.locks[target]:
+                  if self.balances[source] < amount:
+                      raise ValueError("insufficient funds")
+                  self.balances[source] -= amount
+                  self.balances[target] += amount
+reference: |
+  import threading
+  import time
+
+
+  class Ledger:
+      def __init__(self, balances):
+          self.balances = dict(balances)
+          self.locks = {account: threading.Lock() for account in balances}
+
+      def balance(self, account):
+          with self.locks[account]:
+              return self.balances[account]
+
+      def transfer(self, source, target, amount):
+          if source == target:
+              raise ValueError("source and target must differ")
+          first, second = sorted((source, target))
+          with self.locks[first]:
+              time.sleep(0.001)  # simulated latency between the two lock acquisitions
+              with self.locks[second]:
+                  if self.balances[source] < amount:
+                      raise ValueError("insufficient funds")
+                  self.balances[source] -= amount
+                  self.balances[target] += amount
+tests: |
+  import threading
+  import time
+
+  from solution import Ledger
+
+
+  def test_opposite_transfers_finish():
+      ledger = Ledger({"A": 10_000, "B": 10_000})
+
+      def a_to_b():
+          for _ in range(30):
+              ledger.transfer("A", "B", 1)
+
+      def b_to_a():
+          for _ in range(30):
+              ledger.transfer("B", "A", 1)
+
+      threads = [threading.Thread(target=f, daemon=True) for f in (a_to_b, b_to_a, a_to_b, b_to_a)]
+      for thread in threads:
+          thread.start()
+      deadline = time.monotonic() + 15
+      for thread in threads:
+          thread.join(timeout=max(0.0, deadline - time.monotonic()))
+      assert not any(t.is_alive() for t in threads), "deadlock: transfers never finished"
+      assert ledger.balance("A") + ledger.balance("B") == 20_000
+
+
+  def test_per_account_locks_are_kept():
+      ledger = Ledger({"A": 5, "B": 5, "C": 5})
+      assert hasattr(ledger, "locks") and len(ledger.locks) == 3
+      ledger.transfer("A", "C", 5)
+      assert ledger.balance("A") == 0 and ledger.balance("C") == 10
+
+
+  def test_insufficient_funds():
+      ledger = Ledger({"A": 1, "B": 0})
+      try:
+          ledger.transfer("A", "B", 2)
+      except ValueError:
+          pass
+      else:
+          raise AssertionError("must raise")
+      assert ledger.balance("A") == 1

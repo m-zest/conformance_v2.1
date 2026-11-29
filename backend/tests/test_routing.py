@@ -31,6 +31,7 @@ from conftest import TEST_KEY, settle, user_headers
 ROOT = Path(__file__).resolve().parents[2]
 SIM_TIERS = ROOT / "deploy" / "litellm" / "config.simulator.yaml"
 LIVE_TIERS = ROOT / "deploy" / "litellm" / "config.yaml"
+BEDROCK_TIERS = ROOT / "deploy" / "litellm" / "config.bedrock.yaml"
 IBAN = "DE89 3704 0044 0532 0130 00"
 
 
@@ -202,8 +203,8 @@ async def test_routing_status_lists_tiers_and_prices(admin, routing_on):
     status = (await admin.get("/api/routing/status")).json()
     assert status["ok"] and [t["tier"] for t in status["tiers"]] == ["small", "medium", "large", "local"]
     large = next(t for t in status["tiers"] if t["tier"] == "large")
-    assert large["input_per_mtok"] == pytest.approx(2.0) and large["output_per_mtok"] == pytest.approx(10.0)
-    assert [g["alias"] for g in status["other_groups"]] == ["compare-gpt-oss-120b"]
+    assert large["input_per_mtok"] == pytest.approx(2.2) and large["output_per_mtok"] == pytest.approx(11.0)
+    assert "cand-sonnet-5-5-high" in [g["alias"] for g in status["other_groups"]]
 
 
 # ---------------------------------------------------------------- shadow
@@ -225,7 +226,7 @@ async def test_shadow_records_the_decision_and_forwards_unchanged(client, routin
     assert row.route_mode == "shadow" and row.route_tier == "large" and row.route_reason == "fallback"
     assert row.model == "simulator-small" and row.route_requested_model == "simulator-small"
     assert row.cost_usd == estimate_cost("simulator-small", row.input_tokens, row.output_tokens)
-    expected = (row.input_tokens * 2.0 + row.output_tokens * 10.0) / 1_000_000
+    expected = (row.input_tokens * 2.2 + row.output_tokens * 11.0) / 1_000_000
     assert row.route_cost_usd == pytest.approx(expected) and row.route_baseline_cost_usd == pytest.approx(expected)
     assert row.route_saved_usd is None and row.route_ms is not None and row.route_tau == 0.85
     assert ledger.request_payload(row)["route"]["mode"] == "shadow"
@@ -261,8 +262,8 @@ async def test_pinned_tier_alias_saves_against_the_large_baseline(client, routin
     assert resp.headers["x-conformance-route-reason"] == "pinned"
     assert json.loads(routing_on.fake.last[1])["model"] == "tier-small"
     row = await _row(resp.headers["x-conformance-request-id"])
-    small = (row.input_tokens * 0.05 + row.output_tokens * 0.08) / 1_000_000
-    large = (row.input_tokens * 2.0 + row.output_tokens * 10.0) / 1_000_000
+    small = (row.input_tokens * 0.11 + row.output_tokens * 0.55) / 1_000_000
+    large = (row.input_tokens * 2.2 + row.output_tokens * 11.0) / 1_000_000
     assert row.route_cost_usd == pytest.approx(small) and row.route_baseline_cost_usd == pytest.approx(large)
     assert row.route_saved_usd == pytest.approx(large - small) and row.route_saved_usd > 0
 
@@ -275,12 +276,12 @@ async def test_pinning_needs_the_policy_to_allow_it(client, routing_on):
 
 
 async def test_pinnable_model_group_outside_the_tiers(client, routing_on):
-    await routing_on.use(mode="enforce", allow_pinning=True, pinnable_models=["compare-gpt-oss-120b"])
-    resp = await _post(client, "/v1/chat/completions", _chat("Explain this.", model="compare-gpt-oss-120b"),
+    await routing_on.use(mode="enforce", allow_pinning=True, pinnable_models=["cand-gpt-oss-120b"])
+    resp = await _post(client, "/v1/chat/completions", _chat("Explain this.", model="cand-gpt-oss-120b"),
                        user_headers("pin2.user@meridian.example"))
     assert resp.headers["x-conformance-route-tier"] == "pinned"
     row = await _row(resp.headers["x-conformance-request-id"])
-    assert row.route_tier is None and row.route_alias == "compare-gpt-oss-120b"
+    assert row.route_tier is None and row.route_alias == "cand-gpt-oss-120b"
     assert row.route_cost_usd == pytest.approx((row.input_tokens * 0.15 + row.output_tokens * 0.6) / 1_000_000)
 
 
@@ -310,7 +311,7 @@ async def test_litellm_fallback_is_recorded_and_priced(client, routing_on):
                        user_headers("fallback.user@meridian.example"))
     row = await _row(resp.headers["x-conformance-request-id"])
     assert row.route_tier == "small" and row.route_answered_tier == "medium"
-    assert row.route_cost_usd == pytest.approx((row.input_tokens * 0.075 + row.output_tokens * 0.3) / 1_000_000)
+    assert row.route_cost_usd == pytest.approx((row.input_tokens * 0.15 + row.output_tokens * 0.6) / 1_000_000)
 
 
 async def test_enforced_streaming_chat(client, routing_on):
@@ -392,14 +393,18 @@ async def test_a_broken_tier_file_disables_routing_without_failing_requests(clie
 
 def test_tier_files_parse():
     from app.routing.tiers import load_tiers
-    for path in (SIM_TIERS, LIVE_TIERS):
+    for path in (SIM_TIERS, LIVE_TIERS, BEDROCK_TIERS):
         tiers = load_tiers(path)
         assert set(tiers.tiers) == {"small", "medium", "large", "local"}
         assert tiers.tier("local").role == "residency" and len(tiers.digest) == 64
-        assert tiers.group("compare-gpt-oss-120b").tier is None
+        candidates = [g for g in tiers.groups.values() if g.alias.startswith("cand-")]
+        assert candidates and all(g.tier is None for g in candidates)
     live = load_tiers(LIVE_TIERS)
     assert live.tier("large").price_confirmed and not live.tier("small").price_confirmed
-    assert live.tier("medium").cost(1_000_000, 1_000_000) == pytest.approx(0.375)
+    assert live.tier("medium").cost(1_000_000, 1_000_000) == pytest.approx(0.60)
+    bedrock = load_tiers(BEDROCK_TIERS)
+    assert bedrock.tier("large").cost(1_000_000, 1_000_000) == pytest.approx(13.2)
+    assert {g.alias for g in bedrock.groups.values()} >= {"cand-haiku-5-5-low", "cand-sonnet-5-5-high"}
 
 
 @pytest.mark.parametrize("doc, message", [

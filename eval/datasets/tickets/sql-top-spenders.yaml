@@ -1,0 +1,57 @@
+id: sql-top-spenders
+title: Top customers by card spending (SQL)
+category: sql
+difficulty: medium
+language: sql
+prompt:
+  en: |
+    SQLite tables: customers(id INTEGER PRIMARY KEY, name TEXT), accounts(id INTEGER PRIMARY KEY,
+    customer_id INTEGER) and transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT
+    "YYYY-MM-DD", amount INTEGER, kind TEXT). Write one SELECT query for the three customers with the
+    highest card spending in 2026: the sum of -amount over transactions with kind 'card' and a negative
+    amount, booked in 2026, across all their accounts. Columns: customer_id, name, spent. Order by spent
+    descending, then customer_id. Return at most 3 rows.
+  hu: |
+    SQLite táblák: customers(id INTEGER PRIMARY KEY, name TEXT), accounts(id INTEGER PRIMARY KEY,
+    customer_id INTEGER) és transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT
+    "YYYY-MM-DD", amount INTEGER, kind TEXT). Írj egyetlen SELECT lekérdezést arra a három ügyfélre,
+    akiknek a legnagyobb volt a kártyás költése 2026-ban: a -amount összege azokon a 'card' kind értékű,
+    negatív összegű, 2026-ban könyvelt tranzakciókon, az ügyfél összes számláján. Oszlopok:
+    customer_id, name, spent. Rendezés spent szerint csökkenően, majd customer_id szerint. Legfeljebb
+    3 sort adj vissza.
+reference: |
+  SELECT c.id AS customer_id, c.name, SUM(-t.amount) AS spent
+  FROM customers c
+  JOIN accounts a ON a.customer_id = c.id
+  JOIN transactions t ON t.account_id = a.id
+  WHERE t.kind = 'card' AND t.amount < 0 AND t.booked_at >= '2026-01-01' AND t.booked_at < '2027-01-01'
+  GROUP BY c.id, c.name
+  ORDER BY spent DESC, c.id
+  LIMIT 3;
+tests: |
+  import sqlite3
+
+  SQL = open("solution.sql", encoding="utf-8").read()
+
+
+  def db():
+      conn = sqlite3.connect(":memory:")
+      conn.executescript("""
+          CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);
+          CREATE TABLE accounts (id INTEGER PRIMARY KEY, customer_id INTEGER);
+          CREATE TABLE transactions (id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT, amount INTEGER, kind TEXT);
+      """)
+      conn.executemany("INSERT INTO customers VALUES (?, ?)", [(1, "Anna"), (2, "Béla"), (3, "Csilla"), (4, "Dénes")])
+      conn.executemany("INSERT INTO accounts VALUES (?, ?)", [(10, 1), (11, 1), (20, 2), (30, 3), (40, 4)])
+      conn.executemany("INSERT INTO transactions VALUES (?, ?, ?, ?, ?)", [
+          (1, 10, "2026-03-01", -500, "card"), (2, 11, "2026-04-01", -700, "card"),
+          (3, 20, "2026-05-01", -1200, "card"), (4, 30, "2026-06-01", -1200, "card"),
+          (5, 40, "2025-12-31", -9000, "card"), (6, 40, "2026-01-01", -100, "card"),
+          (7, 30, "2026-07-01", -5000, "transfer"), (8, 20, "2026-08-01", 3000, "card"),
+          (9, 10, "2027-01-01", -9000, "card")])
+      return conn
+
+
+  def test_top_three():
+      rows = db().execute(SQL).fetchall()
+      assert rows == [(1, "Anna", 1200), (2, "Béla", 1200), (3, "Csilla", 1200)]

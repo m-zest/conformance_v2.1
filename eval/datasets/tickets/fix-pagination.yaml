@@ -1,0 +1,54 @@
+id: fix-pagination
+title: Fix the transaction list pagination
+category: bugfix
+difficulty: easy
+entry_point: paginate
+prompt:
+  en: |
+    Customers report that the transaction list shows one transaction twice: the last item of a page
+    appears again at the top of the next page. Pages are numbered from 1. Fix `paginate` so that page
+    `page` of size `size` returns exactly the items of that page, an empty list after the last page,
+    and raises ValueError for page < 1 or size < 1. Return the complete corrected function.
+  hu: |
+    Az ügyfelek azt jelzik, hogy a tranzakciólista egy tételt kétszer mutat: az oldal utolsó tétele a
+    következő oldal tetején is megjelenik. Az oldalak számozása 1-től indul. Javítsd ki a `paginate`
+    függvényt úgy, hogy a `size` méretű `page`-edik oldal pontosan az adott oldal tételeit adja vissza,
+    az utolsó oldal után üres listát, és page < 1 vagy size < 1 esetén ValueError kivételt dobjon. A
+    teljes, javított függvényt add vissza.
+starter: |
+  def paginate(items, page, size):
+      start = (page - 1) * size
+      return items[start:start + size + 1]
+reference: |
+  def paginate(items, page, size):
+      if page < 1 or size < 1:
+          raise ValueError("page and size start at 1")
+      start = (page - 1) * size
+      return items[start:start + size]
+tests: |
+  from solution import paginate
+
+  ITEMS = list(range(1, 11))
+
+
+  def test_pages_do_not_overlap():
+      assert paginate(ITEMS, 1, 3) == [1, 2, 3]
+      assert paginate(ITEMS, 2, 3) == [4, 5, 6]
+      assert paginate(ITEMS, 4, 3) == [10]
+      assert paginate(ITEMS, 5, 3) == []
+
+
+  def test_all_items_once():
+      seen = []
+      for page in range(1, 5):
+          seen += paginate(ITEMS, page, 3)
+      assert seen == ITEMS
+
+
+  def test_invalid():
+      for page, size in ((0, 3), (1, 0), (-1, 5)):
+          try:
+              paginate(ITEMS, page, size)
+          except ValueError:
+              continue
+          raise AssertionError((page, size))

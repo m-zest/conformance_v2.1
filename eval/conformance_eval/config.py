@@ -1,0 +1,129 @@
+"""Evaluation settings: config/eval.yaml plus environment variables set by docker-compose.routing.yml."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+LADDER_STEPS = ("small", "medium", "large")
+
+
+class ConfigError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class SuiteConfig:
+    name: str
+    size: int | None  # None means every task
+    pilot: int
+    options: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def source(self) -> dict[str, str] | None:
+        source = self.options.get("source")
+        return source if isinstance(source, dict) else None
+
+
+@dataclass(frozen=True)
+class EvalConfig:
+    seed: int
+    samples: int
+    pass_threshold: float
+    max_tokens: int
+    request_timeout: float
+    concurrency_per_group: int
+    sandbox_parallel: int
+    candidates: tuple[str, ...]
+    ladder: dict[str, str]
+    splits: dict[str, float]
+    suites: dict[str, SuiteConfig]
+    root: Path = ROOT
+    litellm_url: str = "http://litellm:4000"
+    litellm_key: str = ""
+    sandbox_url: str = "http://sandbox:8080"
+    sandbox_token: str = ""
+    tiers_file: str = "/etc/litellm/config.yaml"
+    tiers_name: str = ""
+    raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    @property
+    def datasets_dir(self) -> Path:
+        return self.root / "datasets"
+
+    @property
+    def cache_dir(self) -> Path:
+        return self.root / "cache"
+
+    @property
+    def reports_dir(self) -> Path:
+        return self.root / "reports"
+
+    @property
+    def digest(self) -> str:
+        return hashlib.sha256(json.dumps(self.raw, sort_keys=True).encode()).hexdigest()[:16]
+
+    @property
+    def source(self) -> str:
+        """simulator for the simulator tiers, otherwise the name of the tier configuration."""
+        name = self.tiers_name or Path(self.tiers_file).name
+        return "simulator" if "simulator" in name else name.removesuffix(".yaml").replace("config.", "") or "live"
+
+
+def load(path: Path | None = None, root: Path | None = None) -> EvalConfig:
+    base = root or ROOT
+    file = path or base / "config" / "eval.yaml"
+    try:
+        raw = yaml.safe_load(file.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ConfigError(f"cannot read {file}: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{file} must be a mapping")
+    candidates = tuple(raw.get("candidates") or ())
+    ladder = dict(raw.get("ladder") or {})
+    if set(ladder) != set(LADDER_STEPS):
+        raise ConfigError("ladder needs exactly small, medium and large")
+    missing = [g for g in ladder.values() if g not in candidates]
+    if missing:
+        raise ConfigError(f"ladder groups must be candidates: {', '.join(missing)}")
+    splits = {k: float(v) for k, v in (raw.get("splits") or {}).items()}
+    if set(splits) != {"train", "calibration", "test"} or abs(sum(splits.values()) - 1) > 1e-6:
+        raise ConfigError("splits needs train, calibration and test shares that add up to 1")
+    suites = {}
+    for name, opts in (raw.get("suites") or {}).items():
+        opts = dict(opts or {})
+        size = opts.pop("size", "all")
+        suites[name] = SuiteConfig(
+            name=name, size=None if size == "all" else int(size), pilot=int(opts.pop("pilot", 30)), options=opts
+        )
+    samples = int(raw.get("samples", 3))
+    if samples < 1:
+        raise ConfigError("samples must be at least 1")
+    return EvalConfig(
+        seed=int(raw.get("seed", 2026)),
+        samples=samples,
+        pass_threshold=float(raw.get("pass_threshold", 0.66)),
+        max_tokens=int(raw.get("max_tokens", 16000)),
+        request_timeout=float(raw.get("request_timeout_seconds", 600)),
+        concurrency_per_group=int(raw.get("concurrency_per_group", 6)),
+        sandbox_parallel=int(raw.get("sandbox_parallel", 4)),
+        candidates=candidates,
+        ladder=ladder,
+        splits=splits,
+        suites=suites,
+        root=base,
+        litellm_url=os.getenv("LITELLM_URL", "http://litellm:4000").rstrip("/"),
+        litellm_key=os.getenv("LITELLM_MASTER_KEY", ""),
+        sandbox_url=os.getenv("SANDBOX_URL", "http://sandbox:8080").rstrip("/"),
+        sandbox_token=os.getenv("SANDBOX_TOKEN", ""),
+        tiers_file=os.getenv("EVAL_TIERS_FILE", "/etc/litellm/config.yaml"),
+        tiers_name=os.getenv("EVAL_TIERS_NAME", ""),
+        raw=raw,
+    )

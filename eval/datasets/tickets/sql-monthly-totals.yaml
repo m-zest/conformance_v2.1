@@ -1,0 +1,43 @@
+id: sql-monthly-totals
+title: Monthly turnover per account (SQL)
+category: sql
+difficulty: easy
+language: sql
+prompt:
+  en: |
+    SQLite table: transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT
+    "YYYY-MM-DD", amount INTEGER, status TEXT). Write one SELECT query that returns, for every account
+    and calendar month, the sum of the amounts of transactions whose status is not 'reversed'. Columns:
+    account_id, month (text "YYYY-MM"), total. Order by account_id, then month.
+  hu: |
+    SQLite tábla: transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT
+    "YYYY-MM-DD", amount INTEGER, status TEXT). Írj egyetlen SELECT lekérdezést, amely minden számlára
+    és naptári hónapra visszaadja azoknak a tranzakcióknak az összegét, amelyek státusza nem
+    'reversed'. Oszlopok: account_id, month ("YYYY-MM" szöveg), total. Rendezés account_id, majd month
+    szerint.
+reference: |
+  SELECT account_id, substr(booked_at, 1, 7) AS month, SUM(amount) AS total
+  FROM transactions
+  WHERE status <> 'reversed'
+  GROUP BY account_id, month
+  ORDER BY account_id, month;
+tests: |
+  import sqlite3
+
+  SQL = open("solution.sql", encoding="utf-8").read()
+
+
+  def db():
+      conn = sqlite3.connect(":memory:")
+      conn.execute("CREATE TABLE transactions (id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT, "
+                   "amount INTEGER, status TEXT)")
+      conn.executemany("INSERT INTO transactions VALUES (?, ?, ?, ?, ?)", [
+          (1, 2, "2026-10-31", 500, "booked"), (2, 1, "2026-10-01", -200, "booked"),
+          (3, 1, "2026-10-15", 1000, "booked"), (4, 1, "2026-11-02", 70, "booked"),
+          (5, 1, "2026-11-03", 9999, "reversed"), (6, 2, "2026-11-30", -50, "booked")])
+      return conn
+
+
+  def test_monthly_totals():
+      rows = db().execute(SQL).fetchall()
+      assert rows == [(1, "2026-10", 800), (1, "2026-11", 70), (2, "2026-10", 500), (2, "2026-11", -50)]

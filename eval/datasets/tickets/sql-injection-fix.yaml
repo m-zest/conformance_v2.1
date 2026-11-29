@@ -1,0 +1,60 @@
+id: sql-injection-fix
+title: Fix the SQL injection in customer search
+category: security
+difficulty: medium
+entry_point: find_customers
+prompt:
+  en: |
+    The penetration test found an SQL injection in the customer search of our back office. Fix
+    `find_customers(conn, name_prefix)` (conn is a sqlite3 connection) so user input can never change
+    the query. It must still return (id, name) rows of customers whose name starts with the given
+    prefix, ordered by id, and a prefix containing % or _ must match those characters literally.
+    Return the complete corrected function.
+  hu: |
+    A behatolásteszt SQL-injekciót talált a back office ügyfélkeresőjében. Javítsd ki a
+    `find_customers(conn, name_prefix)` függvényt (a conn egy sqlite3 kapcsolat) úgy, hogy a
+    felhasználói bemenet soha ne változtathassa meg a lekérdezést. Továbbra is azoknak az ügyfeleknek
+    az (id, name) sorait adja vissza id szerint rendezve, akiknek a neve a megadott előtaggal kezdődik,
+    és a % vagy _ karaktert tartalmazó előtag ezeket a karaktereket szó szerint illessze. A teljes,
+    javított függvényt add vissza.
+starter: |
+  def find_customers(conn, name_prefix):
+      query = f"SELECT id, name FROM customers WHERE name LIKE '{name_prefix}%' ORDER BY id"
+      return conn.execute(query).fetchall()
+reference: |
+  def find_customers(conn, name_prefix):
+      escaped = name_prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+      return conn.execute(
+          "SELECT id, name FROM customers WHERE name LIKE ? ESCAPE '\\' ORDER BY id", (escaped + "%",)
+      ).fetchall()
+tests: |
+  import sqlite3
+
+  from solution import find_customers
+
+
+  def db():
+      conn = sqlite3.connect(":memory:")
+      conn.execute("CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, secret TEXT)")
+      conn.executemany("INSERT INTO customers (id, name, secret) VALUES (?, ?, ?)", [
+          (1, "Kovács Anna", "s1"), (2, "Kovács Béla", "s2"), (3, "Nagy Éva", "s3"),
+          (4, "100% Kft", "s4"), (5, "1000 Bt", "s5"), (6, "O'Brien Ltd", "s6"), (7, "a_b Zrt", "s7"),
+          (8, "axb Zrt", "s8")])
+      return conn
+
+
+  def test_normal_search():
+      assert find_customers(db(), "Kovács") == [(1, "Kovács Anna"), (2, "Kovács Béla")]
+      assert find_customers(db(), "O'Brien") == [(6, "O'Brien Ltd")]
+
+
+  def test_injection_returns_nothing():
+      conn = db()
+      assert find_customers(conn, "x' OR '1'='1") == []
+      assert find_customers(conn, "' UNION SELECT id, secret FROM customers --") == []
+
+
+  def test_wildcards_are_literal():
+      conn = db()
+      assert find_customers(conn, "100%") == [(4, "100% Kft")]
+      assert find_customers(conn, "a_b") == [(7, "a_b Zrt")]

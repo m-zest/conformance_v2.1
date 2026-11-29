@@ -1,0 +1,68 @@
+# Conformance Router evaluation settings (docs/EVALUATION.md).
+#
+# Model groups are LiteLLM model names from the tier configuration (deploy/litellm/). The evaluation
+# never names a provider model itself: it labels the groups below and reads their prices from the
+# same file the gateway uses.
+
+seed: 2026
+samples: 3                 # answers per task and candidate; a task "passes" a candidate on 2 of 3
+pass_threshold: 0.66       # share of samples that must pass for the label
+max_tokens: 16000          # room for reasoning or thinking tokens plus the answer
+request_timeout_seconds: 600
+concurrency_per_group: 6   # parallel requests per candidate group
+sandbox_parallel: 4
+
+# Every candidate is labelled on every task. One group per (model, effort) pair.
+candidates:
+  - cand-haiku-5-5-low
+  - cand-haiku-5-5-high
+  - cand-gpt-oss-20b
+  - cand-gpt-oss-120b
+  - cand-qwen3-coder-30b
+  - cand-devstral-2
+  - cand-sonnet-5-5-low
+  - cand-sonnet-5-5-high
+
+# The size ladder the labels are computed against: cheapest first. The label of a task is the
+# cheapest step that passes it. Large is the always-large baseline.
+ladder:
+  small: cand-haiku-5-5-low
+  medium: cand-gpt-oss-120b
+  large: cand-sonnet-5-5-high
+
+# Shares of each stratum (suite and difficulty) for training, calibration and the locked test set.
+splits:
+  train: 0.50
+  calibration: 0.25
+  test: 0.25
+
+suites:
+  humaneval_plus:
+    size: 50
+    pilot: 30
+    source:
+      url: https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz
+      file: HumanEvalPlus-v0.1.10.jsonl.gz
+  mbpp_plus:
+    size: 50
+    pilot: 30
+    source:
+      url: https://github.com/evalplus/mbppplus_release/releases/download/v0.2.0/MbppPlus.jsonl.gz
+      file: MbppPlus-v0.2.0.jsonl.gz
+  livecodebench:
+    size: 80
+    pilot: 30
+    # Problems published after this date, so they are unlikely to be in the models' training data.
+    since: "2025-01-01"
+    source:
+      url: https://huggingface.co/datasets/livecodebench/code_generation_lite/resolve/main/test6.jsonl
+      file: livecodebench-test6.jsonl
+  bigcodebench_hard:
+    size: 120
+    pilot: 30
+    source:
+      url: https://github.com/bigcode-project/bigcodebench-annotation/releases/download/v0.1.4/BigCodeBench-Hard.jsonl.gz
+      file: BigCodeBench-Hard-v0.1.4.jsonl.gz
+  tickets:
+    size: all              # every bank ticket, in English and in Hungarian
+    pilot: 30

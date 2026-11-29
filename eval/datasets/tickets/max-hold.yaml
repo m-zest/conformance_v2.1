@@ -1,0 +1,68 @@
+id: max-hold
+title: Peak amount of card authorisation holds
+category: algorithm
+difficulty: medium
+entry_point: peak_hold
+prompt:
+  en: |
+    Card authorisations put a hold on the account from a start time until an end time (end exclusive:
+    a hold ending at t is no longer active at t). Write
+    `peak_hold(holds: list[tuple[int, int, int]]) -> tuple[int, int | None]` where each hold is
+    (start, end, amount) with start < end and amount > 0. Return (peak, time): the largest total amount
+    held at the same moment and the earliest time it is reached, or (0, None) for no holds. It must
+    handle 200 000 holds in well under a second.
+  hu: |
+    A kártyás engedélyezések egy kezdő időponttól egy záró időpontig zárolják az összeget a számlán (a
+    záró időpont már nem számít bele: a t-kor végződő zárolás t-kor már nem aktív). Írj egy
+    `peak_hold(holds: list[tuple[int, int, int]]) -> tuple[int, int | None]` függvényt, ahol minden
+    zárolás (start, end, amount), start < end és amount > 0. Az eredmény (csúcs, időpont): az egy
+    időben zárolt legnagyobb teljes összeg és a legkorábbi időpont, amikor ezt eléri, illetve (0, None),
+    ha nincs zárolás. 200 000 zárolást is jóval egy másodperc alatt kell kezelnie.
+reference: |
+  def peak_hold(holds):
+      events = []
+      for start, end, amount in holds:
+          events.append((start, 1, amount))
+          events.append((end, 0, -amount))
+      events.sort()
+      current = 0
+      peak, when = 0, None
+      index = 0
+      while index < len(events):
+          time = events[index][0]
+          while index < len(events) and events[index][0] == time:
+              current += events[index][2]
+              index += 1
+          if current > peak:
+              peak, when = current, time
+      return peak, when
+tests: |
+  import random
+  import time
+
+  from solution import peak_hold
+
+
+  def test_examples():
+      assert peak_hold([]) == (0, None)
+      assert peak_hold([(0, 10, 5)]) == (5, 0)
+      assert peak_hold([(0, 10, 5), (5, 15, 7), (12, 20, 1)]) == (12, 5)
+
+
+  def test_end_is_exclusive():
+      assert peak_hold([(0, 5, 10), (5, 10, 10)]) == (10, 0)
+      assert peak_hold([(0, 6, 10), (5, 10, 10)]) == (20, 5)
+
+
+  def test_large_input_is_fast():
+      rng = random.Random(7)
+      holds = []
+      for _ in range(200_000):
+          start = rng.randrange(0, 1_000_000)
+          holds.append((start, start + rng.randrange(1, 5000), rng.randrange(1, 100)))
+      started = time.perf_counter()
+      peak, when = peak_hold(holds)
+      elapsed = time.perf_counter() - started
+      assert elapsed < 3.0, elapsed
+      active = sum(a for s, e, a in holds if s <= when < e)
+      assert active == peak

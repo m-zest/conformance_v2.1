@@ -1,17 +1,14 @@
 # Conformance routing tiers, simulator version.
 #
-# The four tiers point at the bundled simulator, so the routing stack and the demo run without
-# any API key. The simulator echoes the request; it measures nothing about model quality.
-# Evaluation reports made against it carry "source": "simulator".
+# Every tier and every candidate points at the bundled simulator, so the routing stack, the demo and
+# the evaluation pipeline run without any API key or cloud account. The simulator echoes the request;
+# it measures nothing about model quality. Evaluation reports made against it carry
+# "source": "simulator" and a banner.
 #
-# Prices are the same as in config.yaml, so cost and saving figures are computed the same way.
-# The gateway reads this file for the tier list and the prices (ROUTING_TIERS_FILE).
+# Group names and prices are copied from config.bedrock.yaml, so cost figures are computed the same
+# way. The gateway reads this file for the tier list and the prices (ROUTING_TIERS_FILE).
 #
-# conformance_* keys in model_info are read by the gateway and ignored by LiteLLM:
-#   conformance_tier             small | medium | large | local. Groups without it are not tiers.
-#   conformance_role             quality (a size step) or residency (on-premises, never escalated to cloud)
-#   conformance_price_source     where the price was taken from
-#   conformance_price_confirmed  true only after the price was checked on the provider's own page
+# conformance_* keys in model_info are read by the gateway and the evaluation, and ignored by LiteLLM.
 
 model_list:
   - model_name: tier-small
@@ -20,11 +17,12 @@ model_list:
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.00000005
-      output_cost_per_token: 0.00000008
+      input_cost_per_token: 0.00000011
+      output_cost_per_token: 0.00000055
+      cache_read_input_token_cost: 0.000000011
       conformance_tier: small
       conformance_role: quality
-      conformance_price_source: copy of config.yaml
+      conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
   - model_name: tier-medium
@@ -33,11 +31,11 @@ model_list:
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.000000075
-      output_cost_per_token: 0.0000003
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
       conformance_tier: medium
       conformance_role: quality
-      conformance_price_source: copy of config.yaml
+      conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
   - model_name: tier-large
@@ -46,13 +44,12 @@ model_list:
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.000002
-      output_cost_per_token: 0.00001
-      cache_read_input_token_cost: 0.0000001
-      cache_creation_input_token_cost: 0.0000025
+      input_cost_per_token: 0.0000022
+      output_cost_per_token: 0.000011
+      cache_read_input_token_cost: 0.00000011
       conformance_tier: large
       conformance_role: quality
-      conformance_price_source: copy of config.yaml
+      conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
   - model_name: tier-local
@@ -68,16 +65,96 @@ model_list:
       conformance_price_source: runs on this server
       conformance_price_confirmed: true
 
-  # Evaluation only: an extra comparison strategy, not a routing tier.
-  - model_name: compare-gpt-oss-120b
+  - model_name: cand-haiku-5-5-low
     litellm_params:
-      model: openai/sim-compare-gpt-oss-120b
+      model: openai/sim-cand-haiku-5-5-low
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.00000011
+      output_cost_per_token: 0.00000055
+      cache_read_input_token_cost: 0.000000011
+      conformance_price_source: copy of config.bedrock.yaml
+      conformance_price_confirmed: false
+
+  - model_name: cand-haiku-5-5-high
+    litellm_params:
+      model: openai/sim-cand-haiku-5-5-high
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.00000011
+      output_cost_per_token: 0.00000055
+      cache_read_input_token_cost: 0.000000011
+      conformance_price_source: copy of config.bedrock.yaml
+      conformance_price_confirmed: false
+
+  - model_name: cand-gpt-oss-20b
+    litellm_params:
+      model: openai/sim-cand-gpt-oss-20b
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.00000007
+      output_cost_per_token: 0.0000003
+      conformance_price_source: copy of config.bedrock.yaml
+      conformance_price_confirmed: false
+
+  - model_name: cand-gpt-oss-120b
+    litellm_params:
+      model: openai/sim-cand-gpt-oss-120b
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
       input_cost_per_token: 0.00000015
       output_cost_per_token: 0.0000006
-      conformance_price_source: copy of config.yaml
+      conformance_price_source: copy of config.bedrock.yaml
+      conformance_price_confirmed: false
+
+  - model_name: cand-qwen3-coder-30b
+    litellm_params:
+      model: openai/sim-cand-qwen3-coder-30b
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
+      conformance_price_source: copy of config.bedrock.yaml
+      conformance_price_confirmed: false
+
+  - model_name: cand-devstral-2
+    litellm_params:
+      model: openai/sim-cand-devstral-2
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.0000004
+      output_cost_per_token: 0.000002
+      conformance_price_source: copy of config.bedrock.yaml
+      conformance_price_confirmed: false
+
+  - model_name: cand-sonnet-5-5-low
+    litellm_params:
+      model: openai/sim-cand-sonnet-5-5-low
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.0000022
+      output_cost_per_token: 0.000011
+      cache_read_input_token_cost: 0.00000011
+      conformance_price_source: copy of config.bedrock.yaml
+      conformance_price_confirmed: false
+
+  - model_name: cand-sonnet-5-5-high
+    litellm_params:
+      model: openai/sim-cand-sonnet-5-5-high
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.0000022
+      output_cost_per_token: 0.000011
+      cache_read_input_token_cost: 0.00000011
+      conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
 litellm_settings:
@@ -86,7 +163,7 @@ litellm_settings:
   num_retries: 0
 
 router_settings:
-  # Availability fallbacks (rate limits, outages). The local tier has none: it never goes to the cloud.
+  # Availability fallbacks for the gateway's tiers only. The local tier has none: it never goes to the cloud.
   fallbacks:
     - tier-small: [tier-medium]
     - tier-medium: [tier-large]

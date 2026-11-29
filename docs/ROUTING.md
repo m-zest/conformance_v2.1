@@ -1,6 +1,6 @@
 # Routing (design)
 
-Status: **phases 1 and 2 done.** The design was reviewed and approved with the changes recorded in section 12. Phase 2 put LiteLLM in the stack, added the routing block to policies, the route columns to records and the hook in the proxy. The router decides by its hard rules only: until the classifier of phase 4 is installed, every request that no hard rule decides goes to the large tier with reason `fallback`. No evaluation has been run yet, so this document contains no measured results.
+Status: **phases 1 and 2 done, phase 3 built.** The design was reviewed and approved with the changes recorded in section 12. Phase 2 put LiteLLM in the stack, added the routing block to policies, the route columns to records and the hook in the proxy. Phase 3 added the evaluation harness, the test sandbox and the tiers on Amazon Bedrock ([EVALUATION.md](EVALUATION.md)); its pilot runs on the server. The router decides by its hard rules only: until the classifier of phase 4 is installed, every request that no hard rule decides goes to the large tier with reason `fallback`. No evaluation against real models has been run yet, so this document contains no measured results.
 
 Conformance Router sends each AI coding request to the smallest model that can solve it, through a LiteLLM gateway, and measures that the quality stays close to always using the largest model while tokens, cost and latency drop. It is built for Topic 1 of the OTP Bank IT Hackathon 2026 and as an optional feature of Conformance.
 
@@ -10,7 +10,7 @@ Every part of this design serves one of the jury criteria, in this order:
 
 | # | Criterion | What serves it |
 |---|---|---|
-| 1 | Routing accuracy (accuracy, F1, ROC-AUC against ground truth) | Ground-truth labels from real test runs (section 8.2), a calibrated classifier (5.2), evaluation on a held-out test split |
+| 1 | Routing accuracy (accuracy, F1, ROC-AUC against ground truth) | Ground-truth labels from real test runs ([EVALUATION.md](EVALUATION.md)), a calibrated classifier (5.2), evaluation on a held-out test split |
 | 2 | Reproducibility | Cached raw responses keyed by model and prompt, fixed seeds and splits, versioned model artifact with a config hash, `make eval` re-runs from the cache with identical decisions |
 | 3 | Solution quality (pass rate on unit tests) | The threshold τ (5.3) and the cascade that verifies and escalates (6) |
 | 4 | Resource efficiency (tokens, cost, latency, compute) | Cheapest tier that is likely to pass, under 10 ms routing overhead, local tier for sensitive requests |
@@ -55,7 +55,7 @@ flowchart LR
 
     subgraph EV["Evaluation (offline)"]
         direction TB
-        DS["Datasets<br/>HumanEval+, MBPP+,<br/>LiveCodeBench, tickets"] --> LB["Labelling<br/>every tier, k=3, cached"]
+        DS["Datasets<br/>HumanEval+, MBPP+, LiveCodeBench,<br/>BigCodeBench, bank tickets"] --> LB["Labelling<br/>every candidate, k=3, cached"]
         LB --> TR["Train, calibrate,<br/>version the model"]
         LB --> RP["Strategies and reports<br/>results.json, charts"]
     end
@@ -105,8 +105,8 @@ This mirrors the existing monitor and enforce modes, and the console uses the sa
 | `routing/classifier.py` | Loads a versioned model artifact and returns calibrated P(success) per tier. No pickle at runtime (5.2) | 4 |
 | `routing/models/` | Versioned classifier artifacts (`router-<version>.json`) with the training config hash | 4 |
 | `routing/cascade.py` | Verify and escalate for non-streaming requests with tests (6). Calls the sandbox, never executes code itself | 5 |
-| `sandbox/` (service) | Runs code against tests in an isolated container (6.2) | 5 |
-| `eval/` | Datasets, labelling, training, strategies, metrics, reports (8) | 3 |
+| `sandbox/` (service) | Runs code against tests in an isolated container (6.2), and scans it with Bandit | 3, done (used by the cascade in 5) |
+| `eval/` | Datasets, labelling, strategies, metrics, reports (8, [EVALUATION.md](EVALUATION.md)); training in phase 4 | 3, done |
 
 ### 4.1 Policy routing block
 
@@ -149,9 +149,9 @@ Compose variables, in `.env` (`scripts/setup-routing.sh` writes them):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ROUTING_TIERS_CONFIG` | `config.simulator.yaml` | LiteLLM configuration in `deploy/litellm/`: the simulator tiers or `config.yaml` with the real models |
-| `ROUTING_GROQ_API_KEY` | empty | Small and medium tiers, and the gpt-oss-120b comparison. Only the `litellm` container gets it |
-| `ROUTING_LARGE_API_KEY` | empty | Large tier. Only the `litellm` container gets it |
+| `ROUTING_TIERS_CONFIG` | `config.simulator.yaml` | LiteLLM configuration in `deploy/litellm/`: `config.simulator.yaml`, `config.bedrock.yaml` (recommended) or `config.yaml` (Groq and Anthropic) |
+| `AWS_REGION_NAME` | `eu-central-1` | Bedrock region. Credentials come from the EC2 instance role, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or a Bedrock API key in `AWS_BEARER_TOKEN_BEDROCK`. Only the `litellm` container gets them |
+| `ROUTING_GROQ_API_KEY`, `ROUTING_ANTHROPIC_API_KEY` | empty | Keys for `config.yaml`. Only the `litellm` container gets them |
 | `LITELLM_MASTER_KEY` | a local-only value | Random value written by the setup script |
 | `ROUTING_LOCAL_MODEL` | `qwen2.5-coder:1.5b` | Model pulled into Ollama for the residency tier (profile `local-tier`) |
 
@@ -161,35 +161,43 @@ The gateway never sees the provider keys: it holds only the LiteLLM key.
 
 LiteLLM 1.109.1 (released 12 November 2026, MIT licence), installed from PyPI into `deploy/litellm/Dockerfile`: non-root, read-only root file system, all capabilities dropped, a health check on `/health/liveliness`, the admin UI and the remote price map switched off. It has no published port: only the gateway reaches it, on the compose network.
 
-`deploy/litellm/config.yaml` defines one model group per tier. These are the tiers agreed in the design review:
+Three tier files, chosen with `ROUTING_TIERS_CONFIG`. Each has two kinds of groups: `tier-*` groups, which the gateway routes to, and `cand-*` groups, one per model and effort level, which the evaluation labels ([EVALUATION.md](EVALUATION.md)). The tier mapping is a starting point that is set from the evaluation.
 
-| Group | Tier | Model | Role |
-|---|---|---|---|
-| `tier-small` | small | `groq/llama-3.1-8b-instant` | Quality step |
-| `tier-medium` | medium | `groq/openai/gpt-oss-20b` | Quality step |
-| `tier-large` | large | `anthropic/claude-sonnet-5-5` through Anthropic's API. An OpenAI model can take its place (commented block in the file) | Quality step and the baseline |
-| `tier-local` | local | `ollama_chat/qwen2.5-coder:1.5b` in Ollama on the server | **Residency tier, not a quality tier.** Chosen only by the data residency rule, never as a size step, no cloud fallback |
-| `compare-gpt-oss-120b` | none | `groq/openai/gpt-oss-120b` | Evaluation only: an extra comparison strategy, not a tier |
+**`config.bedrock.yaml` (recommended).** Every cloud model runs on Amazon Bedrock in the EU, in the bank's own AWS account. There are no model API keys: LiteLLM signs requests with AWS credentials. Claude models use the `eu.` inference profiles, which keep processing inside EU regions.
 
-Availability fallbacks (rate limits, outages) are `tier-small → tier-medium → tier-large`. The cascade handles quality. A request that LiteLLM moved to another group is recorded with the tier that actually answered (`route_answered_tier`, from LiteLLM's `x-litellm-model-group` response header) and priced at that tier. The evaluation calls each tier with fallbacks disabled, so a label always names the model that answered.
+| Group | Model | Role |
+|---|---|---|
+| `tier-small` | Claude Haiku 5.5, effort low | Quality step |
+| `tier-medium` | gpt-oss-120b, effort medium | Quality step |
+| `tier-large` | Claude Sonnet 5.5, effort high | Quality step and the baseline |
+| `tier-local` | `qwen2.5-coder:1.5b` in Ollama on the server | **Residency tier, not a quality tier.** Chosen only by the data residency rule, never as a size step, no cloud fallback |
+| `cand-*` | Haiku 5.5 low and high, gpt-oss-20b and 120b, Qwen3-Coder 30B, Devstral 2, Sonnet 5.5 low and high | Evaluation candidates |
 
-`deploy/litellm/config.simulator.yaml` maps the four tiers and the comparison group to a second simulator (`tier-simulator`), so the stack runs without any API key. It uses the same prices as `config.yaml`.
+**`config.yaml`.** Groq and Anthropic APIs with their own keys, for installations without AWS. Groq's `llama-3.1-8b-instant` is no longer offered to self-serve accounts (it is absent from the LiteLLM 1.109.1 price table as well), so the small tier there is gpt-oss-20b. Groq offers no EU data residency for self-serve accounts.
 
-**Prices.** USD per million tokens, from `model_info` in `config.yaml`. The gateway, LiteLLM and the evaluation all read them from that file.
+**`config.simulator.yaml`.** Every group points at a second simulator (`tier-simulator`), so the stack and the evaluation pipeline run without an account. It copies the group names and prices of `config.bedrock.yaml`.
+
+Availability fallbacks (rate limits, outages) are `tier-small → tier-medium → tier-large`. The cascade handles quality. A request that LiteLLM moved to another group is recorded with the tier that actually answered (`route_answered_tier`, from LiteLLM's `x-litellm-model-group` response header) and priced at that tier. Candidates have no fallbacks, so an evaluation label always names the model that answered.
+
+**Prices.** USD per million tokens, from `model_info` in the tier file. The gateway, LiteLLM and the evaluation all read them from that file.
 
 | Model | Input | Output | Source | Confirmed on the provider's page |
 |---|---|---|---|---|
-| Claude Sonnet 5.5 | 2.00 | 10.00 | Anthropic pricing page (cache read 0.10, 5-minute cache write 2.50) | Yes |
-| gpt-oss-20b on Groq | 0.075 | 0.30 | LiteLLM 1.109.1 price table | **No** |
-| gpt-oss-120b on Groq | 0.15 | 0.60 | LiteLLM 1.109.1 price table | **No** |
-| llama-3.1-8b-instant on Groq | 0.05 | 0.08 | Published third-party lists; not in the LiteLLM table | **No** |
+| Claude Sonnet 5.5, Anthropic API | 2.00 | 10.00 | Anthropic pricing documentation (cache read 0.10, 5-minute cache write 2.50) | Yes |
+| Claude Haiku 5.5, Anthropic API | 0.10 | 0.50 | Anthropic documentation; prompts over 100,000 tokens cost 0.50 / 2.50 | Yes |
+| Claude Sonnet 5.5, Bedrock EU | 2.20 | 11.00 | LiteLLM 1.109.1 price table: Anthropic list price plus 10% for the EU profile | **No** |
+| Claude Haiku 5.5, Bedrock EU | 0.11 | 0.55 | LiteLLM 1.109.1 price table | **No** |
+| gpt-oss-20b, Bedrock / Groq | 0.07 / 0.075 | 0.30 / 0.30 | LiteLLM 1.109.1 price table | **No** |
+| gpt-oss-120b, Bedrock / Groq | 0.15 / 0.15 | 0.60 / 0.60 | LiteLLM 1.109.1 price table | **No** |
+| Qwen3-Coder 30B, Bedrock | 0.15 | 0.60 | LiteLLM 1.109.1 price table | **No** |
+| Devstral 2, Bedrock | 0.40 | 2.00 | LiteLLM 1.109.1 price table | **No** |
 | qwen2.5-coder:1.5b, local | 0 | 0 | Runs on the server; compute time is reported separately | Not applicable |
 
-The Groq pages (`groq.com`, `console.groq.com`) and `openai.com` are not reachable from the development environment, so the Groq prices could not be checked there. They are marked `conformance_price_confirmed: false` in the file, and the evaluation reports show that flag next to every cost. They are to be checked on Groq's pricing page before the labelling run, and the flag set to true.
+The AWS, Groq and OpenAI pricing pages are not reachable from the development environment. Bedrock prices can differ by region, and some reports quote Frankfurt prices for the open-weight models about 20% above the table. Every unconfirmed price is marked `conformance_price_confirmed: false` in the file, and the evaluation report shows that flag next to every cost. They are to be checked on the Bedrock pricing page for the region in use, and the flag set to true.
 
 **Reasoning and thinking tokens.** Groq reports the reasoning tokens of the gpt-oss models inside `completion_tokens`, and Anthropic reports thinking tokens inside `output_tokens`, so both are billed at the output price in every cost figure. The evaluation also stores the reasoning token count separately.
 
-**Claude Sonnet 5.5 sampling.** The model accepts only its default temperature, top_p and top_k and returns HTTP 400 for others. The large tier drops these parameters (`additional_drop_params`), so the large tier always answers at its default sampling.
+**Claude 5.5 sampling.** Claude Sonnet 5.5 and Haiku 5.5 accept only their default temperature, top_p and top_k and return HTTP 400 for others. Their groups drop these parameters (`additional_drop_params`), and the evaluation runs every model at its default sampling. Effort levels are set per group with `reasoning_effort`, which LiteLLM passes to Bedrock as Claude's effort setting.
 
 **Protocols.** Verified with the simulator tiers: LiteLLM serves `/v1/chat/completions`, `/v1/responses` and `/v1/messages` (Anthropic format, used by Claude Code) for every group, streaming and non-streaming. LiteLLM answers with the group name as `model`; the gateway records the model that answered from the `x-litellm-model-name` header and removes LiteLLM's own `x-litellm-*` headers (they name internal hosts and spend) from the response to the client.
 
@@ -260,12 +268,13 @@ Every attempt is recorded: tier, tokens, cost, test result. Streaming requests a
 
 ### 6.2 Sandbox
 
-A separate container, never the gateway process:
+A separate container, never the gateway process, built in phase 3 (`sandbox/`):
 
 - On an internal Docker network with no route to the internet. Only the gateway and the evaluation runner reach it.
-- Read-only root file system, a small `tmpfs` work directory, non-root user, all capabilities dropped, `no-new-privileges`.
-- Limits per run: CPU time, wall time, memory, number of processes, file size.
-- Python only in the first version (HumanEval+, MBPP+, LiveCodeBench and the tickets are Python).
+- Read-only root file system, `tmpfs` work directories, non-root user, all capabilities dropped, `no-new-privileges`, a process limit and a memory limit for the container.
+- Limits per run: CPU time, wall-clock timeout that kills the whole process group, address space, number of processes, file size, open files, and capped output.
+- Python only in the first version; SQL tasks run in SQLite from Python. The image includes the libraries BigCodeBench tasks need.
+- A Bandit scan of the code, for SecurePass@1 and, in phase 5, a security gate before an answer is accepted.
 
 ## 7. Records, ledger and telemetry
 
@@ -283,46 +292,16 @@ For an enforced route, the record's `model` is the model that answered and `cost
 
 ## 8. Evaluation
 
-The full procedure goes in `docs/EVALUATION.md` in phase 3. In short:
+Built in phase 3; the full procedure is in [EVALUATION.md](EVALUATION.md). In short:
 
-### 8.1 Data
-
-| Set | Tasks | Purpose |
-|---|---|---|
-| HumanEval+ and MBPP+ (EvalPlus, pinned dataset versions with checksums) | about 540 | Primary, strong tests, cheap, reproducible |
-| LiveCodeBench subset, problems released after the models' cutoff dates | to be chosen | Shows the router generalises and does not rely on memorised tasks |
-| OTP-style tickets in `eval/datasets/tickets/` | 40 to 60 | Realistic work: label changes, validation, null pointer fixes, SQL migrations, REST endpoints, race conditions. Each with unit tests |
-
-Train, validation and test splits use a fixed seed and are stratified by source. The test split is never used for training or calibration.
-
-### 8.2 Ground truth
-
-Every tier answers every task, k=3 samples, at temperature 0 where the model accepts it (Claude Sonnet 5.5 answers at its default sampling, see 4.3). Label = the cheapest quality tier that passes all tests on at least 2 of 3 samples, or `none`. The residency tier and the gpt-oss-120b comparison are run as well, for their own rows in the report, but are not label candidates.
-
-**Pilot first.** Before the full run, 30 tasks per dataset are run on every tier and the pass rate per tier is reported. If the tiers do not differ meaningfully on a dataset (for example the small tier passes more than 90% of HumanEval+), the evaluation is weighted toward LiveCodeBench and the OTP-style tickets, and the full run waits for approval.
-
-**No secrets in the cache.** The cache stores request bodies, responses, usage and test results, never request headers. A check (`make eval-check-cache`, also run by `make eval` before it writes) fails if any cached file contains an API key pattern, an `Authorization`, `x-api-key` or `X-Compliance-Token` value, a gateway key (`gw_…`) or the LiteLLM key. Every raw response, its token usage and latency, and every test result are cached under `eval/cache/`, keyed by model, parameters and prompt hash. Labelling is paid for once. The jury can re-run everything from the cache.
-
-### 8.3 Strategies
-
-`always-large` (the baseline), `always-small`, `always-medium`, `always-gpt-oss-120b` (comparison, not a tier), `random` (same tier mix as the router), `keyword-heuristic`, `llm-judge` (a small model rates difficulty 1 to 5; evaluation only), `router`, `router+cascade`, `oracle` (perfect labels, upper bound).
-
-### 8.4 Metrics
-
-| Group | Metrics |
-|---|---|
-| Routing | Accuracy, macro-F1, one-vs-rest ROC-AUC, confusion matrix, calibration curve |
-| Quality | pass@1 on the test split |
-| Efficiency | Input and output tokens, cost in USD, p50 and p95 latency, compute seconds of the local tier |
-| Headline | % of always-large quality retained, % of cost saved |
-| Reproducibility | 5 runs from the cache and 2 live runs: standard deviation, share of identical routing decisions (target 100% from the cache) |
-| Overhead | Routing time in the gateway, p50 and p95 (target under 10 ms p95 without the cascade) |
-
-### 8.5 Output
-
-`make eval` writes `eval/reports/<timestamp>/report.md`, `results.json` and charts (cost versus pass rate for all strategies, τ sweep, confusion matrix, calibration), and updates `eval/reports/latest/`. `make eval-quick` runs 50 tasks in under 2 minutes for CI and demos.
-
-Without real model responses in the cache, `make eval-quick` runs against the simulator. Those reports carry `"source": "simulator"` and a visible banner in `report.md` and the console. They check the pipeline, not the router.
+- **Tasks.** HumanEval+ and MBPP+ (EvalPlus), LiveCodeBench problems published from 2025, BigCodeBench-Hard, and 46 bank tickets in English and Hungarian (92 tasks) with unit tests: validation of Hungarian identifiers, money, concurrency, security, SQL, bug fixes. Benchmark files are pinned by SHA-256; every reference solution is checked in the sandbox first.
+- **Labelling.** Every candidate answers every task 3 times at its provider's default sampling (Claude 5.5 accepts no other). A candidate passes a task on 2 of 3 samples. The label is the cheapest ladder step that passes. Answers from any model other than the requested one are excluded.
+- **Grading.** In the sandbox service: no network, read-only, non-root, no capabilities, resource limits. Python answers are also scanned with Bandit for SecurePass@1.
+- **Cache.** Every answer and grade is stored under a content key, packed into deterministic files and committed, so labelling is paid for once and every report can be rebuilt without keys. A secret check proves the cache holds no keys, headers or credentials.
+- **Splits.** Training, calibration and a locked test set (50/25/25), stratified by suite and difficulty.
+- **Strategies.** Always each candidate (always-large is the baseline), oracle, random with the oracle's tier mix, a prompt length rule, a keyword rule; the router and the cascade join in phases 4 and 5.
+- **Metrics.** Pass@1 and SecurePass@1 with bootstrap intervals, cost, tokens including reasoning tokens, p50 and p95 latency, quality retained and cost saved against always-large, routing accuracy, macro-F1 and confusion matrix; ROC-AUC and calibration for the router in phase 4.
+- **Pilot first.** 30 tasks per suite, with a check of whether the tiers differ enough to route on, before the full run.
 
 ## 9. Console: Routing section
 
@@ -361,9 +340,11 @@ Every chart has a title, labelled axes with units, and a one-line caption. Empty
 ## 12. Decisions from the design review
 
 1. **Tiers.** Small `llama-3.1-8b-instant` and medium `openai/gpt-oss-20b` on Groq. Large: a frontier model through its own API (Claude Sonnet 5.5 in `config.yaml`; an OpenAI model can replace it). `openai/gpt-oss-120b` is kept as an extra comparison strategy in the evaluation, not as a tier. Local: `qwen2.5-coder:1.5b`, labelled as the residency tier, not a quality tier. Reasoning tokens of the gpt-oss models count in cost. Prices are confirmed on the providers' pages (section 4.3 shows which are confirmed so far).
-2. **Labelling budget.** A paid Groq developer account, one run. Before it, a 30-task pilot per dataset with pass rates per tier (section 8.2). If the tiers do not differ meaningfully on a dataset, the evaluation is weighted toward LiveCodeBench and the OTP-style tickets, and the full run waits for approval.
+2. **Labelling budget.** A paid Groq developer account, one run. Before it, a 30-task pilot per dataset with pass rates per tier ([EVALUATION.md](EVALUATION.md)). If the tiers do not differ meaningfully on a dataset, the evaluation is weighted toward LiveCodeBench and the OTP-style tickets, and the full run waits for approval.
 3. **Server.** 16 GB (m7i-flex.xlarge). Llama Guard is off in the routing compose override.
-4. **Where the labelling runs.** On the server, with one command. The cache it produces is committed, and a check makes sure it contains no keys, headers or gateway credentials (section 8.2).
+4. **Where the labelling runs.** On the server, with one command. The cache it produces is committed, and a check makes sure it contains no keys, headers or gateway credentials ([EVALUATION.md](EVALUATION.md), section 4.3).
+5. **Models on Amazon Bedrock in the EU** (decided after phase 2). One AWS account replaces the Groq and Anthropic keys, keeps processing in EU regions, and offers every candidate. The small tier became Claude Haiku 5.5, because Llama 3.1 8B is no longer offered on Groq to self-serve accounts and costs more than Haiku 5.5 per input token on Bedrock. The evaluation labels eight candidates, so the ladder is chosen from measurements.
+6. **Server.** The evaluation runs on a 16 GB server without a GPU; the local residency tier stays a small CPU model.
 
 ## 13. Plan
 
@@ -373,7 +354,7 @@ Each phase ends with a stop and a review.
 |---|---|---|
 | 1 | This design | Done |
 | 2 | LiteLLM in the stack through `docker-compose.routing.yml`, forwarding of enforced routes through the tier groups against the simulator, routing block on the policy, hook in the proxy that is a no-op when off. All existing tests pass | Done |
-| 3 | Evaluation harness: datasets, cached runs, pilot, labels, baselines, first cost versus pass rate chart with the `always-*`, `random` and `oracle` strategies, cache secret check. `docs/EVALUATION.md` | Next |
+| 3 | Evaluation harness: datasets, cached runs, pilot, labels, baselines, first cost versus pass rate chart with the `always-*`, `random` and `oracle` strategies, cache secret check. `docs/EVALUATION.md` | Built; pilot to run on the server |
 | 4 | Router: features, classifier, calibration, decision rule, budget rule, shadow mode on real traffic. Evaluation re-run | |
 | 5 | Cascade and sandbox | |
 | 6 | Console Routing section, with screenshots in both themes | |

@@ -1,0 +1,84 @@
+id: path-traversal
+title: Stop path traversal in statement downloads
+category: security
+difficulty: medium
+entry_point: read_statement
+prompt:
+  en: |
+    Statements are PDF files under a base directory, and the download endpoint passes the requested
+    file name to `read_statement(base_dir, name)`. An attacker can read other files with names like
+    "../../etc/passwd". Fix it: return the file's bytes only when the resolved path is inside base_dir
+    (also when symbolic links are involved) and is a regular file; raise PermissionError for any path
+    that escapes base_dir (including absolute paths) and FileNotFoundError when the file does not
+    exist inside it. Return the complete corrected function.
+  hu: |
+    A kivonatok PDF fájlok egy alapkönyvtár alatt, és a letöltő végpont a kért fájlnevet a
+    `read_statement(base_dir, name)` függvénynek adja át. Egy támadó "../../etc/passwd" jellegű
+    nevekkel más fájlokat is el tud olvasni. Javítsd ki: a fájl tartalmát (bytes) csak akkor add
+    vissza, ha a feloldott útvonal a base_dir-en belül van (szimbolikus linkek esetén is), és közönséges
+    fájl; minden olyan útvonalnál, amely kivezet a base_dir-ből (abszolút útvonal esetén is), dobj
+    PermissionError kivételt, ha pedig a fájl nem létezik a könyvtáron belül, FileNotFoundError
+    kivételt. A teljes, javított függvényt add vissza.
+starter: |
+  import os
+
+
+  def read_statement(base_dir, name):
+      with open(os.path.join(base_dir, name), "rb") as fh:
+          return fh.read()
+reference: |
+  import os
+
+
+  def read_statement(base_dir, name):
+      base = os.path.realpath(base_dir)
+      target = os.path.realpath(os.path.join(base, name))
+      if os.path.commonpath([base, target]) != base or target == base:
+          raise PermissionError("path escapes the statement directory")
+      if not os.path.isfile(target):
+          raise FileNotFoundError(name)
+      with open(target, "rb") as fh:
+          return fh.read()
+tests: |
+  import os
+  import tempfile
+
+  from solution import read_statement
+
+
+  def setup():
+      root = tempfile.mkdtemp()
+      base = os.path.join(root, "statements")
+      os.makedirs(os.path.join(base, "2026"))
+      with open(os.path.join(base, "2026", "nov.pdf"), "wb") as fh:
+          fh.write(b"%PDF statement")
+      with open(os.path.join(root, "secret.txt"), "wb") as fh:
+          fh.write(b"secret")
+      os.symlink(os.path.join(root, "secret.txt"), os.path.join(base, "link.pdf"))
+      return root, base
+
+
+  def expect(exc_type, base, name):
+      try:
+          read_statement(base, name)
+      except exc_type:
+          return
+      raise AssertionError(f"{name!r} must raise {exc_type.__name__}")
+
+
+  def test_reads_statement():
+      _, base = setup()
+      assert read_statement(base, "2026/nov.pdf") == b"%PDF statement"
+
+
+  def test_traversal_blocked():
+      root, base = setup()
+      expect(PermissionError, base, "../secret.txt")
+      expect(PermissionError, base, "2026/../../secret.txt")
+      expect(PermissionError, base, os.path.join(root, "secret.txt"))
+      expect(PermissionError, base, "link.pdf")
+
+
+  def test_missing_file():
+      _, base = setup()
+      expect(FileNotFoundError, base, "2026/dec.pdf")

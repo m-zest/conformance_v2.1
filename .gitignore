@@ -46,3 +46,7 @@ backend/data/
 *.pem
 frontend/tsconfig.tsbuildinfo
 .coverage
+# Evaluation: downloaded benchmark files and in-progress cache shards (the packed .jsonl.gz files are committed)
+eval/datasets/raw/
+eval/cache/**/*.jsonl
+eval/cache/**/*.tmp

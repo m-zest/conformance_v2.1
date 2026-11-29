@@ -1,0 +1,78 @@
+id: fix-float-money
+title: Fix the split payment rounding bug
+category: bugfix
+difficulty: medium
+entry_point: split_amount
+prompt:
+  en: |
+    The "split the bill" feature loses or creates money: splitting 100.00 into 3 gives three times
+    33.33, and the parts do not add up to the total. Rewrite `split_amount(total: str, parts: int)` to
+    use Decimal and return a list of `parts` Decimal amounts with 2 decimals that add up exactly to the
+    total. The amounts differ by at most 0.01, and the larger amounts come first. Raise ValueError for
+    parts < 1 or a total with more than 2 decimals. Negative totals are split the same way (the
+    amounts with the larger absolute value first). Return the complete corrected function.
+  hu: |
+    A "számla megosztása" funkció pénzt veszít vagy teremt: 100,00 három részre osztva háromszor
+    33,33, és a részek nem adják ki a végösszeget. Írd át a `split_amount(total: str, parts: int)`
+    függvényt úgy, hogy Decimal típust használjon, és `parts` darab, két tizedesjegyű Decimal összeget
+    adjon vissza, amelyek pontosan kiadják a végösszeget. Az összegek legfeljebb 0,01-gyel térnek el
+    egymástól, a nagyobbak állnak elöl. Dobj ValueError kivételt, ha parts < 1, vagy ha a végösszegnek
+    kettőnél több tizedesjegye van. A negatív végösszeget ugyanígy oszd fel (a nagyobb abszolút értékű
+    összegek elöl). A teljes, javított függvényt add vissza.
+starter: |
+  def split_amount(total, parts):
+      share = round(float(total) / parts, 2)
+      return [share] * parts
+reference: |
+  from decimal import Decimal
+
+
+  def split_amount(total: str, parts: int):
+      if parts < 1:
+          raise ValueError("parts must be at least 1")
+      amount = Decimal(str(total))
+      if amount.as_tuple().exponent < -2:
+          raise ValueError("at most 2 decimals")
+      cents = int(amount * 100)
+      sign = -1 if cents < 0 else 1
+      base, remainder = divmod(abs(cents), parts)
+      result = []
+      for index in range(parts):
+          value = base + (1 if index < remainder else 0)
+          result.append((Decimal(sign * value) / 100).quantize(Decimal("0.01")))
+      return result
+tests: |
+  from decimal import Decimal
+
+  from solution import split_amount
+
+
+  def test_three_way_split():
+      parts = split_amount("100.00", 3)
+      assert parts == [Decimal("33.34"), Decimal("33.33"), Decimal("33.33")]
+      assert sum(parts) == Decimal("100.00")
+
+
+  def test_exact_and_small():
+      assert split_amount("10", 4) == [Decimal("2.50")] * 4
+      assert split_amount("0.05", 3) == [Decimal("0.02"), Decimal("0.02"), Decimal("0.01")]
+      assert split_amount("7.77", 1) == [Decimal("7.77")]
+
+
+  def test_negative_total():
+      parts = split_amount("-100.00", 3)
+      assert parts == [Decimal("-33.34"), Decimal("-33.33"), Decimal("-33.33")]
+
+
+  def test_two_decimals_everywhere():
+      for value in split_amount("1234.56", 7):
+          assert value.as_tuple().exponent == -2
+
+
+  def test_invalid():
+      for args in (("100", 0), ("1.005", 2)):
+          try:
+              split_amount(*args)
+          except ValueError:
+              continue
+          raise AssertionError(args)

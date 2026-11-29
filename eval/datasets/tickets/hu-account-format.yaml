@@ -1,0 +1,51 @@
+id: hu-account-format
+title: Format a Hungarian account number
+category: formatting
+difficulty: easy
+entry_point: format_account_number
+prompt:
+  en: |
+    Write a Python function `format_account_number(value: str) -> str` that formats a Hungarian bank
+    account number. The input may contain spaces and hyphens. After removing them it must be 16 or 24
+    digits; otherwise raise ValueError. Return the digits in groups of 8 joined by hyphens, for example
+    "1177301611111018" becomes "11773016-11111018".
+  hu: |
+    Írj egy `format_account_number(value: str) -> str` Python függvényt, amely formázza a magyar
+    bankszámlaszámot. A bemenet tartalmazhat szóközöket és kötőjeleket. Ezek eltávolítása után 16 vagy
+    24 számjegynek kell maradnia, különben dobj ValueError kivételt. Az eredmény 8 jegyű csoportokból
+    álljon, kötőjellel elválasztva, például "1177301611111018" helyett "11773016-11111018".
+reference: |
+  def format_account_number(value: str) -> str:
+      digits = value.replace(" ", "").replace("-", "")
+      if not digits.isdigit() or len(digits) not in (16, 24) or not digits.isascii():
+          raise ValueError("an account number has 16 or 24 digits")
+      return "-".join(digits[i:i + 8] for i in range(0, len(digits), 8))
+tests: |
+  from solution import format_account_number
+
+
+  def raises(value):
+      try:
+          format_account_number(value)
+      except ValueError:
+          return True
+      return False
+
+
+  def test_sixteen_digits():
+      assert format_account_number("1177301611111018") == "11773016-11111018"
+
+
+  def test_twenty_four_digits_with_separators():
+      assert format_account_number("11773016 1111 1018-00000000") == "11773016-11111018-00000000"
+
+
+  def test_already_formatted():
+      assert format_account_number("11773016-11111018") == "11773016-11111018"
+
+
+  def test_invalid():
+      assert raises("1177301611111")
+      assert raises("1177301611111018X")
+      assert raises("")
+      assert raises("11773016111110180")

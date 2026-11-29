@@ -1,0 +1,46 @@
+id: luhn-check
+title: Luhn check for card numbers
+category: validation
+difficulty: easy
+entry_point: is_valid_card
+prompt:
+  en: |
+    Write a Python function `is_valid_card(number: str) -> bool`. Remove spaces and hyphens; the number
+    is valid when it has 12 to 19 digits and passes the Luhn checksum. Any other input returns False,
+    never raises.
+  hu: |
+    Írj egy `is_valid_card(number: str) -> bool` Python függvényt. Távolítsd el a szóközöket és
+    kötőjeleket; a szám akkor érvényes, ha 12–19 számjegyből áll, és megfelel a Luhn-ellenőrző
+    összegnek. Minden más bemenetre False legyen az eredmény, kivétel nélkül.
+reference: |
+  def is_valid_card(number: str) -> bool:
+      if not isinstance(number, str):
+          return False
+      digits = number.replace(" ", "").replace("-", "")
+      if not (digits.isascii() and digits.isdigit()) or not 12 <= len(digits) <= 19:
+          return False
+      total = 0
+      for index, char in enumerate(reversed(digits)):
+          value = int(char)
+          if index % 2 == 1:
+              value *= 2
+              if value > 9:
+                  value -= 9
+          total += value
+      return total % 10 == 0
+tests: |
+  from solution import is_valid_card
+
+
+  def test_valid_numbers():
+      assert is_valid_card("4539 1488 0343 6467")
+      assert is_valid_card("4111-1111-1111-1111")
+      assert is_valid_card("371449635398431")
+
+
+  def test_invalid_numbers():
+      assert not is_valid_card("4539 1488 0343 6468")
+      assert not is_valid_card("1234")
+      assert not is_valid_card("4111 1111 1111 111X")
+      assert not is_valid_card("")
+      assert not is_valid_card(None)

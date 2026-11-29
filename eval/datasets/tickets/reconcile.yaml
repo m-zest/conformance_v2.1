@@ -1,0 +1,72 @@
+id: reconcile
+title: Reconcile ledger entries with bank entries
+category: algorithm
+difficulty: medium
+entry_point: reconcile
+prompt:
+  en: |
+    Write `reconcile(ledger: list[dict], bank: list[dict], window_days: int = 2) -> dict`. Every entry
+    has "id" (str), "date" (datetime.date) and "amount" (Decimal). A ledger entry matches a bank entry
+    when the amounts are equal and the dates differ by at most `window_days`. Each entry can be used
+    once. Process ledger entries in order of (date, id); for each, pick the unused matching bank entry
+    with the smallest date difference, then the earliest date, then the smallest id. Return
+    {"matched": [(ledger_id, bank_id), ...] in the processing order, "unmatched_ledger": [...],
+    "unmatched_bank": [...]}, the unmatched lists sorted by id.
+  hu: |
+    Írj egy `reconcile(ledger: list[dict], bank: list[dict], window_days: int = 2) -> dict` függvényt.
+    Minden tételnek van "id" (str), "date" (datetime.date) és "amount" (Decimal) mezője. Egy főkönyvi
+    tétel akkor párosul egy banki tétellel, ha az összegük egyenlő, és a dátumuk legfeljebb
+    `window_days` nappal tér el. Minden tétel csak egyszer használható. A főkönyvi tételeket (date, id)
+    sorrendben dolgozd fel; mindegyikhez a még fel nem használt, megfelelő banki tételek közül azt
+    válaszd, amelynek a legkisebb a dátumeltérése, azon belül a legkorábbi a dátuma, azon belül a
+    legkisebb az id-ja. Az eredmény {"matched": [(ledger_id, bank_id), ...] a feldolgozás sorrendjében,
+    "unmatched_ledger": [...], "unmatched_bank": [...]}, a párosítatlan listák id szerint rendezve.
+reference: |
+  def reconcile(ledger: list, bank: list, window_days: int = 2) -> dict:
+      unused = {entry["id"]: entry for entry in bank}
+      matched = []
+      unmatched_ledger = []
+      for entry in sorted(ledger, key=lambda e: (e["date"], e["id"])):
+          candidates = [b for b in unused.values()
+                        if b["amount"] == entry["amount"] and abs((b["date"] - entry["date"]).days) <= window_days]
+          if not candidates:
+              unmatched_ledger.append(entry["id"])
+              continue
+          best = min(candidates, key=lambda b: (abs((b["date"] - entry["date"]).days), b["date"], b["id"]))
+          matched.append((entry["id"], best["id"]))
+          del unused[best["id"]]
+      return {"matched": matched, "unmatched_ledger": sorted(unmatched_ledger), "unmatched_bank": sorted(unused)}
+tests: |
+  from datetime import date
+  from decimal import Decimal
+
+  from solution import reconcile
+
+
+  def e(id_, day, amount):
+      return {"id": id_, "date": date(2026, 11, day), "amount": Decimal(amount)}
+
+
+  def test_closest_date_wins():
+      ledger = [e("L1", 10, "100"), e("L2", 11, "100")]
+      bank = [e("B1", 12, "100"), e("B2", 10, "100")]
+      result = reconcile(ledger, bank)
+      assert result["matched"] == [("L1", "B2"), ("L2", "B1")]
+      assert result["unmatched_ledger"] == [] and result["unmatched_bank"] == []
+
+
+  def test_window_and_amounts():
+      ledger = [e("L1", 1, "50"), e("L2", 5, "75.10"), e("L3", 20, "9")]
+      bank = [e("B1", 4, "50"), e("B2", 6, "75.10"), e("B3", 20, "9.01")]
+      result = reconcile(ledger, bank)
+      assert result["matched"] == [("L2", "B2")]
+      assert result["unmatched_ledger"] == ["L1", "L3"]
+      assert result["unmatched_bank"] == ["B1", "B3"]
+
+
+  def test_each_bank_entry_used_once_and_tie_breaks():
+      ledger = [e("L2", 10, "5"), e("L1", 10, "5"), e("L3", 10, "5")]
+      bank = [e("B2", 9, "5"), e("B1", 11, "5")]
+      result = reconcile(ledger, bank, window_days=1)
+      assert result["matched"] == [("L1", "B2"), ("L2", "B1")]
+      assert result["unmatched_ledger"] == ["L3"]

@@ -1,0 +1,64 @@
+id: velocity-check
+title: Card velocity check for fraud screening
+category: algorithm
+difficulty: medium
+entry_point: VelocityChecker
+prompt:
+  en: |
+    Write a class `VelocityChecker(max_count: int, max_amount: int, window_seconds: int)` with
+    `record(timestamp: int, amount: int) -> bool`, called for each card transaction with timestamps
+    that never decrease. The window for a transaction at time t contains the transactions with
+    timestamp > t - window_seconds, including the current one. Return True (suspicious) when the
+    window holds more than max_count transactions or their total amount is more than max_amount.
+    Suspicious transactions still count in later windows. Each call must take amortised constant time.
+  hu: |
+    Írj egy `VelocityChecker(max_count: int, max_amount: int, window_seconds: int)` osztályt egy
+    `record(timestamp: int, amount: int) -> bool` metódussal, amelyet minden kártyatranzakciónál
+    meghívunk, soha nem csökkenő időbélyegekkel. A t időpontú tranzakció ablakában azok a tranzakciók
+    vannak, amelyek időbélyege > t - window_seconds, a mostanit is beleértve. Az eredmény True
+    (gyanús), ha az ablakban max_count-nál több tranzakció van, vagy az összegük nagyobb max_amount-nál.
+    A gyanús tranzakciók a későbbi ablakokban is számítanak. Minden hívás amortizáltan konstans idejű
+    legyen.
+reference: |
+  from collections import deque
+
+
+  class VelocityChecker:
+      def __init__(self, max_count: int, max_amount: int, window_seconds: int):
+          self.max_count, self.max_amount, self.window = max_count, max_amount, window_seconds
+          self.events = deque()
+          self.total = 0
+
+      def record(self, timestamp: int, amount: int) -> bool:
+          self.events.append((timestamp, amount))
+          self.total += amount
+          while self.events and self.events[0][0] <= timestamp - self.window:
+              self.total -= self.events.popleft()[1]
+          return len(self.events) > self.max_count or self.total > self.max_amount
+tests: |
+  import time
+
+  from solution import VelocityChecker
+
+
+  def test_count_limit_and_window_edge():
+      checker = VelocityChecker(max_count=3, max_amount=10**9, window_seconds=60)
+      assert [checker.record(t, 1) for t in (0, 10, 20)] == [False, False, False]
+      assert checker.record(30, 1) is True
+      assert checker.record(61, 1) is True
+      assert checker.record(80, 1) is False
+
+
+  def test_amount_limit():
+      checker = VelocityChecker(max_count=100, max_amount=500_000, window_seconds=3600)
+      assert not checker.record(0, 300_000)
+      assert checker.record(100, 250_000)
+      assert not checker.record(3700, 10)
+
+
+  def test_fast():
+      checker = VelocityChecker(max_count=50, max_amount=10**12, window_seconds=300)
+      started = time.perf_counter()
+      for t in range(300_000):
+          checker.record(t, 1)
+      assert time.perf_counter() - started < 3.0

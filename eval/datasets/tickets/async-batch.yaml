@@ -1,0 +1,96 @@
+id: async-batch
+title: Run payment checks concurrently with a limit and timeouts
+category: concurrency
+difficulty: hard
+entry_point: run_checks
+prompt:
+  en: |
+    Write `async def run_checks(items, check, limit: int, timeout: float) -> list`. `check(item)` is an
+    async function (for example a call to the sanctions screening service). Run the checks
+    concurrently with at most `limit` running at the same time. Each check gets `timeout` seconds; if
+    it takes longer, its result is an `asyncio.TimeoutError` instance. If a check raises, its result
+    is the exception object. Never raise from run_checks for these cases. Return the results in the
+    order of `items`. Raise ValueError if limit < 1.
+  hu: |
+    Írj egy `async def run_checks(items, check, limit: int, timeout: float) -> list` függvényt. A
+    `check(item)` aszinkron függvény (például a szankciós szűrő szolgáltatás hívása). Az ellenőrzéseket
+    párhuzamosan futtasd, egyszerre legfeljebb `limit` darabot. Minden ellenőrzés `timeout`
+    másodpercet kap; ha tovább tart, az eredménye egy `asyncio.TimeoutError` példány. Ha egy
+    ellenőrzés kivételt dob, az eredménye maga a kivételobjektum. Ezekben az esetekben a run_checks ne
+    dobjon kivételt. Az eredményeket az `items` sorrendjében add vissza. Dobj ValueError kivételt, ha
+    limit < 1.
+reference: |
+  import asyncio
+
+
+  async def run_checks(items, check, limit: int, timeout: float) -> list:
+      if limit < 1:
+          raise ValueError("limit must be at least 1")
+      semaphore = asyncio.Semaphore(limit)
+
+      async def one(item):
+          async with semaphore:
+              try:
+                  return await asyncio.wait_for(check(item), timeout)
+              except asyncio.TimeoutError as exc:
+                  return exc if isinstance(exc, asyncio.TimeoutError) else asyncio.TimeoutError()
+              except Exception as exc:
+                  return exc
+
+      return list(await asyncio.gather(*(one(item) for item in items)))
+tests: |
+  import asyncio
+
+  from solution import run_checks
+
+
+  def test_order_limit_timeouts_and_errors():
+      running = 0
+      peak = 0
+
+      async def check(item):
+          nonlocal running, peak
+          running += 1
+          peak = max(peak, running)
+          try:
+              if item == "slow":
+                  await asyncio.sleep(1.0)
+              await asyncio.sleep(0.02)
+              if item == "bad":
+                  raise KeyError(item)
+              return item.upper()
+          finally:
+              running -= 1
+
+      items = ["a", "b", "slow", "c", "bad", "d", "e", "f"]
+      results = asyncio.run(run_checks(items, check, limit=3, timeout=0.3))
+      assert results[0] == "A" and results[1] == "B" and results[3] == "C" and results[7] == "F"
+      assert isinstance(results[2], asyncio.TimeoutError)
+      assert isinstance(results[4], KeyError)
+      assert peak <= 3 and peak >= 2
+
+
+  def test_runs_concurrently():
+      async def check(item):
+          await asyncio.sleep(0.2)
+          return item
+
+      async def timed():
+          loop = asyncio.get_running_loop()
+          start = loop.time()
+          result = await run_checks(list(range(10)), check, limit=10, timeout=5)
+          return result, loop.time() - start
+
+      result, elapsed = asyncio.run(timed())
+      assert result == list(range(10)) and elapsed < 1.0
+
+
+  def test_invalid_limit():
+      async def check(item):
+          return item
+
+      try:
+          asyncio.run(run_checks([1], check, limit=0, timeout=1))
+      except ValueError:
+          return
+      raise AssertionError("limit 0 must raise")

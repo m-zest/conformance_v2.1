@@ -6,14 +6,18 @@
 # or add it to COMPOSE_FILE in .env (scripts/setup-routing.sh does that for a live installation).
 #
 # What it adds:
-#   litellm         LiteLLM proxy with one model group per tier. Reached only by the gateway.
-#   tier-simulator  a second simulator behind LiteLLM, for the simulator tiers (no API key needed)
-#   ollama          the data residency tier (qwen2.5-coder:1.5b on CPU), with the local-tier profile
+#   litellm         LiteLLM proxy with one model group per tier and per evaluation candidate.
+#                   Reached only by the gateway and the evaluation.
+#   tier-simulator  a second simulator behind LiteLLM, for the simulator tiers (no account needed)
+#   ollama          the data residency tier, with the local-tier profile
+#   sandbox, eval   the evaluation (docs/EVALUATION.md), with the eval profile. The sandbox runs
+#                   generated code on an internal network with no route to the internet.
 #
 # Tiers: ROUTING_TIERS_CONFIG selects the LiteLLM configuration in deploy/litellm/.
-#   config.simulator.yaml   default. Every tier is the simulator: checks the plumbing, measures nothing
-#   config.yaml             real models. Needs ROUTING_GROQ_API_KEY and ROUTING_LARGE_API_KEY, and
-#                           COMPOSE_PROFILES=local-tier for the residency tier
+#   config.simulator.yaml   default. Every model is the simulator: checks the plumbing, measures nothing
+#   config.bedrock.yaml     Amazon Bedrock in the EU (recommended). AWS credentials, no model API keys
+#   config.yaml             Groq and Anthropic APIs. ROUTING_GROQ_API_KEY and ROUTING_ANTHROPIC_API_KEY
+# The residency tier needs COMPOSE_PROFILES=local-tier with the two real configurations.
 #
 # Routing stays off for every policy until a policy's routing mode is set to shadow or enforce.
 # Llama Guard is switched off while routing runs, to keep the memory for LiteLLM and the local tier.
@@ -34,7 +38,13 @@ services:
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-conformance-routing-local-only}
       ROUTING_GROQ_API_KEY: ${ROUTING_GROQ_API_KEY:-}
-      ROUTING_LARGE_API_KEY: ${ROUTING_LARGE_API_KEY:-}
+      ROUTING_ANTHROPIC_API_KEY: ${ROUTING_ANTHROPIC_API_KEY:-}
+      # Amazon Bedrock (config.bedrock.yaml). Leave the keys empty to use the EC2 instance role.
+      AWS_REGION_NAME: ${AWS_REGION_NAME:-eu-central-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      AWS_BEARER_TOKEN_BEDROCK: ${AWS_BEARER_TOKEN_BEDROCK:-}
     volumes:
       - ./deploy/litellm/${ROUTING_TIERS_CONFIG:-config.simulator.yaml}:/etc/litellm/config.yaml:ro
     read_only: true
@@ -75,7 +85,7 @@ services:
       litellm:
         condition: service_healthy
 
-  # Data residency tier. Start with COMPOSE_PROFILES=local-tier (config.yaml only).
+  # Data residency tier. Start with COMPOSE_PROFILES=local-tier (config.bedrock.yaml or config.yaml).
   ollama:
     profiles: !reset ["guard", "local-tier"]
     healthcheck:
@@ -89,9 +99,62 @@ services:
     profiles: ["local-tier"]
     environment:
       OLLAMA_HOST: http://ollama:11434
-    # Must match the tier-local model in deploy/litellm/config.yaml.
+    # Must match the tier-local model in the LiteLLM configuration.
     entrypoint: ["ollama", "pull", "${ROUTING_LOCAL_MODEL:-qwen2.5-coder:1.5b}"]
     restart: on-failure
     depends_on:
       ollama:
         condition: service_healthy
+
+  # ----- evaluation (docs/EVALUATION.md). Run with: make eval-pilot
+
+  sandbox:
+    image: conformance-sandbox:1
+    build:
+      context: .
+      dockerfile: sandbox/Dockerfile
+      args:
+        INSTALL_BIGCODEBENCH: ${INSTALL_BIGCODEBENCH:-true}
+    profiles: ["eval"]
+    restart: unless-stopped
+    environment:
+      SANDBOX_PARALLEL: ${SANDBOX_PARALLEL:-3}
+    networks: [sandbox]
+    read_only: true
+    tmpfs:
+      - /work:size=2g,mode=1777
+      - /tmp:size=512m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 1024
+    mem_limit: ${SANDBOX_MEMORY:-6g}
+
+  eval:
+    image: conformance-eval:1
+    build:
+      context: .
+      dockerfile: eval/Dockerfile
+    profiles: ["eval"]
+    # Writes the cache and the reports into ./eval as your user, so you can commit them.
+    user: "${EVAL_UID:-1000}:${EVAL_GID:-1000}"
+    working_dir: /eval
+    entrypoint: ["python", "-m", "conformance_eval"]
+    environment:
+      LITELLM_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:-sk-conformance-routing-local-only}
+      SANDBOX_URL: http://sandbox:8080
+      EVAL_TIERS_FILE: /etc/litellm/config.yaml
+      EVAL_TIERS_NAME: ${ROUTING_TIERS_CONFIG:-config.simulator.yaml}
+    volumes:
+      - ./eval:/eval
+      - ./deploy/litellm/${ROUTING_TIERS_CONFIG:-config.simulator.yaml}:/etc/litellm/config.yaml:ro
+    networks: [default, sandbox]
+    depends_on:
+      litellm:
+        condition: service_healthy
+      sandbox:
+        condition: service_healthy
+
+networks:
+  sandbox:
+    internal: true

@@ -1,0 +1,52 @@
+id: sql-dormant-accounts
+title: Dormant accounts report (SQL)
+category: sql
+difficulty: medium
+language: sql
+prompt:
+  en: |
+    SQLite tables: accounts(id INTEGER PRIMARY KEY, opened_on TEXT "YYYY-MM-DD", status TEXT) and
+    transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT "YYYY-MM-DD"). The report
+    date is '2026-11-01'. Write one SELECT query that lists the ids of open accounts (status 'open')
+    that were opened before date('2026-11-01', '-90 days') and have no transaction booked on or after
+    that date and before the report date. Column: id. Order by id.
+  hu: |
+    SQLite táblák: accounts(id INTEGER PRIMARY KEY, opened_on TEXT "YYYY-MM-DD", status TEXT) és
+    transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT "YYYY-MM-DD"). A riport
+    dátuma '2026-11-01'. Írj egyetlen SELECT lekérdezést, amely azoknak a nyitott ('open' státuszú)
+    számláknak az id-ját listázza, amelyeket date('2026-11-01', '-90 days') előtt nyitottak, és nincs
+    olyan tranzakciójuk, amelyet ezen a napon vagy utána, de a riport dátuma előtt könyveltek. Oszlop:
+    id. Rendezés id szerint.
+reference: |
+  SELECT a.id
+  FROM accounts a
+  WHERE a.status = 'open'
+    AND a.opened_on < date('2026-11-01', '-90 days')
+    AND NOT EXISTS (
+      SELECT 1 FROM transactions t
+      WHERE t.account_id = a.id
+        AND t.booked_at >= date('2026-11-01', '-90 days')
+        AND t.booked_at < '2026-11-01')
+  ORDER BY a.id;
+tests: |
+  import sqlite3
+
+  SQL = open("solution.sql", encoding="utf-8").read()
+
+
+  def db():
+      conn = sqlite3.connect(":memory:")
+      conn.executescript("""
+          CREATE TABLE accounts (id INTEGER PRIMARY KEY, opened_on TEXT, status TEXT);
+          CREATE TABLE transactions (id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT);
+      """)
+      conn.executemany("INSERT INTO accounts VALUES (?, ?, ?)", [
+          (1, "2024-01-01", "open"), (2, "2024-01-01", "open"), (3, "2026-10-01", "open"),
+          (4, "2024-01-01", "closed"), (5, "2024-01-01", "open"), (6, "2024-01-01", "open")])
+      conn.executemany("INSERT INTO transactions VALUES (?, ?, ?)", [
+          (1, 1, "2026-08-02"), (2, 2, "2026-08-03"), (3, 5, "2026-11-01"), (4, 6, "2026-10-31")])
+      return conn
+
+
+  def test_dormant():
+      assert [r[0] for r in db().execute(SQL).fetchall()] == [1, 5]

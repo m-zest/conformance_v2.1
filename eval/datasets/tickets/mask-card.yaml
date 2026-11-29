@@ -1,0 +1,44 @@
+id: mask-card
+title: Mask a payment card number for display
+category: privacy
+difficulty: easy
+entry_point: mask_card
+prompt:
+  en: |
+    Write a Python function `mask_card(number: str) -> str` for showing card numbers in our customer
+    service screen. Remove spaces and hyphens. The result must be 12 to 19 digits, otherwise raise
+    ValueError. Return the number with every digit except the last four replaced by "*", without
+    separators. For example "4539 1488 0343 6467" becomes "************6467".
+  hu: |
+    Írj egy `mask_card(number: str) -> str` Python függvényt, amellyel az ügyfélszolgálati felületen
+    kártyaszámot jelenítünk meg. Távolítsd el a szóközöket és kötőjeleket. Az eredménynek 12–19
+    számjegyből kell állnia, különben dobj ValueError kivételt. Az utolsó négy kivételével minden
+    számjegyet cserélj "*" karakterre, elválasztók nélkül. Például "4539 1488 0343 6467" helyett
+    "************6467".
+reference: |
+  def mask_card(number: str) -> str:
+      digits = number.replace(" ", "").replace("-", "")
+      if not (digits.isascii() and digits.isdigit()) or not 12 <= len(digits) <= 19:
+          raise ValueError("a card number has 12 to 19 digits")
+      return "*" * (len(digits) - 4) + digits[-4:]
+tests: |
+  from solution import mask_card
+
+
+  def test_sixteen():
+      assert mask_card("4539 1488 0343 6467") == "************6467"
+
+
+  def test_hyphens_and_length():
+      assert mask_card("4539-1488-0343-64") == "**********4364"
+      assert mask_card("453914880343") == "********0343"
+      assert mask_card("4" * 19) == "*" * 15 + "4444"
+
+
+  def test_invalid():
+      for value in ("12345678901", "4" * 20, "4539 1488 0343 646X", ""):
+          try:
+              mask_card(value)
+          except ValueError:
+              continue
+          raise AssertionError(value)

@@ -1,0 +1,73 @@
+id: fee-rules
+title: Transfer fee from a tariff table
+category: money
+difficulty: medium
+entry_point: transfer_fee
+prompt:
+  en: |
+    Write `transfer_fee(amount: Decimal, channel: str, tariff: list[dict]) -> Decimal`. Each tariff rule
+    is {"channel": str or "*", "min": Decimal, "max": Decimal or None, "percent": Decimal,
+    "fixed": Decimal, "cap": Decimal or None}. A rule applies when its channel equals `channel` or is
+    "*", and min <= amount < max (max None means no upper limit). Use the first applicable rule in list
+    order. The fee is fixed + amount * percent / 100, limited to cap when cap is set, rounded to 2
+    decimals with ROUND_HALF_UP. Raise ValueError for a non-positive amount or when no rule applies.
+  hu: |
+    Írj egy `transfer_fee(amount: Decimal, channel: str, tariff: list[dict]) -> Decimal` függvényt. A
+    díjtáblázat minden szabálya {"channel": str vagy "*", "min": Decimal, "max": Decimal vagy None,
+    "percent": Decimal, "fixed": Decimal, "cap": Decimal vagy None}. Egy szabály akkor érvényes, ha a
+    csatornája megegyezik a `channel` értékkel vagy "*", és min <= amount < max (a None max azt jelenti,
+    hogy nincs felső határ). A lista sorrendjében első érvényes szabályt használd. A díj fixed +
+    amount * percent / 100, a cap értékre korlátozva, ha a cap meg van adva, két tizedesjegyre kerekítve
+    ROUND_HALF_UP szerint. Dobj ValueError kivételt nem pozitív összegnél, vagy ha egyik szabály sem
+    érvényes.
+reference: |
+  from decimal import ROUND_HALF_UP, Decimal
+
+
+  def transfer_fee(amount: Decimal, channel: str, tariff: list) -> Decimal:
+      amount = Decimal(amount)
+      if amount <= 0:
+          raise ValueError("amount must be positive")
+      for rule in tariff:
+          if rule["channel"] not in ("*", channel):
+              continue
+          if amount < rule["min"] or (rule["max"] is not None and amount >= rule["max"]):
+              continue
+          fee = Decimal(rule["fixed"]) + amount * Decimal(rule["percent"]) / Decimal(100)
+          if rule.get("cap") is not None:
+              fee = min(fee, Decimal(rule["cap"]))
+          return fee.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+      raise ValueError("no tariff rule applies")
+tests: |
+  from decimal import Decimal as D
+
+  from solution import transfer_fee
+
+  TARIFF = [
+      {"channel": "instant", "min": D("0"), "max": D("20000"), "percent": D("0"), "fixed": D("0"), "cap": None},
+      {"channel": "instant", "min": D("20000"), "max": None, "percent": D("0.3"), "fixed": D("50"), "cap": D("6000")},
+      {"channel": "*", "min": D("0"), "max": D("1000000"), "percent": D("0.25"), "fixed": D("0"), "cap": D("1500")},
+      {"channel": "branch", "min": D("1000000"), "max": None, "percent": D("0.1"), "fixed": D("1000"), "cap": None},
+  ]
+
+
+  def test_rules_in_order():
+      assert transfer_fee(D("19999.99"), "instant", TARIFF) == D("0.00")
+      assert transfer_fee(D("20000"), "instant", TARIFF) == D("110.00")
+      assert transfer_fee(D("5000000"), "instant", TARIFF) == D("6000.00")
+      assert transfer_fee(D("100000"), "netbank", TARIFF) == D("250.00")
+      assert transfer_fee(D("999999"), "netbank", TARIFF) == D("1500.00")
+      assert transfer_fee(D("2000000"), "branch", TARIFF) == D("3000.00")
+
+
+  def test_rounding():
+      assert transfer_fee(D("1234.57"), "netbank", TARIFF) == D("3.09")
+
+
+  def test_errors():
+      for amount, channel in ((D("0"), "netbank"), (D("-5"), "instant"), (D("2000000"), "netbank")):
+          try:
+              transfer_fee(amount, channel, TARIFF)
+          except ValueError:
+              continue
+          raise AssertionError((amount, channel))

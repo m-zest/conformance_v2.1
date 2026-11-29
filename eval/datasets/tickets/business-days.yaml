@@ -1,0 +1,79 @@
+id: business-days
+title: Value date with Hungarian holidays and transferred working days
+category: dates
+difficulty: medium
+entry_point: add_business_days
+prompt:
+  en: |
+    Write `add_business_days(start: date, days: int, holidays: set[date], working_saturdays: set[date])
+    -> date` that returns the date `days` business days after `start` (start itself does not count).
+    A business day is Monday to Friday unless it is in `holidays`. In Hungary some Saturdays are
+    working days to make up for bridge days: a date in `working_saturdays` is a business day even
+    though it is a Saturday. With days == 0 return start if it is a business day, otherwise the next
+    business day. Raise ValueError for a negative number of days.
+  hu: |
+    Írj egy `add_business_days(start: date, days: int, holidays: set[date], working_saturdays: set[date])
+    -> date` függvényt, amely a `start` után `days` munkanappal következő dátumot adja vissza (maga a
+    start nem számít). Munkanap a hétfőtől péntekig tartó nap, kivéve ha a `holidays` halmazban van.
+    Magyarországon a hídnapok miatt egyes szombatok áthelyezett munkanapok: a `working_saturdays`
+    halmazban lévő dátum munkanap, bár szombat. Ha days == 0, a startot add vissza, ha az munkanap,
+    különben a következő munkanapot. Negatív napszámnál dobj ValueError kivételt.
+reference: |
+  from datetime import date, timedelta
+
+
+  def _is_business_day(day: date, holidays: set, working_saturdays: set) -> bool:
+      if day in working_saturdays:
+          return True
+      return day.weekday() < 5 and day not in holidays
+
+
+  def add_business_days(start: date, days: int, holidays: set, working_saturdays: set) -> date:
+      if days < 0:
+          raise ValueError("days must not be negative")
+      current = start
+      if days == 0:
+          while not _is_business_day(current, holidays, working_saturdays):
+              current += timedelta(days=1)
+          return current
+      remaining = days
+      while remaining:
+          current += timedelta(days=1)
+          if _is_business_day(current, holidays, working_saturdays):
+              remaining -= 1
+      return current
+tests: |
+  from datetime import date
+
+  from solution import add_business_days
+
+  HOLIDAYS = {date(2026, 10, 23), date(2026, 11, 1), date(2026, 12, 24), date(2026, 12, 25), date(2026, 12, 26)}
+  SATURDAYS = {date(2026, 10, 10)}
+
+
+  def test_weekend_skipped():
+      assert add_business_days(date(2026, 11, 13), 1, HOLIDAYS, SATURDAYS) == date(2026, 11, 16)
+
+
+  def test_holiday_skipped():
+      assert add_business_days(date(2026, 10, 22), 1, HOLIDAYS, SATURDAYS) == date(2026, 10, 26)
+      assert add_business_days(date(2026, 12, 23), 1, HOLIDAYS, SATURDAYS) == date(2026, 12, 28)
+
+
+  def test_working_saturday_counts():
+      assert add_business_days(date(2026, 10, 9), 1, HOLIDAYS, SATURDAYS) == date(2026, 10, 10)
+      assert add_business_days(date(2026, 10, 9), 2, HOLIDAYS, SATURDAYS) == date(2026, 10, 12)
+
+
+  def test_zero_days():
+      assert add_business_days(date(2026, 11, 14), 0, HOLIDAYS, SATURDAYS) == date(2026, 11, 16)
+      assert add_business_days(date(2026, 11, 16), 0, HOLIDAYS, SATURDAYS) == date(2026, 11, 16)
+
+
+  def test_many_and_negative():
+      assert add_business_days(date(2026, 12, 1), 20, HOLIDAYS, SATURDAYS) == date(2026, 12, 31)
+      try:
+          add_business_days(date(2026, 12, 1), -1, HOLIDAYS, SATURDAYS)
+      except ValueError:
+          return
+      raise AssertionError("negative days must raise")

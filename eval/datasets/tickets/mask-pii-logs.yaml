@@ -1,0 +1,76 @@
+id: mask-pii-logs
+title: Mask personal data in application logs
+category: privacy
+difficulty: medium
+entry_point: mask_pii
+prompt:
+  en: |
+    Before log lines are shipped to the central log store, personal data must be removed. Write
+    `mask_pii(line: str) -> str` that replaces:
+    - Hungarian IBANs ("HU" and 26 digits, optionally written in groups of 4 separated by single
+      spaces) with "[IBAN]";
+    - payment card numbers (13 to 19 digits, optionally in groups separated by single spaces or
+      hyphens) that pass the Luhn check with "[CARD]"; digit runs that fail the Luhn check stay;
+    - e-mail addresses with "[EMAIL]".
+    Everything else stays unchanged.
+  hu: |
+    Mielőtt a naplósorok a központi naplótárba kerülnek, el kell távolítani belőlük a személyes
+    adatokat. Írj egy `mask_pii(line: str) -> str` függvényt, amely lecseréli:
+    - a magyar IBAN-okat ("HU" és 26 számjegy, opcionálisan egy-egy szóközzel elválasztott négyes
+      csoportokban) "[IBAN]"-ra;
+    - a Luhn-ellenőrzésnek megfelelő kártyaszámokat (13–19 számjegy, opcionálisan egy-egy szóközzel
+      vagy kötőjellel elválasztott csoportokban) "[CARD]"-ra; a Luhn-ellenőrzésen elbukó számsorok
+      maradnak;
+    - az e-mail-címeket "[EMAIL]"-re.
+    Minden más maradjon változatlan.
+reference: |
+  import re
+
+  _IBAN = re.compile(r"\bHU\d{2}(?: ?\d{4}){6}\b")
+  _CARD = re.compile(r"(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d-])")
+  _EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+
+
+  def _luhn(digits: str) -> bool:
+      total = 0
+      for index, char in enumerate(reversed(digits)):
+          value = int(char)
+          if index % 2:
+              value = value * 2 - 9 if value > 4 else value * 2
+          total += value
+      return total % 10 == 0
+
+
+  def mask_pii(line: str) -> str:
+      line = _EMAIL.sub("[EMAIL]", line)
+      line = _IBAN.sub("[IBAN]", line)
+
+      def card(match):
+          digits = re.sub(r"[ -]", "", match.group())
+          return "[CARD]" if 13 <= len(digits) <= 19 and _luhn(digits) else match.group()
+
+      return _CARD.sub(card, line)
+tests: |
+  from solution import mask_pii
+
+
+  def test_iban():
+      assert mask_pii("refund to HU42117730161111101800000000 ok") == "refund to [IBAN] ok"
+      assert mask_pii("to HU42 1177 3016 1111 1018 0000 0000.") == "to [IBAN]."
+
+
+  def test_cards():
+      assert mask_pii("card 4539 1488 0343 6467 declined") == "card [CARD] declined"
+      assert mask_pii("card 4111-1111-1111-1111") == "card [CARD]"
+      assert mask_pii("order 4539148803436468 id") == "order 4539148803436468 id"
+
+
+  def test_email_and_untouched():
+      assert mask_pii("user anna.kovacs@example.hu logged in") == "user [EMAIL] logged in"
+      line = "request 1234 took 250 ms, status 200, ref 2026-11-27"
+      assert mask_pii(line) == line
+
+
+  def test_combined():
+      line = "anna@bank.hu paid 4111 1111 1111 1111 to HU94999000160000000000000017"
+      assert mask_pii(line) == "[EMAIL] paid [CARD] to [IBAN]"

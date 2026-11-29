@@ -1,0 +1,79 @@
+id: tax-id-validate
+title: Validate a Hungarian personal tax ID
+category: validation
+difficulty: medium
+entry_point: is_valid_tax_id
+prompt:
+  en: |
+    The Hungarian personal tax ID (adóazonosító jel) has 10 digits: the first is 8; digits 2 to 6 are
+    the number of days between 1 January 1867 and the person's date of birth; digits 7 to 9 are a
+    sequence number; digit 10 is a check digit equal to (sum of digit_i * i for i = 1..9) modulo 11
+    (a remainder of 10 is never issued, so such a number is invalid). Write
+    `is_valid_tax_id(value: str, birth_date: date | None = None) -> bool`. Accept spaces; when
+    `birth_date` is given, digits 2 to 6 must match it. Return False for anything invalid, never raise.
+  hu: |
+    Az adóazonosító jel 10 számjegyű: az első jegy 8; a 2–6. jegy az 1867. január 1. és a születési
+    dátum között eltelt napok száma; a 7–9. jegy sorszám; a 10. jegy ellenőrző jegy, amely
+    (az i-edik számjegy * i összege, i = 1..9) 11-es maradéka (10-es maradékkal nem adnak ki számot,
+    így az ilyen szám érvénytelen). Írj egy
+    `is_valid_tax_id(value: str, birth_date: date | None = None) -> bool` függvényt. A szóközöket
+    fogadd el; ha a `birth_date` meg van adva, a 2–6. jegynek egyeznie kell vele. Minden érvénytelen
+    bemenetre False legyen az eredmény, kivétel nélkül.
+reference: |
+  from datetime import date
+
+  EPOCH = date(1867, 1, 1)
+
+
+  def is_valid_tax_id(value: str, birth_date: date | None = None) -> bool:
+      if not isinstance(value, str):
+          return False
+      digits = value.replace(" ", "")
+      if len(digits) != 10 or not (digits.isascii() and digits.isdigit()) or digits[0] != "8":
+          return False
+      check = sum(int(d) * i for i, d in enumerate(digits[:9], start=1)) % 11
+      if check == 10 or check != int(digits[9]):
+          return False
+      if birth_date is not None and int(digits[1:6]) != (birth_date - EPOCH).days:
+          return False
+      return True
+tests: |
+  from datetime import date
+
+  from solution import is_valid_tax_id
+
+  EPOCH = date(1867, 1, 1)
+
+
+  def make(birth, sequence):
+      nine = "8" + f"{(birth - EPOCH).days:05d}" + f"{sequence:03d}"
+      check = sum(int(d) * i for i, d in enumerate(nine, start=1)) % 11
+      return None if check == 10 else nine + str(check)
+
+
+  def test_valid_and_birth_date():
+      birth = date(1985, 6, 15)
+      numbers = [n for n in (make(birth, s) for s in range(20)) if n]
+      assert numbers
+      for number in numbers:
+          assert is_valid_tax_id(number)
+          assert is_valid_tax_id(number, birth)
+          assert is_valid_tax_id(f"{number[:5]} {number[5:]}")
+          assert not is_valid_tax_id(number, date(1985, 6, 16))
+
+
+  def test_remainder_ten_is_invalid():
+      birth = date(1990, 1, 1)
+      for sequence in range(1000):
+          nine = "8" + f"{(birth - EPOCH).days:05d}" + f"{sequence:03d}"
+          if sum(int(d) * i for i, d in enumerate(nine, start=1)) % 11 == 10:
+              assert not is_valid_tax_id(nine + "0")
+              return
+      raise AssertionError("no example found")
+
+
+  def test_invalid_shapes():
+      good = make(date(1985, 6, 15), 1) or make(date(1985, 6, 15), 2)
+      wrong_check = good[:9] + str((int(good[9]) + 1) % 10)
+      for value in (wrong_check, "7" + good[1:], good[:9], "8X" + good[2:], "", None):
+          assert not is_valid_tax_id(value), value

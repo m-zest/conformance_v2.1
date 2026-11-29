@@ -1,0 +1,74 @@
+id: day-count-interest
+title: Interest with day count conventions
+category: money
+difficulty: medium
+entry_point: accrued_interest
+prompt:
+  en: |
+    Write `accrued_interest(principal: Decimal, annual_rate_percent: Decimal, start: date, end: date,
+    convention: str) -> Decimal` for the interest earned from start (inclusive) to end (exclusive).
+    Conventions:
+    - "ACT/365": actual days / 365
+    - "ACT/360": actual days / 360
+    - "30E/360": days = 360 * (y2 - y1) + 30 * (m2 - m1) + (d2 - d1), where a day 31 counts as 30 for
+      both dates; divide by 360.
+    Interest = principal * rate / 100 * fraction, rounded to 2 decimals with ROUND_HALF_UP. Raise
+    ValueError when end is before start or the convention is unknown.
+  hu: |
+    Írj egy `accrued_interest(principal: Decimal, annual_rate_percent: Decimal, start: date, end: date,
+    convention: str) -> Decimal` függvényt, amely a start napjától (beleértve) az end napjáig (nem
+    beleértve) járó kamatot számolja. Napszámítási konvenciók:
+    - "ACT/365": tényleges napok / 365
+    - "ACT/360": tényleges napok / 360
+    - "30E/360": napok = 360 * (y2 - y1) + 30 * (m2 - m1) + (d2 - d1), ahol mindkét dátumnál a 31.
+      nap 30.-nak számít; ezt oszd 360-nal.
+    Kamat = principal * kamatláb / 100 * arány, két tizedesjegyre kerekítve ROUND_HALF_UP szerint.
+    Dobj ValueError kivételt, ha az end korábbi a startnál, vagy ismeretlen a konvenció.
+reference: |
+  from datetime import date
+  from decimal import ROUND_HALF_UP, Decimal
+
+
+  def accrued_interest(principal: Decimal, annual_rate_percent: Decimal, start: date, end: date,
+                       convention: str) -> Decimal:
+      if end < start:
+          raise ValueError("end is before start")
+      if convention == "ACT/365":
+          fraction = Decimal((end - start).days) / Decimal(365)
+      elif convention == "ACT/360":
+          fraction = Decimal((end - start).days) / Decimal(360)
+      elif convention == "30E/360":
+          d1, d2 = min(start.day, 30), min(end.day, 30)
+          days = 360 * (end.year - start.year) + 30 * (end.month - start.month) + (d2 - d1)
+          fraction = Decimal(days) / Decimal(360)
+      else:
+          raise ValueError(f"unknown convention {convention}")
+      value = Decimal(principal) * Decimal(annual_rate_percent) / Decimal(100) * fraction
+      return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+tests: |
+  from datetime import date
+  from decimal import Decimal
+
+  from solution import accrued_interest
+
+  P, R = Decimal("1000000"), Decimal("6")
+
+
+  def test_act_365_and_360():
+      assert accrued_interest(P, R, date(2026, 1, 1), date(2026, 4, 1), "ACT/365") == Decimal("14794.52")
+      assert accrued_interest(P, R, date(2026, 1, 1), date(2026, 4, 1), "ACT/360") == Decimal("15000.00")
+
+
+  def test_30e_360_month_ends():
+      assert accrued_interest(P, R, date(2026, 1, 31), date(2026, 3, 31), "30E/360") == Decimal("10000.00")
+      assert accrued_interest(P, R, date(2026, 2, 28), date(2026, 3, 31), "30E/360") == Decimal("5333.33")
+
+
+  def test_same_day_and_errors():
+      assert accrued_interest(P, R, date(2026, 5, 5), date(2026, 5, 5), "ACT/365") == Decimal("0.00")
+      for args in ((date(2026, 5, 6), date(2026, 5, 5), "ACT/365"), (date(2026, 1, 1), date(2026, 2, 1), "ACT/ACT")):
+          try:
+              accrued_interest(P, R, *args)
+          except ValueError:
+              continue
+          raise AssertionError(args)

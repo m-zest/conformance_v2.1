@@ -1,0 +1,109 @@
+id: payment-validate
+title: Validate an incoming payment order
+category: api
+difficulty: medium
+entry_point: validate_payment
+prompt:
+  en: |
+    Write `validate_payment(order: dict, today: date) -> list[str]` for the payments API. Return a list
+    of error codes (empty when valid), in this order of checks:
+    - "missing:<field>" for each missing required field, in the order debtor_iban, creditor_iban,
+      amount, currency, execution_date (then skip the other checks for that field);
+    - "invalid:debtor_iban" / "invalid:creditor_iban" unless the value, without spaces and in upper
+      case, is 2 letters, 2 digits and 11 to 30 letters or digits, and passes the MOD-97 check;
+    - "same_account" if both IBANs are valid and equal after normalising;
+    - "invalid:amount" unless the amount is a string with a positive decimal number with at most 2
+      decimals (for example "1500" or "99.90");
+    - "invalid:currency" unless it is "HUF", "EUR" or "USD";
+    - "invalid:execution_date" unless it is an ISO date string (YYYY-MM-DD) that is not before today.
+  hu: |
+    Írj egy `validate_payment(order: dict, today: date) -> list[str]` függvényt a fizetési API-hoz.
+    Hibakódok listáját add vissza (érvényes megbízásnál üres listát), az ellenőrzések alábbi
+    sorrendjében:
+    - "missing:<mező>" minden hiányzó kötelező mezőre, debtor_iban, creditor_iban, amount, currency,
+      execution_date sorrendben (az adott mezőre a többi ellenőrzést hagyd ki);
+    - "invalid:debtor_iban" / "invalid:creditor_iban", kivéve ha az érték szóközök nélkül, nagybetűsen
+      2 betű, 2 számjegy és 11–30 betű vagy számjegy, és megfelel a MOD-97 ellenőrzésnek;
+    - "same_account", ha mindkét IBAN érvényes, és normalizálás után egyenlő;
+    - "invalid:amount", kivéve ha az összeg egy pozitív decimális számot tartalmazó szöveg legfeljebb
+      2 tizedesjeggyel (például "1500" vagy "99.90");
+    - "invalid:currency", kivéve ha "HUF", "EUR" vagy "USD";
+    - "invalid:execution_date", kivéve ha ISO dátum szöveg (YYYY-MM-DD), amely nem korábbi a mai napnál.
+reference: |
+  import re
+  from datetime import date
+
+  REQUIRED = ("debtor_iban", "creditor_iban", "amount", "currency", "execution_date")
+
+
+  def _iban(value):
+      if not isinstance(value, str):
+          return None
+      iban = value.replace(" ", "").upper()
+      if not re.fullmatch(r"[A-Z]{2}\d{2}[A-Z0-9]{11,30}", iban):
+          return None
+      number = "".join(str(int(c, 36)) for c in iban[4:] + iban[:4])
+      return iban if int(number) % 97 == 1 else None
+
+
+  def validate_payment(order: dict, today: date) -> list:
+      errors = [f"missing:{field}" for field in REQUIRED if order.get(field) in (None, "")]
+      present = {f for f in REQUIRED if order.get(f) not in (None, "")}
+      ibans = {}
+      for field in ("debtor_iban", "creditor_iban"):
+          if field in present:
+              ibans[field] = _iban(order[field])
+              if ibans[field] is None:
+                  errors.append(f"invalid:{field}")
+      if ibans.get("debtor_iban") and ibans.get("debtor_iban") == ibans.get("creditor_iban"):
+          errors.append("same_account")
+      if "amount" in present:
+          amount = order["amount"]
+          if not (isinstance(amount, str) and re.fullmatch(r"\d+(\.\d{1,2})?", amount) and float(amount) > 0):
+              errors.append("invalid:amount")
+      if "currency" in present and order["currency"] not in ("HUF", "EUR", "USD"):
+          errors.append("invalid:currency")
+      if "execution_date" in present:
+          try:
+              value = order["execution_date"]
+              if not (isinstance(value, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)):
+                  raise ValueError
+              if date.fromisoformat(value) < today:
+                  raise ValueError
+          except ValueError:
+              errors.append("invalid:execution_date")
+      return errors
+tests: |
+  from datetime import date
+
+  from solution import validate_payment
+
+  TODAY = date(2026, 11, 27)
+  GOOD = {"debtor_iban": "HU42 1177 3016 1111 1018 0000 0000", "creditor_iban": "DE89370400440532013000",
+          "amount": "1500.50", "currency": "HUF", "execution_date": "2026-11-27"}
+
+
+  def test_valid():
+      assert validate_payment(GOOD, TODAY) == []
+      assert validate_payment({**GOOD, "amount": "1500", "execution_date": "2027-01-04"}, TODAY) == []
+
+
+  def test_missing_in_order():
+      assert validate_payment({"amount": "5", "currency": "EUR"}, TODAY) == [
+          "missing:debtor_iban", "missing:creditor_iban", "missing:execution_date"]
+
+
+  def test_invalid_values():
+      order = {**GOOD, "creditor_iban": "DE89370400440532013001", "amount": "1.005", "currency": "GBP",
+               "execution_date": "2026-11-26"}
+      assert validate_payment(order, TODAY) == [
+          "invalid:creditor_iban", "invalid:amount", "invalid:currency", "invalid:execution_date"]
+
+
+  def test_same_account_and_formats():
+      order = {**GOOD, "creditor_iban": "hu42117730161111101800000000"}
+      assert validate_payment(order, TODAY) == ["same_account"]
+      for amount in ("0", "-5", "abc", 100, "1e3"):
+          assert "invalid:amount" in validate_payment({**GOOD, "amount": amount}, TODAY), amount
+      for when in ("27/11/2026", "2026-13-01", "tomorrow"):
+          assert "invalid:execution_date" in validate_payment({**GOOD, "execution_date": when}, TODAY), when

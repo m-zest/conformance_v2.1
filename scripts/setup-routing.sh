@@ -5,10 +5,10 @@
 #   ./scripts/setup-routing.sh
 #
 # Answers can be given in advance, for example:
-#   ROUTING_TIERS=live ROUTING_GROQ_API_KEY=gsk_... ROUTING_LARGE_API_KEY=sk-ant-... ./scripts/setup-routing.sh
+#   ROUTING_TIERS=bedrock AWS_REGION_NAME=eu-central-1 AWS_AUTH=role ./scripts/setup-routing.sh
 #
 # Routing stays off for every policy until you set a policy's routing mode to shadow or enforce.
-# Llama Guard is switched off while routing runs. The keys are written to .env (readable only by you).
+# Llama Guard is switched off while routing runs. Keys are written to .env (readable only by you).
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -45,19 +45,47 @@ set_var() {   # set KEY=value in .env, replacing a commented or existing line
 echo "Conformance routing setup. Press Enter to accept the value in brackets."
 echo
 echo "Tiers:"
-echo "  live       small and medium on Groq, large on Claude Sonnet 5.5, local on this server (deploy/litellm/config.yaml)"
-echo "  simulator  every tier is the bundled simulator: checks the setup, measures nothing"
-ask ROUTING_TIERS "Tiers" "live"
+echo "  bedrock    Amazon Bedrock in the EU: Claude, gpt-oss, Qwen and Devstral (deploy/litellm/config.bedrock.yaml)"
+echo "  direct     Groq and Anthropic APIs with your own keys (deploy/litellm/config.yaml)"
+echo "  simulator  every model is the bundled simulator: checks the setup, measures nothing"
+ask ROUTING_TIERS "Tiers" "bedrock"
 
 profiles="$(current COMPOSE_PROFILES | tr ',' '\n' | grep -v -x -e guard -e local-tier -e '' | paste -sd, - || true)"
 case "$ROUTING_TIERS" in
-  live)
-    ask ROUTING_GROQ_API_KEY "Groq API key for the small and medium tiers (not shown)" "" hidden
-    [ -n "$ROUTING_GROQ_API_KEY" ] || { echo "A Groq key is needed for the live tiers."; exit 1; }
-    ask ROUTING_LARGE_API_KEY "Anthropic API key for the large tier (not shown)" "" hidden
-    [ -n "$ROUTING_LARGE_API_KEY" ] || { echo "A key for the large tier is needed."; exit 1; }
+  bedrock)
+    ask AWS_REGION_NAME "AWS region for Bedrock" "eu-central-1"
+    echo "AWS credentials:"
+    echo "  role    the IAM role of this EC2 server (nothing to enter; set the metadata hop limit to 2)"
+    echo "  keys    an AWS access key ID and secret access key"
+    echo "  apikey  a Bedrock API key"
+    ask AWS_AUTH "Credentials" "role"
+    case "$AWS_AUTH" in
+      role) ;;
+      keys)
+        ask AWS_ACCESS_KEY_ID "AWS access key ID" ""
+        ask AWS_SECRET_ACCESS_KEY "AWS secret access key (not shown)" "" hidden
+        [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ] || { echo "Both values are needed."; exit 1; }
+        set_var AWS_ACCESS_KEY_ID "${AWS_ACCESS_KEY_ID// /}"
+        set_var AWS_SECRET_ACCESS_KEY "${AWS_SECRET_ACCESS_KEY// /}"
+        ;;
+      apikey)
+        ask AWS_BEARER_TOKEN_BEDROCK "Bedrock API key (not shown)" "" hidden
+        [ -n "$AWS_BEARER_TOKEN_BEDROCK" ] || { echo "A Bedrock API key is needed."; exit 1; }
+        set_var AWS_BEARER_TOKEN_BEDROCK "${AWS_BEARER_TOKEN_BEDROCK// /}"
+        ;;
+      *) echo "Unknown credentials choice: $AWS_AUTH"; exit 1 ;;
+    esac
+    set_var AWS_REGION_NAME "$AWS_REGION_NAME"
+    set_var ROUTING_TIERS_CONFIG config.bedrock.yaml
+    profiles="${profiles:+$profiles,}local-tier"
+    ;;
+  direct)
+    ask ROUTING_GROQ_API_KEY "Groq API key (not shown)" "" hidden
+    [ -n "$ROUTING_GROQ_API_KEY" ] || { echo "A Groq key is needed."; exit 1; }
+    ask ROUTING_ANTHROPIC_API_KEY "Anthropic API key (not shown)" "" hidden
+    [ -n "$ROUTING_ANTHROPIC_API_KEY" ] || { echo "An Anthropic key is needed."; exit 1; }
     set_var ROUTING_GROQ_API_KEY "${ROUTING_GROQ_API_KEY// /}"
-    set_var ROUTING_LARGE_API_KEY "${ROUTING_LARGE_API_KEY// /}"
+    set_var ROUTING_ANTHROPIC_API_KEY "${ROUTING_ANTHROPIC_API_KEY// /}"
     set_var ROUTING_TIERS_CONFIG config.yaml
     profiles="${profiles:+$profiles,}local-tier"
     ;;
@@ -66,6 +94,8 @@ case "$ROUTING_TIERS" in
     ;;
   *) echo "Unknown tiers: $ROUTING_TIERS"; exit 1 ;;
 esac
+[ -n "$(current EVAL_UID)" ] || set_var EVAL_UID "$(id -u)"
+[ -n "$(current EVAL_GID)" ] || set_var EVAL_GID "$(id -g)"
 
 files="$(current COMPOSE_FILE)"
 files="${files:-docker-compose.yml}"
@@ -88,6 +118,10 @@ Start or update the stack:
 
   docker compose up -d --build
 
+Check that every model answers:
+
+  make eval-check
+
 Routing is now available but off for every policy. Switch a policy to shadow first: it records what the
-router would choose and changes nothing. docs/ROUTING.md explains the modes.
+router would choose and changes nothing. docs/ROUTING.md explains the modes, docs/EVALUATION.md the evaluation.
 EOT

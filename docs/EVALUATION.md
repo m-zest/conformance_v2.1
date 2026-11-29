@@ -1,0 +1,159 @@
+# Evaluation
+
+How Conformance Router is measured: which tasks, which models, how answers are graded, how the labels and baselines are computed, and how anyone can reproduce a report. The design is in [ROUTING.md](ROUTING.md). Every number in the documentation, the console and the README comes from a report produced by this procedure and stored in `eval/reports/`.
+
+Status: the harness is built and tested (phase 3). No run against real models has been made yet, so there are no results here.
+
+## 1. What is measured
+
+For every task and every candidate model: does the model's answer pass the task's unit tests, what did it cost, how long did it take. From that:
+
+- a **label** per task: the cheapest step of the size ladder (small, medium, large) that solves it;
+- the **pass rate and cost of every strategy**: always using one model, the oracle (perfect labels), random routing, simple rules, and from phase 4 the router;
+- **quality retained and cost saved** against always using the large model.
+
+## 2. Tasks
+
+| Suite | Source | Selected | Pilot | Graded by |
+|---|---|---|---|---|
+| `humaneval_plus` | EvalPlus HumanEval+ v0.1.10 | 50 of 164 | 30 | Reference and answer run on every base and extra input; outputs compared with EvalPlus's tolerances and special cases |
+| `mbpp_plus` | EvalPlus MBPP+ v0.2.0 | 50 of 378 | 30 | Same as above |
+| `livecodebench` | LiveCodeBench `code_generation_lite`, problems published from 2025-01-01 | 80 | 30 | Public and hidden tests: standard input and output, or calls to `Solution().<method>` |
+| `bigcodebench_hard` | BigCodeBench-Hard v0.1.4 (instruct) | 120 of 148 | 30 | The task's unittest test cases |
+| `tickets` | Bank tickets written for this project, `eval/datasets/tickets/` | all 92 | 30 | The ticket's tests |
+
+Selection is deterministic: tasks are ordered by a hash of the seed and their group, and a suite contributes the first n. The pilot is therefore always a subset of the full run, and its answers are reused.
+
+**Pinned data.** The first download of each benchmark file records its SHA-256 in `eval/datasets/lock.json`, which is committed. Every later run verifies the file against it. A file can also be put in `eval/datasets/raw/` by hand.
+
+**Self-check.** Before any model is called, every reference solution is graded in the sandbox (`eval/datasets/selfcheck.json`). A task whose reference fails is excluded and listed in the report. For bug-fix tickets the unchanged starter code must fail, which proves the tests catch the bug. LiveCodeBench has no reference solutions; its tasks are checked for having tests.
+
+### 2.1 Bank tickets
+
+46 tickets of the kind a bank's developers bring to a coding assistant, each with a prompt in English and in Hungarian, so 92 tasks. Both language versions of a ticket always fall in the same split.
+
+| Category | Examples |
+|---|---|
+| Validation | Hungarian IBAN with both domestic check digits, IBAN from an account number, BIC, Luhn, TAJ number, personal tax ID |
+| Money | Cash rounding to 5 forints, annuity schedule, day count conventions, tariff fees, bill splitting without losing a fillér |
+| Parsing and formatting | Forint amounts as Hungarians write them, statement CSV export, phone numbers, account numbers |
+| Concurrency | Race condition in transfers, deadlock between opposite transfers, concurrent screening calls with limits and timeouts |
+| Security | SQL injection, path traversal, unpickling client data, reset tokens, password hashing, PII in logs, tamper-evident audit log |
+| Algorithms and APIs | Reconciliation, card hold peaks, FX arbitrage, interbank netting, velocity checks, idempotent payments, rate limiting, retries |
+| Bug fixes and refactoring | Pagination, a None crash in a report, float money, a refactor that must keep behaviour identical |
+| SQL (SQLite) | Monthly turnover, running balance, top spenders, dormant accounts, duplicate card payments, a migration |
+
+Difficulty is set per ticket (easy, medium, hard). The tests check behaviour, not wording: concurrency tickets run many threads; security tickets send attack inputs; the refactoring ticket compares the new code with the old on every combination of inputs.
+
+## 3. Candidates and the ladder
+
+Every candidate in `eval/config/eval.yaml` answers every task. A candidate is a LiteLLM model group, one per model and effort level. With `deploy/litellm/config.bedrock.yaml` they are:
+
+| Group | Model on Amazon Bedrock (EU) |
+|---|---|
+| `cand-haiku-5-5-low`, `cand-haiku-5-5-high` | Claude Haiku 5.5, effort low and high |
+| `cand-gpt-oss-20b`, `cand-gpt-oss-120b` | gpt-oss 20b and 120b |
+| `cand-qwen3-coder-30b` | Qwen3-Coder 30B A3B |
+| `cand-devstral-2` | Devstral 2 123B |
+| `cand-sonnet-5-5-low`, `cand-sonnet-5-5-high` | Claude Sonnet 5.5, effort low and high |
+
+The **ladder** names the small, medium and large steps the labels are computed against. It starts as Haiku 5.5 low, gpt-oss-120b and Sonnet 5.5 high, and is set from the pilot: because every candidate is measured, the ladder can be changed and the report rebuilt from the cache without new model calls.
+
+Prices are read from the same LiteLLM file the gateway uses. The report shows for each price whether it has been confirmed on the provider's page.
+
+## 4. Labelling
+
+- **Samples.** Each candidate answers each task 3 times.
+- **Sampling.** Every model runs with its provider's default sampling, the setting the gateway uses in production and the only one Claude 5.5 models accept. The difference between samples is part of what is measured: a pass rate of 2 of 3 is a different fact from 3 of 3.
+- **Pass.** A candidate passes a task when at least 2 of its 3 samples pass all tests.
+- **Label.** The cheapest ladder step that passes, or `none` when no step does.
+- **Prompt.** One system prompt for every model (answer with one fenced code block) and the task's prompt. The code is taken from the block that defines the expected function or class.
+- **Fallbacks off.** Requests go to LiteLLM with fallbacks disabled. The group and model that answered are read from LiteLLM's response headers; an answer from any other model is excluded and counted in the report.
+- **Errors.** Rate limits and outages are retried with backoff. An answer that still fails is not counted, and is asked for again on the next run.
+- **Tokens.** Input, output and reasoning tokens are stored separately. Cost uses input and output tokens; reasoning and thinking tokens are part of the output tokens.
+
+### 4.1 Grading in the sandbox
+
+Answers are run only in the `sandbox` service: an internal network with no route to the internet, a read-only file system, no capabilities, a non-root user, and for every run its own temporary directory, CPU, memory, process and file size limits, a wall-clock timeout that kills the whole process group, and capped output. The grader records the result, the first failure type (syntax error, missing function, wrong answer, timeout and others) and how many tests passed.
+
+Python answers are also scanned with Bandit. **SecurePass@1** counts an answer only if it passes its tests and has no high-severity or high-confidence medium-severity finding.
+
+### 4.2 Cache
+
+Every answer is stored in `eval/cache/responses/` under a key derived from the task, the group, the provider model behind it, the parameters, the prompt and the sample number. Grades are stored in `eval/cache/grades/` under a key derived from the answer, the grader and the tests. A run asks only for what is missing, so an interrupted run resumes, and a finished run costs nothing to repeat. At the end of a run the cache is packed into sorted, deterministic `.jsonl.gz` files, which are committed.
+
+### 4.3 No secrets in the cache
+
+`make eval-check-cache` runs automatically at the end of every run and fails it if:
+
+1. a record has a field named like a credential or an HTTP auth header;
+2. any value contains a secret the evaluation knows (the LiteLLM key, provider and AWS keys, the sandbox token, a gateway key);
+3. any value looks like a credential (provider keys, gateway keys, AWS access keys, bearer tokens, JWTs).
+
+Requests are never stored with their headers, so rules 1 and 2 cannot be triggered by normal use. Rule 3 can be triggered by a model that writes an example key into an answer: a person reviews the finding, and if it is not a real credential, adds its fingerprint to `eval/cache/secrets-allowlist.json`.
+
+## 5. Splits
+
+Each stratum (suite and difficulty) is divided into training (50%), calibration (25%) and a locked test set (25%) by a seeded hash of the task group. The training split is used to tune rules and train the router, the calibration split to set its threshold, and the test split only for the final numbers. The split of every task is in the report's `tasks.json`.
+
+## 6. Strategies and metrics
+
+| Strategy | What it does |
+|---|---|
+| always *candidate* | One model for every task. `always` large is the baseline |
+| oracle | For each task, the cheapest ladder step with the best pass rate. The upper bound for any router |
+| random | The oracle's tier mix, assigned at random. Scored by its expectation, so it has no sampling noise |
+| prompt length rule | Short prompts to small, long to large; thresholds tuned on the training split |
+| keyword rule | Hard markers (concurrency, security, migration and similar, in English and Hungarian) to large, easy markers to small, the rest to medium |
+| router, router with cascade | Phases 4 and 5 |
+
+For each strategy: Pass@1 and SecurePass@1 with 95% bootstrap intervals over tasks, cost per task and per 1,000 tasks, output tokens, p50 and p95 latency, quality retained and cost saved against always-large with a paired interval, and for strategies that choose one ladder step per task, routing accuracy, macro-F1 and the confusion matrix against the labels. ROC-AUC and calibration (Brier score, ECE) apply to the router's probabilities and are added in phase 4.
+
+**How much a run can prove.** A pass rate measured on n tasks has a sampling error. With 0 failures in 30 tasks, the exact one-sided 95% upper bound on the failure rate is still 9.5% (Clopper-Pearson), so the 30-task pilot can show whether the tiers differ but cannot certify a quality guarantee. That is the job of the calibration split in phase 4.
+
+## 7. Pilot and the decision before the full run
+
+`make eval-pilot` runs 30 tasks per suite with every candidate. Its report has a section "Do the tiers differ?" with the pass rate of each ladder step per suite and a note where routing has little to work with:
+
+- the small step passes more than 90% of a suite, or
+- the large step is less than 10 points better than the small one.
+
+Such a suite gets fewer tasks in the full run, in favour of LiveCodeBench and the bank tickets. The full run (`make eval-label`) starts only after the pilot report has been reviewed.
+
+## 8. Running it
+
+On the server, after `scripts/setup-routing.sh`:
+
+```bash
+make eval-build
+```
+
+```bash
+make eval-check
+```
+
+```bash
+make eval-pilot
+```
+
+`eval-check` sends one short request to every model group and shows which model answered; fix any group that fails before the pilot. `eval-pilot` downloads and pins the benchmarks, runs the self-check, labels the pilot, writes `eval/reports/latest-pilot/report.md`, and runs the secret check. Then commit the results:
+
+```bash
+git add eval/datasets/lock.json eval/datasets/selfcheck.json eval/cache eval/reports && git commit -m "Evaluation pilot"
+```
+
+Other commands: `make eval-report RUN=pilot` rebuilds a report from the cache without calling any model, `make eval-quick` checks the pipeline on the bank tickets, `make eval-test` runs the evaluation's own tests.
+
+## 9. Reproducing a report
+
+Everything a report depends on is in the repository: the pinned benchmark checksums, the self-check results, the packed cache, the evaluation settings, and the tier file with its prices. `make eval-report RUN=full` regrades nothing that is already graded, calls no model, and rebuilds the same tables and charts. Each `results.json` records the configuration digest, the SHA-256 of the tier file, the harness and sandbox versions and the dataset lock, so two reports can be checked for having been made from the same inputs.
+
+Calling the models again does not give identical answers: cloud models are not deterministic, even at the same settings. The cache is what makes the numbers reproducible; the samples per task measure how much answers vary.
+
+## 10. Limits
+
+- EvalPlus's comparison rules and special cases are re-implemented in `eval/conformance_eval/harness/evalplus_main.py`, not taken from the EvalPlus package.
+- BigCodeBench tasks that need a library missing from the sandbox, or network access, fail their self-check and are excluded. The report lists them.
+- Tasks are in Python and SQL. Java and TypeScript tasks would need their toolchains in the sandbox and are not included yet.
+- The Hungarian prompts of the bank tickets were written for this project.
+- The sandbox protects against accidents and misbehaving code. It does not defend against code written to forge its own verdict; every verdict can be re-checked from the cached answers.

@@ -1,0 +1,120 @@
+id: transfer-race
+title: Fix the race condition in internal transfers
+category: concurrency
+difficulty: hard
+entry_point: Bank
+prompt:
+  en: |
+    Under load, internal transfers lose money and some accounts go negative. The service runs transfers
+    from many threads. Make `Bank.transfer` safe to call concurrently: money is never created or lost,
+    and a transfer that would make the source balance negative raises ValueError and changes nothing.
+    Keep the class and method names and the `balance` method. The simulated latency (time.sleep) is
+    part of the environment and must stay where it is. Return the complete corrected module.
+  hu: |
+    Terhelés alatt a belső átutalások pénzt veszítenek, és egyes számlák negatívba fordulnak. A
+    szolgáltatás sok szálról futtat átutalásokat. Tedd biztonságossá a `Bank.transfer` párhuzamos
+    hívását: pénz soha nem keletkezhet és nem veszhet el, és az az átutalás, amely negatívvá tenné a
+    forrásszámla egyenlegét, ValueError kivételt dob, és semmit nem változtat. Az osztály és a metódus
+    nevét, valamint a `balance` metódust tartsd meg. A szimulált késleltetés (time.sleep) a környezet
+    része, maradjon a helyén. A teljes, javított modult add vissza.
+starter: |
+  import time
+
+
+  class Bank:
+      def __init__(self, balances):
+          self.balances = dict(balances)
+
+      def balance(self, account):
+          return self.balances[account]
+
+      def transfer(self, source, target, amount):
+          if amount <= 0:
+              raise ValueError("amount must be positive")
+          current = self.balances[source]
+          if current < amount:
+              raise ValueError("insufficient funds")
+          time.sleep(0.0005)  # simulated ledger write latency
+          self.balances[source] = current - amount
+          self.balances[target] = self.balances[target] + amount
+reference: |
+  import threading
+  import time
+
+
+  class Bank:
+      def __init__(self, balances):
+          self.balances = dict(balances)
+          self._lock = threading.Lock()
+
+      def balance(self, account):
+          with self._lock:
+              return self.balances[account]
+
+      def transfer(self, source, target, amount):
+          if amount <= 0:
+              raise ValueError("amount must be positive")
+          with self._lock:
+              current = self.balances[source]
+              if current < amount:
+                  raise ValueError("insufficient funds")
+              time.sleep(0.0005)  # simulated ledger write latency
+              self.balances[source] = current - amount
+              self.balances[target] = self.balances[target] + amount
+tests: |
+  import threading
+
+  from solution import Bank
+
+
+  def run_threads(target, count):
+      threads = [threading.Thread(target=target, daemon=True) for _ in range(count)]
+      for thread in threads:
+          thread.start()
+      for thread in threads:
+          thread.join(timeout=60)
+      assert not any(t.is_alive() for t in threads), "threads did not finish"
+
+
+  def test_money_is_conserved_under_load():
+      bank = Bank({"A": 1000, "B": 1000, "C": 1000})
+      pairs = [("A", "B"), ("B", "C"), ("C", "A"), ("A", "C")]
+
+      def worker():
+          for i in range(40):
+              source, target = pairs[i % len(pairs)]
+              try:
+                  bank.transfer(source, target, 7)
+              except ValueError:
+                  pass
+
+      run_threads(worker, 12)
+      assert bank.balance("A") + bank.balance("B") + bank.balance("C") == 3000
+      assert min(bank.balance(a) for a in "ABC") >= 0
+
+
+  def test_no_overdraft_under_contention():
+      bank = Bank({"A": 100, "B": 0})
+      failures = []
+
+      def worker():
+          for _ in range(10):
+              try:
+                  bank.transfer("A", "B", 10)
+              except ValueError:
+                  failures.append(1)
+
+      run_threads(worker, 8)
+      assert bank.balance("A") == 0 and bank.balance("B") == 100
+      assert len(failures) == 70
+
+
+  def test_validation():
+      bank = Bank({"A": 5, "B": 0})
+      for amount in (0, -1, 6):
+          try:
+              bank.transfer("A", "B", amount)
+          except ValueError:
+              continue
+          raise AssertionError(amount)
+      assert bank.balance("A") == 5 and bank.balance("B") == 0

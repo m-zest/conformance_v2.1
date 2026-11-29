@@ -35,7 +35,10 @@ verify:  ## Verify the audit ledger from the command line
 test:  ## Run the backend test suite locally
 	cd backend && python -m pytest -q
 
-ROUTING := $(COMPOSE) -f docker-compose.yml -f docker-compose.routing.yml
+# Routing commands use the routing override; on a live installation COMPOSE_FILE in .env already names it.
+ROUTING := $(COMPOSE) $(if $(shell grep -s '^COMPOSE_FILE=.*routing' .env),,-f docker-compose.yml -f docker-compose.routing.yml)
+EVAL := $(ROUTING) --profile eval run --rm eval
+RUN ?= pilot
 
 routing-up:  ## Start the stack with routing (LiteLLM tiers; simulator tiers unless .env says otherwise)
 	$(ROUTING) up -d --build
@@ -44,4 +47,36 @@ routing-test:  ## Routing tests with coverage, lint and type checks
 	cd backend && python -m pytest -q tests/test_routing.py --cov=app/routing --cov-report=term-missing --cov-fail-under=90
 	cd backend && ruff check app/routing tests/test_routing.py && python -m mypy app/routing
 
-.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test
+eval-build:  ## Build the sandbox and evaluation images
+	$(ROUTING) --profile eval build sandbox eval
+
+eval-check:  ## Send one short request to every model group and show which answer
+	$(EVAL) check
+
+eval-fetch:  ## Download the benchmark files and pin their checksums in eval/datasets/lock.json
+	$(EVAL) fetch
+
+eval-selfcheck:  ## Grade every reference solution in the sandbox; failing tasks are excluded
+	$(EVAL) selfcheck
+
+eval-pilot:  ## Pilot: 30 tasks per suite, every candidate, 3 samples; report in eval/reports/latest-pilot
+	$(EVAL) pilot
+
+eval-label:  ## Full labelling run and final report (eval/reports/latest-full)
+	$(EVAL) label
+
+eval-report:  ## Rebuild a report from the cache without calling any model (RUN=pilot|full|quick)
+	$(EVAL) report --run $(RUN)
+
+eval-quick:  ## Pipeline check on the bank tickets with the configured tiers
+	$(EVAL) quick --suites tickets
+
+eval-check-cache:  ## Prove the cache and reports hold no keys, headers or credentials
+	$(EVAL) check-cache
+
+eval-test:  ## Evaluation and sandbox tests, lint and type checks (no Docker needed)
+	cd eval && python -m pytest -q tests --cov=conformance_eval --cov=sandbox_server --cov-report=term --cov-fail-under=90
+	cd eval && ruff check conformance_eval tests ../sandbox/sandbox_server && python -m mypy conformance_eval
+
+.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test eval-build eval-check \
+	eval-fetch eval-selfcheck eval-pilot eval-label eval-report eval-quick eval-check-cache eval-test

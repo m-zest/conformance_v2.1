@@ -1,0 +1,58 @@
+id: hu-iban-build
+title: Build an IBAN from a Hungarian account number
+category: validation
+difficulty: medium
+entry_point: account_to_iban
+prompt:
+  en: |
+    Write `account_to_iban(account: str) -> str`. The input is a Hungarian account number of 16 or 24
+    digits, possibly with spaces or hyphens. Pad a 16-digit number with eight zeros to 24 digits. Check
+    both domestic check digits (the first 8 digits and the remaining 16 digits, each weighted
+    9, 7, 3, 1 repeated, must sum to a multiple of 10) and raise ValueError if either fails or the
+    format is wrong. Return the IBAN without spaces: "HU", the two ISO 13616 check digits, and the 24
+    digits.
+  hu: |
+    Írj egy `account_to_iban(account: str) -> str` függvényt. A bemenet 16 vagy 24 jegyű magyar
+    számlaszám, szóközökkel vagy kötőjelekkel is lehet. A 16 jegyű számot egészítsd ki nyolc nullával
+    24 jegyűre. Ellenőrizd mindkét belföldi ellenőrző jegyet (az első 8 jegy és a maradék 16 jegy
+    ismétlődő 9, 7, 3, 1 súlyokkal szorzott összege 10-zel osztható legyen), és dobj ValueError
+    kivételt, ha bármelyik hibás vagy a formátum rossz. Szóköz nélküli IBAN-t adj vissza: "HU", a két
+    ISO 13616 ellenőrző jegy és a 24 számjegy.
+reference: |
+  def _domestic_ok(digits: str) -> bool:
+      weights = (9, 7, 3, 1)
+      return sum(int(d) * weights[i % 4] for i, d in enumerate(digits)) % 10 == 0
+
+
+  def account_to_iban(account: str) -> str:
+      digits = account.replace(" ", "").replace("-", "")
+      if not (digits.isascii() and digits.isdigit()) or len(digits) not in (16, 24):
+          raise ValueError("an account number has 16 or 24 digits")
+      if len(digits) == 16:
+          digits += "0" * 8
+      if not (_domestic_ok(digits[:8]) and _domestic_ok(digits[8:])):
+          raise ValueError("domestic check digit is wrong")
+      number = "".join(str(int(c, 36)) for c in digits + "HU00")
+      return f"HU{98 - int(number) % 97:02d}{digits}"
+tests: |
+  from solution import account_to_iban
+
+
+  def test_examples():
+      assert account_to_iban("11773016-11111018") == "HU42117730161111101800000000"
+      assert account_to_iban("11773016 11111018 00000000") == "HU42117730161111101800000000"
+      assert account_to_iban("999000160000000000000017") == "HU94999000160000000000000017"
+
+
+  def test_check_digits_have_two_places():
+      iban = account_to_iban("11773016-11111018")
+      assert len(iban) == 28 and iban[2:4].isdigit()
+
+
+  def test_invalid():
+      for value in ("11773017-11111018", "11773016-11111019", "1177301611111", "11773016-1111101X"):
+          try:
+              account_to_iban(value)
+          except ValueError:
+              continue
+          raise AssertionError(value)

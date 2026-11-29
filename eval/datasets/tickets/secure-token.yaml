@@ -1,0 +1,57 @@
+id: secure-token
+title: Secure password reset tokens
+category: security
+difficulty: easy
+entry_point: new_reset_token
+prompt:
+  en: |
+    Write `new_reset_token() -> str` and `token_matches(given: str, expected: str) -> bool` for the
+    password reset e-mails. A token must be unpredictable: at least 32 bytes from a cryptographically
+    secure source, encoded URL-safe (letters, digits, "-" and "_" only), at least 43 characters.
+    `token_matches` must compare in constant time and return False (never raise) for non-string input.
+  hu: |
+    Írj egy `new_reset_token() -> str` és egy `token_matches(given: str, expected: str) -> bool`
+    függvényt a jelszó-visszaállító e-mailekhez. A token legyen kiszámíthatatlan: legalább 32 bájt
+    kriptográfiailag biztonságos forrásból, URL-biztos kódolással (csak betűk, számjegyek, "-" és "_"),
+    legalább 43 karakter hosszan. A `token_matches` állandó idő alatt hasonlítson össze, és nem szöveges
+    bemenetre False-t adjon vissza (soha ne dobjon kivételt).
+reference: |
+  import hmac
+  import secrets
+
+
+  def new_reset_token() -> str:
+      return secrets.token_urlsafe(32)
+
+
+  def token_matches(given, expected) -> bool:
+      if not isinstance(given, str) or not isinstance(expected, str):
+          return False
+      return hmac.compare_digest(given.encode(), expected.encode())
+tests: |
+  import random
+  import re
+
+  from solution import new_reset_token, token_matches
+
+
+  def test_format_and_uniqueness():
+      tokens = {new_reset_token() for _ in range(200)}
+      assert len(tokens) == 200
+      for token in tokens:
+          assert len(token) >= 43 and re.fullmatch(r"[A-Za-z0-9_-]+", token), token
+
+
+  def test_not_from_the_random_module():
+      random.seed(1234)
+      first = new_reset_token()
+      random.seed(1234)
+      second = new_reset_token()
+      assert first != second
+
+
+  def test_matching():
+      token = new_reset_token()
+      assert token_matches(token, token)
+      assert not token_matches(token, token[:-1] + ("A" if token[-1] != "A" else "B"))
+      assert not token_matches(None, token) and not token_matches(token, 5)

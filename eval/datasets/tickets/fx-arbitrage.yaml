@@ -1,0 +1,91 @@
+id: fx-arbitrage
+title: Detect an arbitrage loop in exchange rates
+category: algorithm
+difficulty: hard
+entry_point: find_arbitrage
+prompt:
+  en: |
+    The treasury desk wants a sanity check on the rate table. Write
+    `find_arbitrage(rates: dict[tuple[str, str], float]) -> list[str] | None`, where rates[(a, b)] is
+    how many units of b one unit of a buys. Return a cycle of currencies [c0, c1, ..., ck, c0] such that
+    converting along it multiplies the amount by more than 1.000001, or None if no such cycle exists.
+    Rates are positive; there may be up to 60 currencies. Any profitable cycle is acceptable.
+  hu: |
+    A treasury osztály ellenőrizni szeretné az árfolyamtáblát. Írj egy
+    `find_arbitrage(rates: dict[tuple[str, str], float]) -> list[str] | None` függvényt, ahol a
+    rates[(a, b)] azt adja meg, hogy egy egység a hány egység b-t ér. Adj vissza egy
+    [c0, c1, ..., ck, c0] devizakört, amely mentén váltva az összeg több mint 1,000001-szeresére nő,
+    vagy None-t, ha nincs ilyen kör. Az árfolyamok pozitívak; legfeljebb 60 deviza lehet. Bármely
+    nyereséges kör elfogadható.
+reference: |
+  import math
+
+
+  def find_arbitrage(rates):
+      nodes = sorted({c for pair in rates for c in pair})
+      edges = [(a, b, -math.log(r)) for (a, b), r in rates.items()]
+      distance = {n: 0.0 for n in nodes}
+      parent = {n: None for n in nodes}
+      last = None
+      for _ in range(len(nodes)):
+          last = None
+          for a, b, w in edges:
+              if distance[a] + w < distance[b] - 1e-12:
+                  distance[b] = distance[a] + w
+                  parent[b] = a
+                  last = b
+      if last is None:
+          return None
+      node = last
+      for _ in range(len(nodes)):
+          node = parent[node]
+      cycle = [node]
+      current = parent[node]
+      while current != node:
+          cycle.append(current)
+          current = parent[current]
+      cycle.append(node)
+      cycle.reverse()
+      product = 1.0
+      for a, b in zip(cycle, cycle[1:]):
+          product *= rates[(a, b)]
+      return cycle if product > 1.000001 else None
+tests: |
+  import random
+
+  from solution import find_arbitrage
+
+
+  def gain(rates, cycle):
+      product = 1.0
+      for a, b in zip(cycle, cycle[1:]):
+          product *= rates[(a, b)]
+      return product
+
+
+  def consistent_rates(currencies, seed):
+      rng = random.Random(seed)
+      value = {c: rng.uniform(0.5, 500) for c in currencies}
+      return {(a, b): value[b] / value[a] for a in currencies for b in currencies if a != b}
+
+
+  def test_no_arbitrage_in_consistent_table():
+      rates = consistent_rates(["HUF", "EUR", "USD", "CHF", "GBP"], 1)
+      assert find_arbitrage(rates) is None
+
+
+  def test_finds_a_profitable_cycle():
+      rates = consistent_rates(["HUF", "EUR", "USD", "CHF", "GBP"], 2)
+      rates[("EUR", "USD")] *= 1.01
+      cycle = find_arbitrage(rates)
+      assert cycle is not None and cycle[0] == cycle[-1] and len(cycle) >= 3
+      assert gain(rates, cycle) > 1.000001
+
+
+  def test_larger_table():
+      currencies = [f"C{i:02d}" for i in range(60)]
+      rates = consistent_rates(currencies, 3)
+      assert find_arbitrage(rates) is None
+      rates[("C10", "C20")] *= 1.002
+      cycle = find_arbitrage(rates)
+      assert cycle is not None and gain(rates, cycle) > 1.000001

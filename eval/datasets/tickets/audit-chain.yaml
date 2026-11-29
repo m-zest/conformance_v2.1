@@ -1,0 +1,111 @@
+id: audit-chain
+title: Tamper-evident audit log
+category: security
+difficulty: hard
+entry_point: AuditLog
+prompt:
+  en: |
+    Write a tamper-evident audit log. `AuditLog().append(event: dict) -> dict` adds an entry
+    {"seq": n, "event": event, "prev_hash": ..., "hash": ...} where seq starts at 1, prev_hash is the
+    previous entry's hash ("0" * 64 for the first), and hash is the SHA-256 hex digest of the UTF-8
+    string f"{seq}|{prev_hash}|{canonical}", canonical being json.dumps(event, sort_keys=True,
+    separators=(",", ":"), ensure_ascii=False). `AuditLog.entries` is the list of entries. Also write a
+    function `verify(entries: list[dict]) -> int | None` that returns the seq of the first entry that is
+    wrong (changed event, wrong hash, wrong prev_hash, or a seq that is not the previous seq + 1), or
+    None if the whole chain is valid.
+  hu: |
+    Írj egy manipulációt felfedő auditnaplót. Az `AuditLog().append(event: dict) -> dict` egy
+    {"seq": n, "event": event, "prev_hash": ..., "hash": ...} bejegyzést ad hozzá, ahol a seq 1-től
+    indul, a prev_hash az előző bejegyzés hash-e (az elsőnél "0" * 64), a hash pedig az
+    f"{seq}|{prev_hash}|{canonical}" UTF-8 szöveg SHA-256 hexa kivonata, ahol a canonical
+    json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False). Az `AuditLog.entries`
+    a bejegyzések listája. Írj egy `verify(entries: list[dict]) -> int | None` függvényt is, amely az
+    első hibás bejegyzés seq értékét adja vissza (módosított esemény, hibás hash, hibás prev_hash, vagy
+    olyan seq, amely nem az előző seq + 1), illetve None-t, ha a teljes lánc érvényes.
+reference: |
+  import hashlib
+  import json
+
+  GENESIS = "0" * 64
+
+
+  def _hash(seq, prev_hash, event):
+      canonical = json.dumps(event, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+      return hashlib.sha256(f"{seq}|{prev_hash}|{canonical}".encode("utf-8")).hexdigest()
+
+
+  class AuditLog:
+      def __init__(self):
+          self.entries = []
+
+      def append(self, event: dict) -> dict:
+          seq = len(self.entries) + 1
+          prev_hash = self.entries[-1]["hash"] if self.entries else GENESIS
+          entry = {"seq": seq, "event": event, "prev_hash": prev_hash, "hash": _hash(seq, prev_hash, event)}
+          self.entries.append(entry)
+          return entry
+
+
+  def verify(entries):
+      prev_hash = GENESIS
+      expected_seq = 1
+      for entry in entries:
+          seq = entry.get("seq")
+          if seq != expected_seq or entry.get("prev_hash") != prev_hash:
+              return seq if isinstance(seq, int) else expected_seq
+          if entry.get("hash") != _hash(seq, prev_hash, entry.get("event")):
+              return seq
+          prev_hash = entry["hash"]
+          expected_seq += 1
+      return None
+tests: |
+  import copy
+  import hashlib
+  import json
+
+  from solution import AuditLog, verify
+
+
+  def build():
+      log = AuditLog()
+      for i in range(5):
+          log.append({"actor": "admin@bank.example", "action": "policy.updated", "n": i, "note": "árfolyam"})
+      return log
+
+
+  def test_hash_format():
+      log = AuditLog()
+      entry = log.append({"b": 2, "a": "é"})
+      canonical = json.dumps({"a": "é", "b": 2}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+      expected = hashlib.sha256(f"1|{'0' * 64}|{canonical}".encode()).hexdigest()
+      assert entry["seq"] == 1 and entry["prev_hash"] == "0" * 64 and entry["hash"] == expected
+      second = log.append({"x": 1})
+      assert second["prev_hash"] == entry["hash"] and second["seq"] == 2
+
+
+  def test_valid_chain():
+      assert verify(build().entries) is None
+      assert verify([]) is None
+
+
+  def test_changed_event_detected():
+      entries = copy.deepcopy(build().entries)
+      entries[2]["event"]["action"] = "policy.deleted"
+      assert verify(entries) == 3
+
+
+  def test_deleted_and_reordered_entries_detected():
+      entries = copy.deepcopy(build().entries)
+      del entries[1]
+      assert verify(entries) == 3
+      entries = copy.deepcopy(build().entries)
+      entries[1], entries[2] = entries[2], entries[1]
+      assert verify(entries) == 3
+
+
+  def test_recomputed_hash_breaks_next_link():
+      entries = copy.deepcopy(build().entries)
+      entries[0]["event"]["n"] = 99
+      canonical = json.dumps(entries[0]["event"], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+      entries[0]["hash"] = hashlib.sha256(f"1|{'0' * 64}|{canonical}".encode()).hexdigest()
+      assert verify(entries) == 2

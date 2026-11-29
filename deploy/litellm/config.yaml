@@ -1,81 +1,72 @@
-# Conformance routing tiers, live version.
+# Conformance routing tiers, direct provider APIs (Groq and Anthropic).
 #
-# One model group per tier. The gateway sends an enforced route to the group named by the policy
-# (tier-small, tier-medium, tier-large, tier-local) and reads this file for the tier list and the
-# prices (ROUTING_TIERS_FILE), so the gateway, LiteLLM and the evaluation use the same numbers.
-# To change a model, change it here, together with its price. Nothing else names a model.
+# An alternative to config.bedrock.yaml for an installation without AWS. Groq has no EU data
+# residency option for self-serve accounts, so for a bank config.bedrock.yaml is the recommended file.
+# Groq's llama-3.1-8b-instant is no longer offered to self-serve accounts, so the small tier is
+# gpt-oss-20b.
 #
 # Keys come from the environment of the litellm container, never from this file:
-#   ROUTING_GROQ_API_KEY    small and medium tiers, and the gpt-oss-120b comparison
-#   ROUTING_LARGE_API_KEY   large tier
-#   LITELLM_MASTER_KEY      the key the gateway uses to call LiteLLM
+#   ROUTING_GROQ_API_KEY        gpt-oss groups on Groq
+#   ROUTING_ANTHROPIC_API_KEY   Claude groups
+#   LITELLM_MASTER_KEY          the key the gateway and the evaluation use to call LiteLLM
 #
-# conformance_* keys in model_info are read by the gateway and ignored by LiteLLM:
-#   conformance_tier             small | medium | large | local. Groups without it are not tiers.
-#   conformance_role             quality (a size step) or residency (on-premises, never escalated to cloud)
-#   conformance_price_source     where the price was taken from
-#   conformance_price_confirmed  true only after the price was checked on the provider's own page
+# Two kinds of groups: tier-* (what the gateway routes to) and cand-* (candidates the evaluation
+# labels, one per (model, effort) pair, no fallbacks). The conformance_* keys in model_info are read
+# by the gateway and the evaluation and ignored by LiteLLM; see config.bedrock.yaml for their meaning.
 #
-# Prices are USD per token. Reasoning tokens of the gpt-oss models are part of completion_tokens
-# in Groq's usage, so they are billed at the output price. Thinking tokens of Claude are billed
-# as output tokens as well.
+# Prices are USD per token. Claude prices are from Anthropic's pricing documentation. Groq prices are
+# from the LiteLLM 1.109.1 price table and are to be checked on Groq's pricing page. Reasoning and
+# thinking tokens are part of the output tokens and are billed at the output price.
 
 model_list:
+  # ----- tiers: what the gateway routes to
   - model_name: tier-small
     litellm_params:
-      model: groq/llama-3.1-8b-instant
+      model: groq/openai/gpt-oss-20b
       api_key: os.environ/ROUTING_GROQ_API_KEY
+      reasoning_effort: medium
     model_info:
-      input_cost_per_token: 0.00000005    # $0.05 per million
-      output_cost_per_token: 0.00000008   # $0.08 per million
+      input_cost_per_token: 0.000000075
+      output_cost_per_token: 0.0000003
       conformance_tier: small
       conformance_role: quality
-      conformance_price_source: published third-party price lists; not in the LiteLLM 1.109.1 price table
+      conformance_price_source: LiteLLM 1.109.1 price table (Groq)
       conformance_price_confirmed: false
 
   - model_name: tier-medium
     litellm_params:
-      model: groq/openai/gpt-oss-20b
-      api_key: os.environ/ROUTING_GROQ_API_KEY
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ROUTING_ANTHROPIC_API_KEY
+      reasoning_effort: high
+      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
+      additional_drop_params: ["temperature", "top_p", "top_k"]
     model_info:
-      input_cost_per_token: 0.000000075   # $0.075 per million
-      output_cost_per_token: 0.0000003    # $0.30 per million, reasoning tokens included
+      input_cost_per_token: 0.0000001
+      output_cost_per_token: 0.0000005
+      cache_read_input_token_cost: 0.00000001
       conformance_tier: medium
       conformance_role: quality
-      conformance_price_source: LiteLLM 1.109.1 price table
-      conformance_price_confirmed: false
+      conformance_price_source: Anthropic pricing documentation
+      conformance_price_confirmed: true
 
   - model_name: tier-large
     litellm_params:
       model: anthropic/claude-sonnet-5-5
-      api_key: os.environ/ROUTING_LARGE_API_KEY
-      # Claude Sonnet 5.5 accepts only the default sampling parameters and rejects others with HTTP 400.
+      api_key: os.environ/ROUTING_ANTHROPIC_API_KEY
+      reasoning_effort: high
+      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
       additional_drop_params: ["temperature", "top_p", "top_k"]
     model_info:
-      input_cost_per_token: 0.000002              # $2 per million
-      output_cost_per_token: 0.00001              # $10 per million, thinking tokens included
-      cache_read_input_token_cost: 0.0000001      # $0.10 per million
-      cache_creation_input_token_cost: 0.0000025  # $2.50 per million, 5 minute cache
+      input_cost_per_token: 0.000002
+      output_cost_per_token: 0.00001
+      cache_read_input_token_cost: 0.0000001
       conformance_tier: large
       conformance_role: quality
-      conformance_price_source: Anthropic pricing page
+      conformance_price_source: Anthropic pricing documentation
       conformance_price_confirmed: true
 
-  # For an OpenAI model as the large tier, replace the group above with this one and its price:
-  # - model_name: tier-large
-  #   litellm_params:
-  #     model: openai/<model>
-  #     api_key: os.environ/ROUTING_LARGE_API_KEY
-  #   model_info:
-  #     input_cost_per_token: <from the OpenAI pricing page>
-  #     output_cost_per_token: <from the OpenAI pricing page>
-  #     conformance_tier: large
-  #     conformance_role: quality
-  #     conformance_price_source: OpenAI pricing page
-  #     conformance_price_confirmed: true
-
-  # Data residency tier: runs in Ollama on this server, so the request never leaves it.
-  # It is chosen only by the residency rule, never as a quality step, and has no cloud fallback.
+  # Data residency tier: runs in Ollama on this server and never leaves it. Chosen only by the
+  # residency rule, never as a size step, no cloud fallback.
   - model_name: tier-local
     litellm_params:
       model: ollama_chat/qwen2.5-coder:1.5b
@@ -88,16 +79,84 @@ model_list:
       conformance_price_source: runs on this server; compute time is reported separately
       conformance_price_confirmed: true
 
-  # Evaluation only: an extra comparison strategy, not a routing tier.
-  - model_name: compare-gpt-oss-120b
+  # ----- candidates: labelled by the evaluation, one group per (model, effort) pair
+  - model_name: cand-gpt-oss-20b
+    litellm_params:
+      model: groq/openai/gpt-oss-20b
+      api_key: os.environ/ROUTING_GROQ_API_KEY
+      reasoning_effort: medium
+    model_info:
+      input_cost_per_token: 0.000000075
+      output_cost_per_token: 0.0000003
+      conformance_price_source: LiteLLM 1.109.1 price table (Groq)
+      conformance_price_confirmed: false
+
+  - model_name: cand-gpt-oss-120b
     litellm_params:
       model: groq/openai/gpt-oss-120b
       api_key: os.environ/ROUTING_GROQ_API_KEY
+      reasoning_effort: medium
     model_info:
-      input_cost_per_token: 0.00000015    # $0.15 per million
-      output_cost_per_token: 0.0000006    # $0.60 per million, reasoning tokens included
-      conformance_price_source: LiteLLM 1.109.1 price table
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
+      conformance_price_source: LiteLLM 1.109.1 price table (Groq)
       conformance_price_confirmed: false
+
+  - model_name: cand-haiku-5-5-low
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ROUTING_ANTHROPIC_API_KEY
+      reasoning_effort: low
+      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
+      additional_drop_params: ["temperature", "top_p", "top_k"]
+    model_info:
+      input_cost_per_token: 0.0000001
+      output_cost_per_token: 0.0000005
+      cache_read_input_token_cost: 0.00000001
+      conformance_price_source: Anthropic pricing documentation
+      conformance_price_confirmed: true
+
+  - model_name: cand-haiku-5-5-high
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ROUTING_ANTHROPIC_API_KEY
+      reasoning_effort: high
+      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
+      additional_drop_params: ["temperature", "top_p", "top_k"]
+    model_info:
+      input_cost_per_token: 0.0000001
+      output_cost_per_token: 0.0000005
+      cache_read_input_token_cost: 0.00000001
+      conformance_price_source: Anthropic pricing documentation
+      conformance_price_confirmed: true
+
+  - model_name: cand-sonnet-5-5-low
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ROUTING_ANTHROPIC_API_KEY
+      reasoning_effort: low
+      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
+      additional_drop_params: ["temperature", "top_p", "top_k"]
+    model_info:
+      input_cost_per_token: 0.000002
+      output_cost_per_token: 0.00001
+      cache_read_input_token_cost: 0.0000001
+      conformance_price_source: Anthropic pricing documentation
+      conformance_price_confirmed: true
+
+  - model_name: cand-sonnet-5-5-high
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ROUTING_ANTHROPIC_API_KEY
+      reasoning_effort: high
+      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
+      additional_drop_params: ["temperature", "top_p", "top_k"]
+    model_info:
+      input_cost_per_token: 0.000002
+      output_cost_per_token: 0.00001
+      cache_read_input_token_cost: 0.0000001
+      conformance_price_source: Anthropic pricing documentation
+      conformance_price_confirmed: true
 
 litellm_settings:
   drop_params: true
@@ -105,8 +164,8 @@ litellm_settings:
   num_retries: 2
 
 router_settings:
-  # Availability fallbacks (rate limits, outages). The local tier has none: it never goes to the cloud.
-  # The evaluation calls each tier with fallbacks disabled, so a label always names the model that answered.
+  # Availability fallbacks for the gateway's tiers only. Candidates have none, so an evaluation label
+  # always names the model that answered. The local tier has none: it never goes to the cloud.
   fallbacks:
     - tier-small: [tier-medium]
     - tier-medium: [tier-large]

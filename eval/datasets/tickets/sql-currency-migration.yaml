@@ -1,0 +1,68 @@
+id: sql-currency-migration
+title: Migration that adds account currency (SQL)
+category: sql
+difficulty: medium
+language: sql
+prompt:
+  en: |
+    Write a SQLite migration script (several statements, run with executescript) for these tables:
+    accounts(id INTEGER PRIMARY KEY, iban TEXT, product TEXT) and transactions(id INTEGER PRIMARY KEY,
+    account_id INTEGER, booked_at TEXT, amount INTEGER). The script must:
+    1. add a column currency TEXT NOT NULL DEFAULT 'HUF' to accounts;
+    2. set currency to 'EUR' for accounts whose product is 'deviza-eur' and to 'USD' for 'deviza-usd';
+    3. create an index named ix_transactions_account_booked on transactions(account_id, booked_at).
+    Existing rows must keep all their other values.
+  hu: |
+    Írj egy SQLite migrációs szkriptet (több utasítás, executescript-tel futtatva) ezekhez a
+    táblákhoz: accounts(id INTEGER PRIMARY KEY, iban TEXT, product TEXT) és transactions(id INTEGER
+    PRIMARY KEY, account_id INTEGER, booked_at TEXT, amount INTEGER). A szkript:
+    1. adjon az accounts táblához egy currency TEXT NOT NULL DEFAULT 'HUF' oszlopot;
+    2. a currency legyen 'EUR' azoknál a számláknál, amelyek product értéke 'deviza-eur', és 'USD' a
+       'deviza-usd' értékűeknél;
+    3. hozzon létre egy ix_transactions_account_booked nevű indexet a transactions(account_id, booked_at)
+       oszlopokra.
+    A meglévő sorok minden más értéke maradjon meg.
+reference: |
+  ALTER TABLE accounts ADD COLUMN currency TEXT NOT NULL DEFAULT 'HUF';
+  UPDATE accounts SET currency = 'EUR' WHERE product = 'deviza-eur';
+  UPDATE accounts SET currency = 'USD' WHERE product = 'deviza-usd';
+  CREATE INDEX ix_transactions_account_booked ON transactions (account_id, booked_at);
+tests: |
+  import sqlite3
+
+  SQL = open("solution.sql", encoding="utf-8").read()
+
+
+  def migrated():
+      conn = sqlite3.connect(":memory:")
+      conn.executescript("""
+          CREATE TABLE accounts (id INTEGER PRIMARY KEY, iban TEXT, product TEXT);
+          CREATE TABLE transactions (id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT, amount INTEGER);
+          INSERT INTO accounts VALUES (1, 'HU42117730161111101800000000', 'lakossagi');
+          INSERT INTO accounts VALUES (2, 'HU94999000160000000000000017', 'deviza-eur');
+          INSERT INTO accounts VALUES (3, 'HU00999000160000000000000099', 'deviza-usd');
+          INSERT INTO transactions VALUES (1, 1, '2026-11-01', 100);
+      """)
+      conn.executescript(SQL)
+      return conn
+
+
+  def test_column_and_values():
+      conn = migrated()
+      columns = {row[1]: row for row in conn.execute("PRAGMA table_info(accounts)")}
+      assert "currency" in columns and columns["currency"][3] == 1
+      assert conn.execute("SELECT id, iban, product, currency FROM accounts ORDER BY id").fetchall() == [
+          (1, "HU42117730161111101800000000", "lakossagi", "HUF"),
+          (2, "HU94999000160000000000000017", "deviza-eur", "EUR"),
+          (3, "HU00999000160000000000000099", "deviza-usd", "USD")]
+      conn.execute("INSERT INTO accounts (id, iban, product) VALUES (4, 'x', 'lakossagi')")
+      assert conn.execute("SELECT currency FROM accounts WHERE id = 4").fetchone() == ("HUF",)
+
+
+  def test_index():
+      conn = migrated()
+      indexes = {row[1] for row in conn.execute("PRAGMA index_list(transactions)")}
+      assert "ix_transactions_account_booked" in indexes
+      columns = [row[2] for row in conn.execute("PRAGMA index_info(ix_transactions_account_booked)")]
+      assert columns == ["account_id", "booked_at"]
+      assert conn.execute("SELECT amount FROM transactions").fetchall() == [(100,)]

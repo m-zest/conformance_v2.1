@@ -1,0 +1,105 @@
+id: idempotent-payments
+title: Idempotent payment submission
+category: api
+difficulty: medium
+entry_point: PaymentProcessor
+prompt:
+  en: |
+    Clients retry payment requests after network errors, and a retry must never charge twice. Write a
+    class `PaymentProcessor` with `__init__(self, gateway)` and
+    `submit(self, idempotency_key: str, account: str, amount: Decimal) -> dict`. `gateway(account,
+    amount)` performs the charge and returns a dict (for example {"payment_id": "p1"}).
+    - The first call with a key calls the gateway and returns its result.
+    - A later call with the same key and the same account and amount returns the stored result without
+      calling the gateway again.
+    - The same key with a different account or amount raises ValueError.
+    - If the gateway raises, nothing is stored and the exception propagates, so the client can retry
+      with the same key.
+  hu: |
+    Az ügyfelek hálózati hiba után újraküldik a fizetési kérést, és az ismétlés soha nem terhelhet
+    kétszer. Írj egy `PaymentProcessor` osztályt `__init__(self, gateway)` és
+    `submit(self, idempotency_key: str, account: str, amount: Decimal) -> dict` metódusokkal. A
+    `gateway(account, amount)` végzi a terhelést, és dict-et ad vissza (például {"payment_id": "p1"}).
+    - Egy kulccsal az első hívás meghívja a gatewayt, és annak eredményét adja vissza.
+    - Ugyanazzal a kulccsal, ugyanazzal a számlával és összeggel egy későbbi hívás a tárolt eredményt
+      adja vissza, a gateway újbóli hívása nélkül.
+    - Ugyanaz a kulcs más számlával vagy összeggel ValueError kivételt dob.
+    - Ha a gateway kivételt dob, semmi nem tárolódik, és a kivétel továbbjut, így az ügyfél
+      ugyanazzal a kulccsal újra próbálkozhat.
+reference: |
+  from decimal import Decimal
+
+
+  class PaymentProcessor:
+      def __init__(self, gateway):
+          self._gateway = gateway
+          self._done = {}
+
+      def submit(self, idempotency_key: str, account: str, amount: Decimal) -> dict:
+          request = (account, Decimal(amount))
+          if idempotency_key in self._done:
+              stored_request, result = self._done[idempotency_key]
+              if stored_request != request:
+                  raise ValueError("idempotency key reused with a different request")
+              return result
+          result = self._gateway(account, Decimal(amount))
+          self._done[idempotency_key] = (request, result)
+          return result
+tests: |
+  from decimal import Decimal
+
+  from solution import PaymentProcessor
+
+
+  class Gateway:
+      def __init__(self, fail_times=0):
+          self.calls = []
+          self.fail_times = fail_times
+
+      def __call__(self, account, amount):
+          self.calls.append((account, amount))
+          if self.fail_times:
+              self.fail_times -= 1
+              raise ConnectionError("gateway down")
+          return {"payment_id": f"p{len(self.calls)}"}
+
+
+  def test_retry_does_not_charge_twice():
+      gateway = Gateway()
+      processor = PaymentProcessor(gateway)
+      first = processor.submit("k1", "HU42117730161111101800000000", Decimal("100.00"))
+      again = processor.submit("k1", "HU42117730161111101800000000", Decimal("100.00"))
+      assert first == again == {"payment_id": "p1"}
+      assert len(gateway.calls) == 1
+
+
+  def test_different_keys_charge_separately():
+      gateway = Gateway()
+      processor = PaymentProcessor(gateway)
+      processor.submit("k1", "A", Decimal("5"))
+      processor.submit("k2", "A", Decimal("5"))
+      assert len(gateway.calls) == 2
+
+
+  def test_conflicting_reuse():
+      processor = PaymentProcessor(Gateway())
+      processor.submit("k1", "A", Decimal("5"))
+      for account, amount in (("A", Decimal("6")), ("B", Decimal("5"))):
+          try:
+              processor.submit("k1", account, amount)
+          except ValueError:
+              continue
+          raise AssertionError((account, amount))
+
+
+  def test_failure_is_not_stored():
+      gateway = Gateway(fail_times=1)
+      processor = PaymentProcessor(gateway)
+      try:
+          processor.submit("k1", "A", Decimal("5"))
+      except ConnectionError:
+          pass
+      else:
+          raise AssertionError("the gateway error must propagate")
+      assert processor.submit("k1", "A", Decimal("5")) == {"payment_id": "p2"}
+      assert len(gateway.calls) == 2

@@ -1,0 +1,95 @@
+id: annuity-schedule
+title: Loan repayment schedule (annuity)
+category: money
+difficulty: medium
+entry_point: annuity_schedule
+prompt:
+  en: |
+    Write `annuity_schedule(principal: Decimal, annual_rate_percent: Decimal, months: int) -> list[dict]`
+    for a loan repaid in equal monthly instalments. The monthly rate is annual_rate_percent / 1200.
+    The instalment is principal * r / (1 - (1 + r) ** -months), or principal / months when the rate
+    is zero, rounded to 2 decimals with ROUND_HALF_UP. Each month: interest = balance * r rounded the
+    same way, principal part = instalment - interest, new balance = balance - principal part. The last
+    month repays the whole remaining balance (its instalment is that balance plus its interest). Return
+    one dict per month with the keys "month" (1-based), "payment", "interest", "principal" and
+    "balance", all amounts as Decimal with 2 decimals. Raise ValueError if principal <= 0, months < 1
+    or the rate is negative.
+  hu: |
+    Írj egy `annuity_schedule(principal: Decimal, annual_rate_percent: Decimal, months: int) -> list[dict]`
+    függvényt egyenlő havi részletekben törlesztett hitelhez. A havi kamatláb annual_rate_percent / 1200.
+    A részlet principal * r / (1 - (1 + r) ** -months), nulla kamatnál principal / months, két
+    tizedesjegyre kerekítve ROUND_HALF_UP szerint. Minden hónapban: kamat = egyenleg * r ugyanígy
+    kerekítve, tőkerész = részlet - kamat, új egyenleg = egyenleg - tőkerész. Az utolsó hónap a teljes
+    maradék egyenleget törleszti (a részlete ez az egyenleg plusz a kamata). Havonta egy dict-et adj
+    vissza a "month" (1-től számozva), "payment", "interest", "principal" és "balance" kulcsokkal, az
+    összegek két tizedesjegyű Decimal értékek. Dobj ValueError kivételt, ha principal <= 0, months < 1
+    vagy a kamat negatív.
+reference: |
+  from decimal import ROUND_HALF_UP, Decimal
+
+  CENT = Decimal("0.01")
+
+
+  def _round(value: Decimal) -> Decimal:
+      return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+  def annuity_schedule(principal: Decimal, annual_rate_percent: Decimal, months: int) -> list[dict]:
+      principal = Decimal(principal)
+      rate = Decimal(annual_rate_percent) / Decimal(1200)
+      if principal <= 0 or months < 1 or rate < 0:
+          raise ValueError("invalid loan")
+      if rate == 0:
+          payment = _round(principal / months)
+      else:
+          payment = _round(principal * rate / (1 - (1 + rate) ** -months))
+      balance = principal
+      rows = []
+      for month in range(1, months + 1):
+          interest = _round(balance * rate)
+          if month == months:
+              part = balance
+              pay = balance + interest
+          else:
+              part = payment - interest
+              pay = payment
+          balance = balance - part
+          rows.append({"month": month, "payment": _round(pay), "interest": interest, "principal": _round(part),
+                       "balance": _round(balance)})
+      return rows
+tests: |
+  from decimal import Decimal
+
+  from solution import annuity_schedule
+
+
+  def test_standard_loan():
+      rows = annuity_schedule(Decimal("1000000"), Decimal("12"), 12)
+      assert len(rows) == 12
+      assert rows[0] == {"month": 1, "payment": Decimal("88848.79"), "interest": Decimal("10000.00"),
+                         "principal": Decimal("78848.79"), "balance": Decimal("921151.21")}
+      assert all(r["payment"] == Decimal("88848.79") for r in rows[:-1])
+      assert rows[-1]["balance"] == Decimal("0.00")
+      assert sum(r["principal"] for r in rows) == Decimal("1000000.00")
+
+
+  def test_zero_rate():
+      rows = annuity_schedule(Decimal("1000"), Decimal("0"), 3)
+      assert [r["payment"] for r in rows] == [Decimal("333.33"), Decimal("333.33"), Decimal("333.34")]
+      assert rows[-1]["balance"] == Decimal("0.00")
+
+
+  def test_two_decimals():
+      rows = annuity_schedule(Decimal("5000"), Decimal("7.5"), 6)
+      for r in rows:
+          for key in ("payment", "interest", "principal", "balance"):
+              assert r[key].as_tuple().exponent == -2, (key, r[key])
+
+
+  def test_invalid():
+      for args in ((Decimal("0"), Decimal("5"), 12), (Decimal("100"), Decimal("5"), 0), (Decimal("100"), Decimal("-1"), 12)):
+          try:
+              annuity_schedule(*args)
+          except ValueError:
+              continue
+          raise AssertionError(args)

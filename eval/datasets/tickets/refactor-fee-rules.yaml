@@ -1,0 +1,91 @@
+id: refactor-fee-rules
+title: Refactor the account fee function without changing behaviour
+category: refactor
+difficulty: easy
+entry_point: monthly_fee
+prompt:
+  en: |
+    Clean up this function before we extend it: give it the name `monthly_fee(account: dict) -> int`,
+    move the "is this a premium customer" decision into its own function
+    `is_premium(account: dict) -> bool`, replace the magic numbers with named module-level constants,
+    and keep the behaviour exactly the same for every input. Return the complete refactored module.
+  hu: |
+    Tisztítsd ki ezt a függvényt, mielőtt bővítjük: legyen a neve `monthly_fee(account: dict) -> int`,
+    a "prémium ügyfél-e" döntést tedd egy külön `is_premium(account: dict) -> bool` függvénybe, a
+    varázsszámokat cseréld modulszintű, beszédes nevű konstansokra, és a viselkedés minden bemenetre
+    pontosan ugyanaz maradjon. A teljes, átalakított modult add vissza.
+starter: |
+  def f(a):
+      if a.get("age", 0) < 26 and a.get("student"):
+          return 0
+      if a["monthly_income"] >= 600000 or a.get("balance", 0) >= 10000000:
+          x = 0
+      else:
+          x = 990
+      if a.get("cards", 1) > 1:
+          x = x + 290 * (a["cards"] - 1)
+      return x
+reference: |
+  STUDENT_AGE_LIMIT = 26
+  PREMIUM_INCOME = 600_000
+  PREMIUM_BALANCE = 10_000_000
+  BASE_FEE = 990
+  EXTRA_CARD_FEE = 290
+
+
+  def is_premium(account: dict) -> bool:
+      return account["monthly_income"] >= PREMIUM_INCOME or account.get("balance", 0) >= PREMIUM_BALANCE
+
+
+  def monthly_fee(account: dict) -> int:
+      if account.get("age", 0) < STUDENT_AGE_LIMIT and account.get("student"):
+          return 0
+      fee = 0 if is_premium(account) else BASE_FEE
+      if account.get("cards", 1) > 1:
+          fee += EXTRA_CARD_FEE * (account["cards"] - 1)
+      return fee
+tests: |
+  import itertools
+
+  import solution
+
+
+  def original(a):
+      if a.get("age", 0) < 26 and a.get("student"):
+          return 0
+      if a["monthly_income"] >= 600000 or a.get("balance", 0) >= 10000000:
+          x = 0
+      else:
+          x = 990
+      if a.get("cards", 1) > 1:
+          x = x + 290 * (a["cards"] - 1)
+      return x
+
+
+  def accounts():
+      for age, student, income, balance, cards in itertools.product(
+              (None, 20, 25, 26, 40), (None, False, True), (0, 599999, 600000), (None, 0, 9999999, 10000000),
+              (None, 1, 2, 4)):
+          account = {"monthly_income": income}
+          for key, value in (("age", age), ("student", student), ("balance", balance), ("cards", cards)):
+              if value is not None:
+                  account[key] = value
+          yield account
+
+
+  def test_same_behaviour_everywhere():
+      for account in accounts():
+          assert solution.monthly_fee(dict(account)) == original(dict(account)), account
+
+
+  def test_is_premium():
+      assert solution.is_premium({"monthly_income": 600000})
+      assert solution.is_premium({"monthly_income": 0, "balance": 10000000})
+      assert not solution.is_premium({"monthly_income": 599999, "balance": 9999999})
+
+
+  def test_constants_replace_magic_numbers():
+      import inspect
+      source = inspect.getsource(solution.monthly_fee) + inspect.getsource(solution.is_premium)
+      for number in ("600000", "10000000", "990", "290"):
+          assert number not in source.replace("_", ""), number

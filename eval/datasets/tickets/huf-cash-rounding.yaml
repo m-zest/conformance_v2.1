@@ -1,0 +1,49 @@
+id: huf-cash-rounding
+title: Hungarian cash rounding to 5 forints
+category: money
+difficulty: easy
+entry_point: cash_round
+prompt:
+  en: |
+    In Hungary cash payments are rounded to the nearest 5 forints: amounts ending in 1 or 2 round down
+    to 0, amounts ending in 3, 4, 6 or 7 go to 5, and amounts ending in 8 or 9 round up to the next 10.
+    Write `cash_round(amount: int) -> int` for a whole forint amount. Raise ValueError for a negative
+    amount.
+  hu: |
+    Magyarországon a készpénzes fizetéskor az összeget a legközelebbi 5 forintra kerekítjük: az 1-re és
+    2-re végződő összeg lefelé 0-ra, a 3-ra, 4-re, 6-ra és 7-re végződő 5-re, a 8-ra és 9-re végződő
+    felfelé a következő 10-re kerekedik. Írj egy `cash_round(amount: int) -> int` függvényt egész forint
+    összegre. Negatív összegnél dobj ValueError kivételt.
+reference: |
+  def cash_round(amount: int) -> int:
+      if amount < 0:
+          raise ValueError("amount must not be negative")
+      last = amount % 10
+      base = amount - last
+      if last <= 2:
+          return base
+      if last <= 7:
+          return base + 5
+      return base + 10
+tests: |
+  from solution import cash_round
+
+
+  def test_rounding_table():
+      expected = {0: 0, 1: 0, 2: 0, 3: 5, 4: 5, 5: 5, 6: 5, 7: 5, 8: 10, 9: 10}
+      for last, result in expected.items():
+          assert cash_round(1230 + last) == 1230 + result, last
+
+
+  def test_small_and_large():
+      assert cash_round(2) == 0
+      assert cash_round(8) == 10
+      assert cash_round(1_000_000_009) == 1_000_000_010
+
+
+  def test_negative():
+      try:
+          cash_round(-3)
+      except ValueError:
+          return
+      raise AssertionError("negative amounts must raise")

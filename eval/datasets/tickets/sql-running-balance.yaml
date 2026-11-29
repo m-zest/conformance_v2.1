@@ -1,0 +1,46 @@
+id: sql-running-balance
+title: Running balance for the statement view (SQL)
+category: sql
+difficulty: medium
+language: sql
+prompt:
+  en: |
+    SQLite tables: accounts(id INTEGER PRIMARY KEY, opening_balance INTEGER) and
+    transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT "YYYY-MM-DD", amount
+    INTEGER). Write one SELECT query that returns every transaction with the account balance right
+    after it: opening balance plus the amounts of all transactions of that account up to and including
+    this one, ordered by booked_at and then id. Columns: id, account_id, balance. Order the result by
+    account_id, booked_at, id.
+  hu: |
+    SQLite táblák: accounts(id INTEGER PRIMARY KEY, opening_balance INTEGER) és
+    transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT "YYYY-MM-DD", amount
+    INTEGER). Írj egyetlen SELECT lekérdezést, amely minden tranzakciót visszaad a közvetlenül utána
+    érvényes számlaegyenleggel: a nyitóegyenleg plusz a számla összes tranzakciójának összege eddig a
+    tételig (beleértve), booked_at, majd id szerinti sorrendben. Oszlopok: id, account_id, balance. Az
+    eredményt account_id, booked_at, id szerint rendezd.
+reference: |
+  SELECT t.id, t.account_id,
+         a.opening_balance + SUM(t.amount) OVER (PARTITION BY t.account_id ORDER BY t.booked_at, t.id
+                                                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS balance
+  FROM transactions t JOIN accounts a ON a.id = t.account_id
+  ORDER BY t.account_id, t.booked_at, t.id;
+tests: |
+  import sqlite3
+
+  SQL = open("solution.sql", encoding="utf-8").read()
+
+
+  def db():
+      conn = sqlite3.connect(":memory:")
+      conn.execute("CREATE TABLE accounts (id INTEGER PRIMARY KEY, opening_balance INTEGER)")
+      conn.execute("CREATE TABLE transactions (id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT, amount INTEGER)")
+      conn.executemany("INSERT INTO accounts VALUES (?, ?)", [(1, 1000), (2, 0)])
+      conn.executemany("INSERT INTO transactions VALUES (?, ?, ?, ?)", [
+          (10, 1, "2026-11-02", -300), (11, 1, "2026-11-01", 500), (12, 2, "2026-11-01", 50),
+          (13, 1, "2026-11-02", -100), (14, 2, "2026-11-05", -20), (15, 1, "2026-11-02", 5)])
+      return conn
+
+
+  def test_running_balance():
+      rows = db().execute(SQL).fetchall()
+      assert rows == [(11, 1, 1500), (10, 1, 1200), (13, 1, 1100), (15, 1, 1105), (12, 2, 50), (14, 2, 30)]

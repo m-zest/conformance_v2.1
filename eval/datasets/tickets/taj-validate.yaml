@@ -1,0 +1,48 @@
+id: taj-validate
+title: Validate a TAJ number
+category: validation
+difficulty: easy
+entry_point: is_valid_taj
+prompt:
+  en: |
+    The TAJ number is the Hungarian social security number: 9 digits, often written as "123 456 782".
+    The last digit is a check digit: multiply the first 8 digits alternately by 3 and 7 (3 for the
+    first digit), and the sum modulo 10 must equal the 9th digit. Write
+    `is_valid_taj(value: str) -> bool` that accepts spaces and hyphens, and returns False for anything
+    else without raising.
+  hu: |
+    A TAJ-szám 9 számjegyű, gyakran "123 456 782" alakban írják. Az utolsó jegy ellenőrző jegy: az
+    első 8 számjegyet felváltva 3-mal és 7-tel szorozzuk (az elsőt 3-mal), és az összeg 10-es
+    maradékának egyenlőnek kell lennie a 9. jeggyel. Írj egy `is_valid_taj(value: str) -> bool`
+    függvényt, amely elfogadja a szóközöket és kötőjeleket, minden más esetben pedig False-t ad vissza,
+    kivétel nélkül.
+reference: |
+  def is_valid_taj(value: str) -> bool:
+      if not isinstance(value, str):
+          return False
+      digits = value.replace(" ", "").replace("-", "")
+      if len(digits) != 9 or not (digits.isascii() and digits.isdigit()):
+          return False
+      total = sum(int(d) * (3 if i % 2 == 0 else 7) for i, d in enumerate(digits[:8]))
+      return total % 10 == int(digits[8])
+tests: |
+  from solution import is_valid_taj
+
+
+  def check_digit(eight):
+      return str(sum(int(d) * (3 if i % 2 == 0 else 7) for i, d in enumerate(eight)) % 10)
+
+
+  def test_valid():
+      for eight in ("12345678", "00000000", "98765432", "11122233"):
+          number = eight + check_digit(eight)
+          assert is_valid_taj(number), number
+          assert is_valid_taj(f"{number[:3]} {number[3:6]} {number[6:]}")
+          assert is_valid_taj(f"{number[:3]}-{number[3:6]}-{number[6:]}")
+
+
+  def test_invalid():
+      number = "12345678" + check_digit("12345678")
+      wrong = number[:8] + str((int(number[8]) + 1) % 10)
+      for value in (wrong, number[:8], number + "0", "12345678X", "", None):
+          assert not is_valid_taj(value), value

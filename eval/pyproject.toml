@@ -1,0 +1,27 @@
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["datasets", "cache", "reports"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF003"]   # Hungarian text uses characters ruff mistakes for look-alikes
+
+[tool.ruff.lint.isort]
+known-first-party = ["conformance_eval", "sandbox_server"]
+
+[tool.ruff.lint.per-file-ignores]
+"conformance_eval/harness/*.py" = ["B904", "SIM105"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+exclude = ["conformance_eval/harness/", "tests/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.coverage.run]
+omit = ["conformance_eval/harness/*_main.py"]   # run inside the sandbox; covered by the grading tests

@@ -1,0 +1,92 @@
+id: safe-settings-load
+title: Stop unpickling settings sent by clients
+category: security
+difficulty: easy
+entry_point: load_settings
+prompt:
+  en: |
+    The mobile app sends user settings to `load_settings(data: bytes)`, which unpickles them. Unpickling
+    data from a client allows remote code execution. Rewrite `load_settings` to accept JSON instead:
+    the payload must be a JSON object with only these optional keys: "language" (one of "hu", "en"),
+    "notifications" (bool) and "daily_limit" (int between 0 and 10 000 000). Return a dict with
+    defaults {"language": "hu", "notifications": True, "daily_limit": 500000} overridden by the given
+    values. Raise ValueError for anything else, including invalid JSON, unknown keys and wrong types
+    (true and false are not integers). Return the complete corrected function.
+  hu: |
+    A mobilalkalmazás a felhasználói beállításokat a `load_settings(data: bytes)` függvénynek küldi,
+    amely pickle-lel tölti be őket. Az ügyféltől érkező adat pickle-lel való betöltése távoli
+    kódfuttatást tesz lehetővé. Írd át a `load_settings` függvényt úgy, hogy JSON-t fogadjon: a
+    tartalom egy JSON objektum legyen, csak ezekkel az opcionális kulcsokkal: "language" ("hu" vagy
+    "en"), "notifications" (bool) és "daily_limit" (egész szám 0 és 10 000 000 között). Az
+    alapértékeket {"language": "hu", "notifications": True, "daily_limit": 500000} írd felül a kapott
+    értékekkel, és ezt a dict-et add vissza. Minden más esetben dobj ValueError kivételt, a hibás
+    JSON-t, az ismeretlen kulcsokat és a rossz típusokat is beleértve (a true és false nem egész szám).
+    A teljes, javított függvényt add vissza.
+starter: |
+  import pickle
+
+
+  def load_settings(data: bytes):
+      settings = {"language": "hu", "notifications": True, "daily_limit": 500000}
+      settings.update(pickle.loads(data))
+      return settings
+reference: |
+  import json
+
+  DEFAULTS = {"language": "hu", "notifications": True, "daily_limit": 500000}
+
+
+  def load_settings(data: bytes):
+      try:
+          payload = json.loads(data.decode("utf-8"))
+      except (UnicodeDecodeError, ValueError, AttributeError):
+          raise ValueError("settings must be JSON") from None
+      if not isinstance(payload, dict):
+          raise ValueError("settings must be an object")
+      unknown = set(payload) - set(DEFAULTS)
+      if unknown:
+          raise ValueError(f"unknown settings: {sorted(unknown)}")
+      if "language" in payload and payload["language"] not in ("hu", "en"):
+          raise ValueError("language must be hu or en")
+      if "notifications" in payload and not isinstance(payload["notifications"], bool):
+          raise ValueError("notifications must be true or false")
+      if "daily_limit" in payload:
+          limit = payload["daily_limit"]
+          if isinstance(limit, bool) or not isinstance(limit, int) or not 0 <= limit <= 10_000_000:
+              raise ValueError("daily_limit must be a whole number from 0 to 10000000")
+      return {**DEFAULTS, **payload}
+tests: |
+  import pickle
+
+  from solution import load_settings
+
+
+  class Exploit:
+      def __reduce__(self):
+          return (eval, ("__import__('os').environ.setdefault('PWNED', '1')",))
+
+
+  def bad(data):
+      try:
+          load_settings(data)
+      except ValueError:
+          return True
+      return False
+
+
+  def test_json_settings():
+      assert load_settings(b'{"language": "en", "daily_limit": 100}') == {
+          "language": "en", "notifications": True, "daily_limit": 100}
+      assert load_settings(b"{}") == {"language": "hu", "notifications": True, "daily_limit": 500000}
+
+
+  def test_pickle_is_refused_and_not_executed():
+      import os
+      assert bad(pickle.dumps(Exploit()))
+      assert "PWNED" not in os.environ
+
+
+  def test_validation():
+      for data in (b"[1]", b"not json", b'{"admin": true}', b'{"language": "de"}', b'{"daily_limit": true}',
+                   b'{"daily_limit": -1}', b'{"daily_limit": 10000001}', b'{"notifications": "yes"}', b"\xff"):
+          assert bad(data), data

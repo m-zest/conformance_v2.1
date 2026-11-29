@@ -1,0 +1,116 @@
+id: lru-ttl-cache
+title: Exchange rate cache with expiry
+category: algorithm
+difficulty: medium
+entry_point: TTLCache
+prompt:
+  en: |
+    Write a class `TTLCache(maxsize: int, ttl: float, clock=time.monotonic)` for caching exchange rates,
+    with `get(key, default=None)`, `put(key, value)` and `__len__`. An entry expires `ttl` seconds after
+    it was put; an expired entry behaves as if it were not there (and does not count in `len`). When a
+    put would exceed `maxsize` live entries, remove the least recently used live entry first; both get
+    (of a live entry) and put count as a use. Use the injected `clock`. Raise ValueError for
+    maxsize < 1 or ttl <= 0.
+  hu: |
+    Írj egy `TTLCache(maxsize: int, ttl: float, clock=time.monotonic)` osztályt árfolyamok
+    gyorsítótárazására, `get(key, default=None)`, `put(key, value)` és `__len__` metódusokkal. Egy
+    bejegyzés a beírása után `ttl` másodperccel lejár; a lejárt bejegyzés úgy viselkedik, mintha nem
+    lenne ott (és a `len` sem számolja). Ha egy put túllépné a `maxsize` élő bejegyzést, előbb a
+    legrégebben használt élő bejegyzést távolítsd el; használatnak számít a get (élő bejegyzésre) és a
+    put is. A kapott `clock` függvényt használd. Dobj ValueError kivételt, ha maxsize < 1 vagy ttl <= 0.
+reference: |
+  import time
+  from collections import OrderedDict
+
+
+  class TTLCache:
+      def __init__(self, maxsize: int, ttl: float, clock=time.monotonic):
+          if maxsize < 1 or ttl <= 0:
+              raise ValueError("invalid cache size or ttl")
+          self.maxsize, self.ttl, self.clock = maxsize, ttl, clock
+          self._data = OrderedDict()
+
+      def _purge(self):
+          now = self.clock()
+          for key in [k for k, (_, expires) in self._data.items() if expires <= now]:
+              del self._data[key]
+
+      def get(self, key, default=None):
+          self._purge()
+          if key not in self._data:
+              return default
+          self._data.move_to_end(key)
+          return self._data[key][0]
+
+      def put(self, key, value):
+          self._purge()
+          if key in self._data:
+              del self._data[key]
+          elif len(self._data) >= self.maxsize:
+              self._data.popitem(last=False)
+          self._data[key] = (value, self.clock() + self.ttl)
+
+      def __len__(self):
+          self._purge()
+          return len(self._data)
+tests: |
+  from solution import TTLCache
+
+
+  class Clock:
+      def __init__(self):
+          self.now = 0.0
+
+      def __call__(self):
+          return self.now
+
+
+  def test_expiry():
+      clock = Clock()
+      cache = TTLCache(10, 5, clock)
+      cache.put("EURHUF", 391.2)
+      clock.now = 4.9
+      assert cache.get("EURHUF") == 391.2
+      clock.now = 5.0
+      assert cache.get("EURHUF") is None and len(cache) == 0
+
+
+  def test_lru_eviction_counts_gets():
+      clock = Clock()
+      cache = TTLCache(2, 100, clock)
+      cache.put("a", 1)
+      cache.put("b", 2)
+      assert cache.get("a") == 1
+      cache.put("c", 3)
+      assert cache.get("b", "gone") == "gone"
+      assert cache.get("a") == 1 and cache.get("c") == 3
+
+
+  def test_expired_entries_free_space():
+      clock = Clock()
+      cache = TTLCache(2, 10, clock)
+      cache.put("a", 1)
+      clock.now = 5
+      cache.put("b", 2)
+      clock.now = 11
+      cache.put("c", 3)
+      assert cache.get("b") == 2 and cache.get("c") == 3 and len(cache) == 2
+
+
+  def test_put_refreshes():
+      clock = Clock()
+      cache = TTLCache(2, 10, clock)
+      cache.put("a", 1)
+      clock.now = 8
+      cache.put("a", 2)
+      clock.now = 15
+      assert cache.get("a") == 2
+
+
+  def test_invalid():
+      for args in ((0, 1), (1, 0)):
+          try:
+              TTLCache(*args)
+          except ValueError:
+              continue
+          raise AssertionError(args)
