@@ -47,15 +47,9 @@ Every reference that exists passes in the sandbox, so these are hard tasks, not 
 
 Haiku 4.5 is in every table of the report as `haiku-4-5`.
 
-**Why Sonnet 4.6 and Haiku 4.5, not 5.5.** The plan named Claude Sonnet 5.5 and Haiku 5.5. When `make eval-check` first ran on the server, Bedrock refused them in eu-central-1 ("anthropic.claude-haiku-5-5 is not available for this account"), and the Claude models offered there were the 4.x family. To keep every call in the EU, the candidates were changed to Sonnet 4.6 and Haiku 4.5 through the `eu.` inference profiles (commit e69fced). No configuration fell back silently: LiteLLM fallbacks are disabled for evaluation calls, and the harness checks that every answer came from the model group it asked for.
+**Why Sonnet 4.6 and Haiku 4.5, not 5.5.** The plan named Claude Sonnet 5.5 and Haiku 5.5, called through the EU inference profiles `eu.anthropic.claude-sonnet-5-5` and `eu.anthropic.claude-haiku-5-5`. When `make eval-check` first ran on the server, Bedrock refused them ("anthropic.claude-haiku-5-5 is not available for this account"). To keep every call in the EU, the candidates were changed to Sonnet 4.6 and Haiku 4.5 (commit e69fced). No configuration fell back silently: LiteLLM fallbacks are disabled for evaluation calls, and the harness checks that every answer came from the model group it asked for.
 
-To see what the account is offered in Frankfurt today, run on the server:
-
-```bash
-./scripts/bedrock-models.sh
-```
-
-It reads the Bedrock API key from `.env`, never prints it, and lists the Anthropic models and inference profiles in the configured region. If Sonnet 5.5 appears there, it can be added as a candidate and labelled from the same cache without repeating the other models.
+On 29 November, `./scripts/bedrock-models.sh` on the server listed both 5.5 models and their `eu.` inference profiles as active in eu-central-1 for this account. A listing does not prove the account may call them, so `cand-sonnet-5-5`, `cand-sonnet-5-5-high` and `cand-haiku-5-5` are in `deploy/litellm/config.bedrock.yaml` again, and `make eval-check` sends each one a short request. If they answer, they become candidates and are labelled from the same cache, without repeating the other models.
 
 ## 3. The honest comparison
 
