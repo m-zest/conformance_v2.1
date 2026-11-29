@@ -87,7 +87,7 @@ services:
 
   # Data residency tier. Start with COMPOSE_PROFILES=local-tier (config.bedrock.yaml or config.yaml).
   ollama:
-    profiles: !reset ["guard", "local-tier"]
+    profiles: !override ["guard", "local-tier"]
     healthcheck:
       test: ["CMD", "ollama", "list"]
       interval: 10s
