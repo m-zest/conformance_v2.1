@@ -30,6 +30,33 @@ ladder:
   medium: cand-gpt-oss-120b
   large: cand-sonnet-5-5-high
 
+# The pilot is cheap on purpose: one sample, fewer tasks, no high-effort models. Its answers are
+# reused by the full run (same cache keys), so nothing is paid twice.
+pilot:
+  samples: 1
+  tasks_per_suite: 20
+  candidates:
+    - cand-haiku-5-5-low
+    - cand-gpt-oss-20b
+    - cand-gpt-oss-120b
+    - cand-qwen3-coder-30b
+    - cand-devstral-2
+    - cand-sonnet-5-5-low
+  ladder:
+    small: cand-haiku-5-5-low
+    medium: cand-gpt-oss-120b
+    large: cand-sonnet-5-5-low
+
+# Spending limits. The run prints an estimate and asks before it starts, and stops calling models
+# when the spend (actual for finished calls, estimated for calls in flight) would pass max_usd.
+# EVAL_MAX_USD overrides max_usd. Output tokens are estimated per call, reasoning included.
+budget:
+  max_usd: 10
+  output_tokens_estimate:
+    default: 2000
+    high_effort: 6000      # groups whose name ends in -high
+    gpt_oss: 3000          # gpt-oss always reasons
+
 # Shares of each stratum (suite and difficulty) for training, calibration and the locked test set.
 splits:
   train: 0.50

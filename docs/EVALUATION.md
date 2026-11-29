@@ -16,11 +16,11 @@ For every task and every candidate model: does the model's answer pass the task'
 
 | Suite | Source | Selected | Pilot | Graded by |
 |---|---|---|---|---|
-| `humaneval_plus` | EvalPlus HumanEval+ v0.1.10 | 50 of 164 | 30 | Reference and answer run on every base and extra input; outputs compared with EvalPlus's tolerances and special cases |
-| `mbpp_plus` | EvalPlus MBPP+ v0.2.0 | 50 of 378 | 30 | Same as above |
-| `livecodebench` | LiveCodeBench `code_generation_lite`, problems published from 2025-01-01 | 80 | 30 | Public and hidden tests: standard input and output, or calls to `Solution().<method>` |
-| `bigcodebench_hard` | BigCodeBench-Hard v0.1.4 (instruct) | 120 of 148 | 30 | The task's unittest test cases |
-| `tickets` | Bank tickets written for this project, `eval/datasets/tickets/` | all 92 | 30 | The ticket's tests |
+| `humaneval_plus` | EvalPlus HumanEval+ v0.1.10 | 50 of 164 | 20 | Reference and answer run on every base and extra input; outputs compared with EvalPlus's tolerances and special cases |
+| `mbpp_plus` | EvalPlus MBPP+ v0.2.0 | 50 of 378 | 20 | Same as above |
+| `livecodebench` | LiveCodeBench `code_generation_lite`, problems published from 2025-01-01 | 80 | 20 | Public and hidden tests: standard input and output, or calls to `Solution().<method>` |
+| `bigcodebench_hard` | BigCodeBench-Hard v0.1.4 (instruct) | 120 of 148 | 20 | The task's unittest test cases |
+| `tickets` | Bank tickets written for this project, `eval/datasets/tickets/` | all 92 | 20 | The ticket's tests |
 
 Selection is deterministic: tasks are ordered by a hash of the seed and their group, and a suite contributes the first n. The pilot is therefore always a subset of the full run, and its answers are reused.
 
@@ -63,7 +63,7 @@ Prices are read from the same LiteLLM file the gateway uses. The report shows fo
 
 ## 4. Labelling
 
-- **Samples.** Each candidate answers each task 3 times.
+- **Samples.** Each candidate answers each task 3 times in the full run, once in the pilot.
 - **Sampling.** Every model runs with its provider's default sampling, the setting the gateway uses in production and the only one Claude 5.5 models accept. The difference between samples is part of what is measured: a pass rate of 2 of 3 is a different fact from 3 of 3.
 - **Pass.** A candidate passes a task when at least 2 of its 3 samples pass all tests.
 - **Label.** The cheapest ladder step that passes, or `none` when no step does.
@@ -113,12 +113,29 @@ For each strategy: Pass@1 and SecurePass@1 with 95% bootstrap intervals over tas
 
 ## 7. Pilot and the decision before the full run
 
-`make eval-pilot` runs 30 tasks per suite with every candidate. Its report has a section "Do the tiers differ?" with the pass rate of each ladder step per suite and a note where routing has little to work with:
+The pilot is kept cheap on purpose (`pilot` in `eval/config/eval.yaml`):
+
+| Setting | Pilot | Full run |
+|---|---|---|
+| Tasks per suite | 20 (10 bank tickets in both languages) | 50 to 120, all bank tickets |
+| Samples per task | 1 | 3 |
+| Candidates | Haiku 5.5 low, gpt-oss-20b, gpt-oss-120b, Qwen3-Coder 30B, Devstral 2, Sonnet 5.5 low | all eight, including the two high-effort groups |
+| Ladder | Haiku 5.5 low, gpt-oss-120b, Sonnet 5.5 low | set from the pilot |
+
+The pilot's answers are reused by the full run: the cache key of a sample does not depend on how many samples a run asks for.
+
+With one sample, the pilot shows whether the tiers separate; it cannot show how stable a model's answers are. Its report starts with **tasks passed per suite** for every model (passed / answered), and has a section "Do the tiers differ?" with the pass rate of each ladder step per suite and a note where routing has little to work with:
 
 - the small step passes more than 90% of a suite, or
 - the large step is less than 10 points better than the small one.
 
-Such a suite gets fewer tasks in the full run, in favour of LiveCodeBench and the bank tickets. The full run (`make eval-label`) starts only after the pilot report has been reviewed.
+Such a suite gets fewer tasks in the full run, in favour of LiveCodeBench and the bank tickets. The full run starts only after the pilot report has been reviewed. Pilot numbers are preliminary: they come from 20 tasks per suite and one sample.
+
+### 7.1 Spending controls
+
+- **Estimate and confirmation.** Before any paid call, the run prints, per model, the new calls, the calls already in the cache, and the estimated cost in USD: the prompt's size in tokens (about 3.5 characters per token, on the high side) times the input price, plus an assumed number of output tokens times the output price (2,000 per call; 3,000 for gpt-oss, which always reasons; 6,000 for high-effort groups). It then asks for confirmation. `YES=1` skips the question.
+- **Hard cap.** `EVAL_MAX_USD` (default 10) is checked before every call: a call is made only if the cost so far (actual for finished calls, estimated for calls in progress) plus its own estimate stays under the cap. When the cap is reached the run makes no more calls, writes the report for what was answered, and says so at the top of the report.
+- **Actual spend.** The run prints its actual spend, computed from the token counts the models returned and the prices in the tier file, and the report records it.
 
 ## 8. Running it
 
@@ -136,7 +153,7 @@ make eval-check
 make eval-pilot
 ```
 
-`eval-check` sends one short request to every model group and shows which model answered; fix any group that fails before the pilot. `eval-pilot` downloads and pins the benchmarks, runs the self-check, labels the pilot, writes `eval/reports/latest-pilot/report.md`, and runs the secret check. Then commit the results:
+`eval-check` sends one short request to every model group and shows which model answered; fix any group that fails before the pilot. `eval-pilot` downloads and pins the benchmarks, runs the self-check, prints the cost estimate and asks before it calls any model, labels the pilot, writes `eval/reports/latest-pilot/report.md`, and runs the secret check. A different cap: `make eval-pilot EVAL_MAX_USD=5`. Then commit the results:
 
 ```bash
 git add eval/datasets/lock.json eval/datasets/selfcheck.json eval/cache eval/reports && git commit -m "Evaluation pilot"

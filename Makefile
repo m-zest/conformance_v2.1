@@ -37,7 +37,8 @@ test:  ## Run the backend test suite locally
 
 # Routing commands use the routing override; on a live installation COMPOSE_FILE in .env already names it.
 ROUTING := $(COMPOSE) $(if $(shell grep -s '^COMPOSE_FILE=.*routing' .env),,-f docker-compose.yml -f docker-compose.routing.yml)
-EVAL := $(ROUTING) --profile eval run --rm eval
+EVAL := $(ROUTING) --profile eval run --rm $(if $(EVAL_MAX_USD),-e EVAL_MAX_USD=$(EVAL_MAX_USD),) eval
+CONFIRM := $(if $(YES),--yes,)
 RUN ?= pilot
 
 routing-up:  ## Start the stack with routing (LiteLLM tiers; simulator tiers unless .env says otherwise)
@@ -46,6 +47,9 @@ routing-up:  ## Start the stack with routing (LiteLLM tiers; simulator tiers unl
 routing-test:  ## Routing tests with coverage, lint and type checks
 	cd backend && python -m pytest -q tests/test_routing.py --cov=app/routing --cov-report=term-missing --cov-fail-under=90
 	cd backend && ruff check app/routing tests/test_routing.py && python -m mypy app/routing
+
+openlit-password:  ## Replace OpenLIT's default sign-in with a random password (stored in .env)
+	./scripts/set-openlit-password.sh
 
 eval-build:  ## Build the sandbox and evaluation images
 	$(ROUTING) --profile eval build sandbox eval
@@ -59,11 +63,11 @@ eval-fetch:  ## Download the benchmark files and pin their checksums in eval/dat
 eval-selfcheck:  ## Grade every reference solution in the sandbox; failing tasks are excluded
 	$(EVAL) selfcheck
 
-eval-pilot:  ## Pilot: 30 tasks per suite, every candidate, 3 samples; report in eval/reports/latest-pilot
-	$(EVAL) pilot
+eval-pilot:  ## Pilot: 20 tasks per suite, 6 candidates, 1 sample; prints a cost estimate and asks first
+	$(EVAL) pilot $(CONFIRM)
 
-eval-label:  ## Full labelling run and final report (eval/reports/latest-full)
-	$(EVAL) label
+eval-label:  ## Full labelling run and final report; prints a cost estimate and asks first
+	$(EVAL) label $(CONFIRM)
 
 eval-report:  ## Rebuild a report from the cache without calling any model (RUN=pilot|full|quick)
 	$(EVAL) report --run $(RUN)
@@ -79,4 +83,4 @@ eval-test:  ## Evaluation and sandbox tests, lint and type checks (no Docker nee
 	cd eval && ruff check conformance_eval tests ../sandbox/sandbox_server && python -m mypy conformance_eval
 
 .PHONY: help up down reset logs ps guard examples verify test routing-up routing-test eval-build eval-check \
-	eval-fetch eval-selfcheck eval-pilot eval-label eval-report eval-quick eval-check-cache eval-test
+	eval-fetch eval-selfcheck openlit-password eval-pilot eval-label eval-report eval-quick eval-check-cache eval-test

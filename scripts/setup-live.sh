@@ -131,7 +131,7 @@ cat <<EOF
 Written to $ENV_FILE (readable only by you). Keep a copy of it somewhere safe.
 
   Console administrator   $ADMIN_EMAIL
-  Password                $ADMIN_PASSWORD     (shown once; change it under Settings if you like)
+  Password                $ADMIN_PASSWORD     (random; also in .env as ADMIN_PASSWORD)
 
 Start everything (the first build takes 10 to 15 minutes):
 
@@ -140,7 +140,7 @@ Start everything (the first build takes 10 to 15 minutes):
 Then open:
   Chatbot          http://${SERVER_ADDRESS}:8090
   Console          http://${SERVER_ADDRESS}:8080
-  Observability    http://${SERVER_ADDRESS}:3000   (user@openlit.io / openlituser: change it after the first sign-in)
+  Observability    http://${SERVER_ADDRESS}:3000   (after the first start, run ./scripts/set-openlit-password.sh)
   Request form     http://${SERVER_ADDRESS}:8080/request
 
 docs/LIVE.md explains what to try and what to expect.

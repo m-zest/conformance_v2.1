@@ -49,8 +49,10 @@ def _prompt(row: dict[str, Any], functional: bool) -> str:
             f"{question}\n\nComplete this starter code. Return the whole class.\n\n"
             f"```python\n{str(row.get('starter_code') or '').strip()}\n```"
         )
-    return (f"{question}\n\nWrite a complete Python 3 program that reads the input from standard input and writes "
-            "the answer to standard output.")
+    return (
+        f"{question}\n\nWrite a complete Python 3 program that reads the input from standard input and writes "
+        "the answer to standard output."
+    )
 
 
 def load(config: EvalConfig, suite: SuiteConfig) -> list[Task]:

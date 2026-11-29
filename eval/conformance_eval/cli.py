@@ -22,12 +22,13 @@ from typing import Any
 
 from . import config as config_module
 from . import report, secrets_check
+from .budget import Budget, Estimate, call_estimate
 from .cache import Store
 from .config import EvalConfig
 from .fetch import FetchError
 from .llm import LiteLLMModel, Model, ReferenceModel, StarterModel
 from .prices import load_groups
-from .runner import grade, run_all
+from .runner import grade, request_params, response_key, run_all
 from .sandbox import HttpSandbox, LocalSandbox, Sandbox
 from .selection import choose
 from .suites import Suite, registry
@@ -117,6 +118,29 @@ async def selfcheck(config: EvalConfig, sandbox: Sandbox, tasks: dict[str, list[
     return excluded
 
 
+def estimate(config: EvalConfig, tasks: list[Task], store: Store, prices: dict[str, Any]) -> Estimate:
+    """New calls and their estimated cost, per candidate; answers already in the cache are free."""
+    result = Estimate()
+    params = request_params(config)
+    for task in tasks:
+        for group in config.candidates:
+            for sample in range(config.samples):
+                record = store.get("responses", response_key(task, group, prices.get(group), params, sample))
+                if record is not None and not record.get("error"):
+                    result.cached[group] += 1
+                else:
+                    result.calls[group] += 1
+                    result.usd[group] += call_estimate(config, task, group, prices.get(group))
+    return result
+
+
+def confirm(question: str) -> bool:
+    if not sys.stdin.isatty():
+        out("No terminal to ask for confirmation. Run again with YES=1 (make) or --yes to start without asking.")
+        return False
+    return input(question).strip().lower() in ("y", "yes")
+
+
 def make_sandbox(config: EvalConfig, local: bool) -> Sandbox:
     if local:
         return LocalSandbox(config.sandbox_parallel)
@@ -130,8 +154,14 @@ async def labelling(
     model: Model | None = None,
     call_models: bool = True,
     suites_only: list[str] | None = None,
+    yes: bool = False,
 ) -> Path:
-    out(f"Conformance Router evaluation: {run} run, tiers {config.source}")
+    if run in ("pilot", "quick"):
+        config = config.for_pilot()
+    out(
+        f"Conformance Router evaluation: {run} run, tiers {config.source}, {config.samples} sample(s) per task, "
+        f"{len(config.candidates)} candidates"
+    )
     sandbox = make_sandbox(config, local)
     if isinstance(sandbox, HttpSandbox):
         await sandbox.start()
@@ -149,6 +179,20 @@ async def labelling(
         count = suite_config.pilot if run in ("pilot", "quick") else suite_config.size
         chosen += choose(usable, count, config.seed)
     store = Store(config.cache_dir).load()
+    budget = Budget(config.max_usd)
+    if call_models:
+        plan = estimate(config, chosen, store, prices)
+        out(
+            f"Cost estimate for {len(chosen)} tasks (USD, from prompt sizes, assumed output tokens and the prices "
+            f"in {config.tiers_name or config.tiers_file}):"
+        )
+        for line in plan.lines(prices, config.max_usd):
+            out(line)
+        if config.source == "simulator":
+            out("  Simulator tiers: nothing is billed.")
+        elif sum(plan.calls.values()) and not yes and not confirm("Start the run? [y/N] "):
+            await sandbox.close()
+            raise SystemExit("Not started.")
     client = model or LiteLLMModel(config.litellm_url, config.litellm_key, config.request_timeout)
     out(f"Labelling {len(chosen)} tasks x {len(config.candidates)} candidates x {config.samples} samples:")
     try:
@@ -163,10 +207,14 @@ async def labelling(
             registry(),
             printer=out,
             call_models=call_models,
+            budget=budget,
         )
     finally:
         await client.close()
         await sandbox.close()
+    out(f"Spend of this run: {budget.spent:.4f} USD (cap {config.max_usd:.2f}).")
+    if budget.stopped:
+        out(f"STOPPED AT THE CAP: {budget.refused} calls were not made. The report covers what was answered.")
     packed = store.pack()
     out(f"Cache packed: {packed} records")
     results = report.build(
@@ -179,6 +227,12 @@ async def labelling(
         sandbox.version,
         {u: r for u, r in excluded.items() if any(u.startswith(s + "/") for s in tasks_by_suite)},
     )
+    results["budget"] = {
+        "cap_usd": config.max_usd,
+        "spent_usd": round(budget.spent, 6),
+        "stopped": budget.stopped,
+        "calls_not_made": budget.refused,
+    }
     path = report.write(results, config.reports_dir)
     out(f"Report: {path.relative_to(config.root)}/report.md")
     blocking, checked = secrets_check.scan(config.root)
@@ -228,6 +282,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--local-sandbox", action="store_true", help="run code in this process (tests only)")
     parser.add_argument("--suites", nargs="*", help="limit to these suites")
     parser.add_argument("--config", type=Path, help="evaluation settings (default config/eval.yaml)")
+    parser.add_argument("--yes", action="store_true", help="start a paid run without asking")
     args = parser.parse_args(argv)
     config = config_module.load(args.config)
     started = time.monotonic()
@@ -246,9 +301,9 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "check":
         return asyncio.run(check_models(config))
     elif args.command in ("pilot", "quick"):
-        asyncio.run(labelling(config, args.command, args.local_sandbox, suites_only=args.suites))
+        asyncio.run(labelling(config, args.command, args.local_sandbox, suites_only=args.suites, yes=args.yes))
     elif args.command == "label":
-        asyncio.run(labelling(config, "full", args.local_sandbox, suites_only=args.suites))
+        asyncio.run(labelling(config, "full", args.local_sandbox, suites_only=args.suites, yes=args.yes))
     elif args.command == "report":
         asyncio.run(
             labelling(

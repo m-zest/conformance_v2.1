@@ -145,6 +145,8 @@ services:
       SANDBOX_URL: http://sandbox:8080
       EVAL_TIERS_FILE: /etc/litellm/config.yaml
       EVAL_TIERS_NAME: ${ROUTING_TIERS_CONFIG:-config.simulator.yaml}
+      # Hard spending cap of one run in USD (config/eval.yaml has the default).
+      EVAL_MAX_USD: ${EVAL_MAX_USD:-}
     volumes:
       - ./eval:/eval
       - ./deploy/litellm/${ROUTING_TIERS_CONFIG:-config.simulator.yaml}:/etc/litellm/config.yaml:ro

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -52,7 +52,33 @@ class EvalConfig:
     sandbox_token: str = ""
     tiers_file: str = "/etc/litellm/config.yaml"
     tiers_name: str = ""
+    max_usd: float = 10.0
+    output_estimate: dict[str, int] = field(default_factory=dict)
+    pilot: dict[str, Any] = field(default_factory=dict)
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
+
+    def for_pilot(self) -> EvalConfig:
+        """The pilot's settings: fewer samples, tasks and candidates (config/eval.yaml, pilot)."""
+        pilot = self.pilot
+        if not pilot:
+            return self
+        candidates = tuple(pilot.get("candidates") or self.candidates)
+        ladder = dict(pilot.get("ladder") or self.ladder)
+        if set(ladder.values()) - set(candidates):
+            raise ConfigError("the pilot ladder must use pilot candidates")
+        per_suite = pilot.get("tasks_per_suite")
+        suites = {name: replace(s, pilot=int(per_suite)) if per_suite else s for name, s in self.suites.items()}
+        return replace(
+            self, samples=int(pilot.get("samples", self.samples)), candidates=candidates, ladder=ladder, suites=suites
+        )
+
+    def output_tokens(self, group: str) -> int:
+        estimate = self.output_estimate
+        if group.endswith("-high"):
+            return int(estimate.get("high_effort", 6000))
+        if "gpt-oss" in group:
+            return int(estimate.get("gpt_oss", 3000))
+        return int(estimate.get("default", 2000))
 
     @property
     def datasets_dir(self) -> Path:
@@ -103,6 +129,10 @@ def load(path: Path | None = None, root: Path | None = None) -> EvalConfig:
         suites[name] = SuiteConfig(
             name=name, size=None if size == "all" else int(size), pilot=int(opts.pop("pilot", 30)), options=opts
         )
+    budget = dict(raw.get("budget") or {})
+    max_usd = float(os.getenv("EVAL_MAX_USD") or budget.get("max_usd", 10))
+    if max_usd <= 0:
+        raise ConfigError("the budget must be more than 0 USD")
     samples = int(raw.get("samples", 3))
     if samples < 1:
         raise ConfigError("samples must be at least 1")
@@ -125,5 +155,8 @@ def load(path: Path | None = None, root: Path | None = None) -> EvalConfig:
         sandbox_token=os.getenv("SANDBOX_TOKEN", ""),
         tiers_file=os.getenv("EVAL_TIERS_FILE", "/etc/litellm/config.yaml"),
         tiers_name=os.getenv("EVAL_TIERS_NAME", ""),
+        max_usd=max_usd,
+        output_estimate=dict(budget.get("output_tokens_estimate") or {}),
+        pilot=dict(raw.get("pilot") or {}),
         raw=raw,
     )

@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from . import HARNESS_VERSION
+from .budget import Budget, call_estimate
 from .cache import Store, digest
 from .config import EvalConfig
 from .extract import extract_code
@@ -209,8 +210,10 @@ async def run_all(
     suites: dict[str, Suite],
     printer: Callable[[str], None] = print,
     call_models: bool = True,
+    budget: Budget | None = None,
 ) -> list[Outcome]:
-    """Answers and grades for every (task, group, sample). With call_models False, only cached answers."""
+    """Answers and grades for every (task, group, sample). With call_models False, only cached answers.
+    With a budget, a call is made only if its estimated cost fits under the cap."""
     params = request_params(config)
     progress = Progress(total=len(tasks) * len(groups) * config.samples, printer=printer)
     group_slots = {g: asyncio.Semaphore(config.concurrency_per_group) for g in groups}
@@ -223,10 +226,15 @@ async def run_all(
         called = False
         if (record is None or record.get("error")) and call_models:
             async with group_slots[group]:
-                completion = await model.complete(group, task, build_messages(task), params)
-            record = _response_record(key, task, group, sample, price, completion)
-            store.put("responses", task.suite, group, record)
-            called = True
+                estimate = call_estimate(config, task, group, price)
+                if budget is None or budget.reserve(estimate):
+                    completion = await model.complete(group, task, build_messages(task), params)
+                    record = _response_record(key, task, group, sample, price, completion)
+                    store.put("responses", task.suite, group, record)
+                    called = True
+                    if budget is not None:
+                        actual = price.cost(completion.input_tokens, completion.output_tokens) if price else 0.0
+                        budget.settle(estimate, actual)
         cost = (
             price.cost(int(record.get("input_tokens") or 0), int(record.get("output_tokens") or 0))
             if (record and price)
@@ -256,7 +264,7 @@ def summarise_errors(outcomes: list[Outcome]) -> dict[str, int]:
     counter: Counter[str] = Counter()
     for o in outcomes:
         if o.response is None:
-            counter["not_answered"] += 1
+            counter["not_answered (budget cap or report only)"] += 1
         elif o.response.get("error"):
             counter[str(o.response["error"]).split(":")[0][:40]] += 1
         elif not o.response.get("integrity", True):

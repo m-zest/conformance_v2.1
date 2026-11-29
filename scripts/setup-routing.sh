@@ -14,6 +14,7 @@ set -eu
 cd "$(dirname "$0")/.."
 ENV_FILE=.env
 [ -f "$ENV_FILE" ] || { echo "No $ENV_FILE yet. Run ./scripts/setup-live.sh first."; exit 1; }
+chmod 600 "$ENV_FILE"
 
 secret() {
   if command -v openssl >/dev/null 2>&1; then openssl rand -hex "${1:-24}"
@@ -77,7 +78,6 @@ case "$ROUTING_TIERS" in
     esac
     set_var AWS_REGION_NAME "$AWS_REGION_NAME"
     set_var ROUTING_TIERS_CONFIG config.bedrock.yaml
-    profiles="${profiles:+$profiles,}local-tier"
     ;;
   direct)
     ask ROUTING_GROQ_API_KEY "Groq API key (not shown)" "" hidden
@@ -87,13 +87,19 @@ case "$ROUTING_TIERS" in
     set_var ROUTING_GROQ_API_KEY "${ROUTING_GROQ_API_KEY// /}"
     set_var ROUTING_ANTHROPIC_API_KEY "${ROUTING_ANTHROPIC_API_KEY// /}"
     set_var ROUTING_TIERS_CONFIG config.yaml
-    profiles="${profiles:+$profiles,}local-tier"
     ;;
   simulator)
     set_var ROUTING_TIERS_CONFIG config.simulator.yaml
     ;;
   *) echo "Unknown tiers: $ROUTING_TIERS"; exit 1 ;;
 esac
+if [ "$ROUTING_TIERS" != simulator ]; then
+  echo
+  echo "The data residency tier runs a small coding model in Ollama on this server (about 2 GB of memory and"
+  echo "1 GB of disk). The evaluation does not need it. Without it, keep data residency off in routing policies."
+  ask LOCAL_TIER "Run the local residency model? (y/n)" "n"
+  [ "$LOCAL_TIER" = "y" ] && profiles="${profiles:+$profiles,}local-tier"
+fi
 [ -n "$(current EVAL_UID)" ] || set_var EVAL_UID "$(id -u)"
 [ -n "$(current EVAL_GID)" ] || set_var EVAL_GID "$(id -g)"
 

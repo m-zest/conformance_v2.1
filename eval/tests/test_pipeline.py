@@ -22,7 +22,12 @@ TICKETS = ["luhn-check", "fix-pagination", "annuity-schedule", "transfer-race", 
 class Staged:
     """A stand-in: the small ladder step solves easy tasks, medium solves medium ones, large everything."""
 
-    level: ClassVar[dict[str, int]] = {"cand-haiku-5-5-low": 1, "cand-gpt-oss-120b": 2, "cand-sonnet-5-5-high": 3}
+    level: ClassVar[dict[str, int]] = {
+        "cand-haiku-5-5-low": 1,
+        "cand-gpt-oss-120b": 2,
+        "cand-sonnet-5-5-low": 3,
+        "cand-sonnet-5-5-high": 3,
+    }
     rank: ClassVar[dict[str, int]] = {"easy": 1, "medium": 2, "hard": 3}
 
     def __init__(self) -> None:
@@ -52,8 +57,10 @@ async def test_quick_run_end_to_end(root: Path) -> None:
     copy_tickets(root, TICKETS)
     cfg = config_module.load(root=root)
     model = Staged()
-    path = await labelling(cfg, "quick", local=True, model=model, suites_only=["tickets"])
-    assert model.calls == 12 * len(cfg.candidates) * cfg.samples
+    path = await labelling(cfg, "quick", local=True, model=model, suites_only=["tickets"], yes=True)
+    pilot = cfg.for_pilot()
+    assert pilot.samples == 1 and "cand-sonnet-5-5-high" not in pilot.candidates
+    assert model.calls == 12 * len(pilot.candidates) * pilot.samples
     results = json.loads((path / "results.json").read_text())
     assert results["source"] == "simulator" and results["run"] == "quick"
     assert results["tasks"]["total"] == 12 and results["labels"]["distribution"] == {
@@ -62,7 +69,7 @@ async def test_quick_run_end_to_end(root: Path) -> None:
         "large": 4,
     }
     names = [s["name"] for s in results["strategies"]]
-    assert "oracle" in names and "keyword rule" in names and "always cand-sonnet-5-5-high" in names
+    assert "oracle" in names and "keyword rule" in names and "always cand-sonnet-5-5-low" in names
     oracle = next(s for s in results["strategies"] if s["name"] == "oracle")
     large = next(s for s in results["strategies"] if s["kind"] == "baseline")
     assert oracle["pass_at_1"]["mean"] == large["pass_at_1"]["mean"] == 1.0
@@ -73,7 +80,7 @@ async def test_quick_run_end_to_end(root: Path) -> None:
     assert list((root / "cache" / "responses" / "tickets").glob("*.jsonl.gz"))
 
     again = Staged()
-    await labelling(cfg, "quick", local=True, model=again, suites_only=["tickets"])
+    await labelling(cfg, "quick", local=True, model=again, suites_only=["tickets"], yes=True)
     assert again.calls == 0  # everything came from the cache
 
 
@@ -125,3 +132,43 @@ async def test_litellm_client_parses_retries_and_flags_mismatch() -> None:
     failed = await model.complete("cand-bad", task, [{"role": "user", "content": "p"}], {})
     assert failed.error and failed.error.startswith("HTTP 400")
     await model.close()
+
+
+async def test_budget_cap_stops_the_run(root: Path) -> None:
+    from dataclasses import replace
+
+    copy_tickets(root, TICKETS)
+    cfg = replace(config_module.load(root=root), max_usd=0.05)
+    model = Staged()
+    path = await labelling(cfg, "quick", local=True, model=model, suites_only=["tickets"], yes=True)
+    results = json.loads((path / "results.json").read_text())
+    assert results["budget"]["stopped"] and results["budget"]["calls_not_made"] > 0
+    assert results["budget"]["spent_usd"] <= 0.05
+    assert model.calls < 12 * len(cfg.for_pilot().candidates)
+    assert "Stopped at the spending cap" in (path / "report.md").read_text()
+    assert "Tasks passed per suite" in (path / "report.md").read_text()
+
+
+def test_estimate_and_confirmation(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from conformance_eval.budget import Estimate
+    from conformance_eval.cache import Store
+    from conformance_eval.cli import confirm, estimate
+    from conformance_eval.prices import load_groups
+    from conformance_eval.suites import tickets
+
+    copy_tickets(root, TICKETS)
+    cfg = config_module.load(root=root).for_pilot()
+    tasks = tickets.load_dir(root / "datasets" / "tickets")
+    prices, _ = load_groups(cfg.tiers_file)
+    plan = estimate(cfg, tasks, Store(root / "cache"), prices)
+    assert sum(plan.calls.values()) == len(tasks) * len(cfg.candidates)
+    sonnet = plan.usd["cand-sonnet-5-5-low"]
+    assert sonnet > plan.usd["cand-haiku-5-5-low"] * 10 and plan.total > 0
+    lines = Estimate(plan.calls, plan.cached, {k: v * 1000 for k, v in plan.usd.items()}).lines(prices, 10)
+    assert any("above the cap" in line for line in lines)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    assert confirm("go? ") is False
+    monkeypatch.setenv("EVAL_MAX_USD", "3.5")
+    assert config_module.load(root=root).max_usd == 3.5
+    assert config_module.load(root=root).output_tokens("cand-haiku-5-5-high") == 6000
+    assert config_module.load(root=root).output_tokens("cand-gpt-oss-20b") == 3000

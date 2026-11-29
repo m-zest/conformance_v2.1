@@ -79,6 +79,11 @@ def build(
         suite: {g: _cell_stats([cells.get(t.uid, {}).get(g, Cell()) for t in items]) for g in groups}
         for suite, items in sorted(by_suite.items())
     }
+    for suite, items in by_suite.items():
+        for g in groups:
+            answered = [c for t in items if (c := cells.get(t.uid, {}).get(g)) is not None and c.measured]
+            pass_rates[suite][g]["answered_tasks"] = len(answered)
+            pass_rates[suite][g]["passed_tasks"] = sum(c.pass_rate >= config.pass_threshold for c in answered)
     overall = {g: _cell_stats([cells.get(t.uid, {}).get(g, Cell()) for t in tasks]) for g in groups}
     separation = {}
     for suite in pass_rates:
@@ -360,7 +365,29 @@ def markdown(results: dict[str, Any], charts: list[str]) -> str:
             )
     ladder = results["ladder"]
     lines += ["", f"Ladder: small `{ladder['small']}`, medium `{ladder['medium']}`, large `{ladder['large']}`.", ""]
-    lines += ["## Pass@1 by suite", ""]
+    budget = results.get("budget") or {}
+    if budget.get("stopped"):
+        lines += [
+            f"> **Stopped at the spending cap** of {budget['cap_usd']:.2f} USD: {budget['calls_not_made']} calls "
+            "were not made. The tables cover the answers that were received.",
+            "",
+        ]
+    if budget:
+        lines += [f"Spend of the run that produced this report: {budget['spent_usd']:.4f} USD.", ""]
+    names = list(results["candidates"])
+    lines += [
+        "## Tasks passed per suite",
+        "",
+        f"Passed / answered tasks; a task counts as passed when at least {100 * results['pass_threshold']:.0f}% "
+        "of its samples pass.",
+        "",
+        "| Suite | " + " | ".join(g.removeprefix("cand-") for g in names) + " |",
+        "|---|" + "---|" * len(names),
+    ]
+    for suite, row in results["pass_rates"].items():
+        cells_text = " | ".join(f"{row[g]['passed_tasks']} / {row[g]['answered_tasks']}" for g in names)
+        lines.append(f"| {suite} | {cells_text} |")
+    lines += ["", "## Pass@1 by suite", ""]
     groups = list(results["candidates"])
     lines += ["| Suite | " + " | ".join(g.removeprefix("cand-") for g in groups) + " |", "|---|" + "---|" * len(groups)]
     for suite, row in results["pass_rates"].items():
