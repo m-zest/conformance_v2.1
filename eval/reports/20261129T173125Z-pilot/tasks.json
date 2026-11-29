@@ -1,0 +1,1902 @@
+[
+ {
+  "uid": "humaneval_plus/HumanEval-100",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 563
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-144",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 674
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-64",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 513
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-102",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 404
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-91",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 460
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-88",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 666
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-17",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 622
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-158",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 553
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-72",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 811
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-18",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 382
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-1",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 595
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-3",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 537
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-89",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 523
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-52",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 312
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-15",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 306
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-150",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 331
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-157",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 471
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-76",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 514
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-35",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 272
+ },
+ {
+  "uid": "humaneval_plus/HumanEval-47",
+  "suite": "humaneval_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 255
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-459",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 212
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-14",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 166
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-94",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 268
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-624",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 164
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-793",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 170
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-226",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 212
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-271",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 243
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-806",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 207
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-125",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 241
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-290",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 220
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-605",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 157
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-139",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 212
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-16",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 279
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-471",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 208
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-269",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 151
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-420",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 166
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-242",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 183
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-89",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 155
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-606",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 161
+ },
+ {
+  "uid": "mbpp_plus/Mbpp-413",
+  "suite": "mbpp_plus",
+  "difficulty": "unknown",
+  "category": "function",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 349
+ },
+ {
+  "uid": "livecodebench/abc387_a",
+  "suite": "livecodebench",
+  "difficulty": "easy",
+  "category": "stdin",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 573
+ },
+ {
+  "uid": "livecodebench/abc396_c",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "stdin",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1266
+ },
+ {
+  "uid": "livecodebench/abc397_a",
+  "suite": "livecodebench",
+  "difficulty": "easy",
+  "category": "stdin",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1246
+ },
+ {
+  "uid": "livecodebench/abc399_b",
+  "suite": "livecodebench",
+  "difficulty": "easy",
+  "category": "stdin",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 2117
+ },
+ {
+  "uid": "livecodebench/arc194_b",
+  "suite": "livecodebench",
+  "difficulty": "hard",
+  "category": "stdin",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 1226
+ },
+ {
+  "uid": "livecodebench/abc397_c",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "stdin",
+  "lang": "en",
+  "split": "test",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1463
+ },
+ {
+  "uid": "livecodebench/3759",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "functional",
+  "lang": "en",
+  "split": "calibration",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1571
+ },
+ {
+  "uid": "livecodebench/abc389_f",
+  "suite": "livecodebench",
+  "difficulty": "hard",
+  "category": "stdin",
+  "lang": "en",
+  "split": "calibration",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 2353
+ },
+ {
+  "uid": "livecodebench/3748",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "functional",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1286
+ },
+ {
+  "uid": "livecodebench/3785",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "functional",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1125
+ },
+ {
+  "uid": "livecodebench/abc391_b",
+  "suite": "livecodebench",
+  "difficulty": "easy",
+  "category": "stdin",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1440
+ },
+ {
+  "uid": "livecodebench/abc397_b",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "stdin",
+  "lang": "en",
+  "split": "calibration",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1511
+ },
+ {
+  "uid": "livecodebench/abc398_c",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "stdin",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1247
+ },
+ {
+  "uid": "livecodebench/abc388_d",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "stdin",
+  "lang": "en",
+  "split": "calibration",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 1433
+ },
+ {
+  "uid": "livecodebench/arc194_c",
+  "suite": "livecodebench",
+  "difficulty": "hard",
+  "category": "stdin",
+  "lang": "en",
+  "split": "test",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 1936
+ },
+ {
+  "uid": "livecodebench/3760",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "functional",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1633
+ },
+ {
+  "uid": "livecodebench/abc390_f",
+  "suite": "livecodebench",
+  "difficulty": "hard",
+  "category": "stdin",
+  "lang": "en",
+  "split": "test",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1614
+ },
+ {
+  "uid": "livecodebench/abc398_f",
+  "suite": "livecodebench",
+  "difficulty": "hard",
+  "category": "stdin",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 762
+ },
+ {
+  "uid": "livecodebench/3776",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "functional",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1578
+ },
+ {
+  "uid": "livecodebench/3750",
+  "suite": "livecodebench",
+  "difficulty": "medium",
+  "category": "functional",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1424
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-567",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 577
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-161",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "large",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 739
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-587",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 770
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-582",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 396
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-445",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 617
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-760",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1816
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-454",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 759
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-1040",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 529
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-592",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 499
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-969",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 666
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-124",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 1342
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-310",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 495
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-1003",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 929
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-723",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 385
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-34",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 501
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-82",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 1187
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-341",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 770
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-763",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 495
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-37",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 888
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-211",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 374
+ },
+ {
+  "uid": "tickets/refactor-fee-rules@en",
+  "suite": "tickets",
+  "difficulty": "easy",
+  "category": "refactor",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 666
+ },
+ {
+  "uid": "tickets/refactor-fee-rules@hu",
+  "suite": "tickets",
+  "difficulty": "easy",
+  "category": "refactor",
+  "lang": "hu",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 662
+ },
+ {
+  "uid": "tickets/business-days@en",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "dates",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 542
+ },
+ {
+  "uid": "tickets/business-days@hu",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "dates",
+  "lang": "hu",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 564
+ },
+ {
+  "uid": "tickets/sql-running-balance@en",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "sql",
+  "lang": "en",
+  "split": "calibration",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 488
+ },
+ {
+  "uid": "tickets/sql-running-balance@hu",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "sql",
+  "lang": "hu",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 515
+ },
+ {
+  "uid": "tickets/annuity-schedule@en",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "money",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 804
+ },
+ {
+  "uid": "tickets/annuity-schedule@hu",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "money",
+  "lang": "hu",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 805
+ },
+ {
+  "uid": "tickets/password-hash@en",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "security",
+  "lang": "en",
+  "split": "train",
+  "label": "large",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 476
+ },
+ {
+  "uid": "tickets/password-hash@hu",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "security",
+  "lang": "hu",
+  "split": "train",
+  "label": "large",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 525
+ },
+ {
+  "uid": "tickets/sql-injection-fix@en",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "security",
+  "lang": "en",
+  "split": "test",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 621
+ },
+ {
+  "uid": "tickets/sql-injection-fix@hu",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "security",
+  "lang": "hu",
+  "split": "test",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 702
+ },
+ {
+  "uid": "tickets/hu-account-format@en",
+  "suite": "tickets",
+  "difficulty": "easy",
+  "category": "formatting",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 342
+ },
+ {
+  "uid": "tickets/hu-account-format@hu",
+  "suite": "tickets",
+  "difficulty": "easy",
+  "category": "formatting",
+  "lang": "hu",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 377
+ },
+ {
+  "uid": "tickets/bic-validate@en",
+  "suite": "tickets",
+  "difficulty": "easy",
+  "category": "validation",
+  "lang": "en",
+  "split": "calibration",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 270
+ },
+ {
+  "uid": "tickets/bic-validate@hu",
+  "suite": "tickets",
+  "difficulty": "easy",
+  "category": "validation",
+  "lang": "hu",
+  "split": "calibration",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 326
+ },
+ {
+  "uid": "tickets/deadlock-transfers@en",
+  "suite": "tickets",
+  "difficulty": "hard",
+  "category": "concurrency",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1184
+ },
+ {
+  "uid": "tickets/deadlock-transfers@hu",
+  "suite": "tickets",
+  "difficulty": "hard",
+  "category": "concurrency",
+  "lang": "hu",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1245
+ },
+ {
+  "uid": "tickets/payment-validate@en",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "api",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 885
+ },
+ {
+  "uid": "tickets/payment-validate@hu",
+  "suite": "tickets",
+  "difficulty": "medium",
+  "category": "api",
+  "lang": "hu",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 936
+ }
+]

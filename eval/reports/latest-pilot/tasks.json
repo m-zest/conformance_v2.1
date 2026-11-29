@@ -196,15 +196,15 @@
   "category": "function",
   "lang": "en",
   "split": "test",
-  "label": null,
+  "label": "small",
   "pass_rate": {
    "cand-qwen3-coder-30b": 1.0,
    "cand-gpt-oss-20b": 1.0,
    "cand-gpt-oss-120b": 1.0,
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 1.0,
-   "cand-haiku-4-5": 0.0,
-   "cand-sonnet-4-6": 0.0
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 595
  },
@@ -215,7 +215,7 @@
   "category": "function",
   "lang": "en",
   "split": "train",
-  "label": null,
+  "label": "small",
   "pass_rate": {
    "cand-qwen3-coder-30b": 1.0,
    "cand-gpt-oss-20b": 1.0,
@@ -223,7 +223,7 @@
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 1.0,
    "cand-haiku-4-5": 1.0,
-   "cand-sonnet-4-6": 0.0
+   "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 537
  },
@@ -241,7 +241,7 @@
    "cand-gpt-oss-120b": 1.0,
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 1.0,
-   "cand-haiku-4-5": 0.0,
+   "cand-haiku-4-5": 1.0,
    "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 523
@@ -260,7 +260,7 @@
    "cand-gpt-oss-120b": 1.0,
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 1.0,
-   "cand-haiku-4-5": 0.0,
+   "cand-haiku-4-5": 1.0,
    "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 312
@@ -614,7 +614,7 @@
   "category": "function",
   "lang": "en",
   "split": "train",
-  "label": null,
+  "label": "medium",
   "pass_rate": {
    "cand-qwen3-coder-30b": 0.0,
    "cand-gpt-oss-20b": 0.0,
@@ -622,7 +622,7 @@
    "cand-qwen3-235b": 0.0,
    "cand-devstral-2": 1.0,
    "cand-haiku-4-5": 0.0,
-   "cand-sonnet-4-6": 0.0
+   "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 279
  },
@@ -633,7 +633,7 @@
   "category": "function",
   "lang": "en",
   "split": "calibration",
-  "label": null,
+  "label": "small",
   "pass_rate": {
    "cand-qwen3-coder-30b": 1.0,
    "cand-gpt-oss-20b": 1.0,
@@ -641,7 +641,7 @@
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 1.0,
    "cand-haiku-4-5": 1.0,
-   "cand-sonnet-4-6": 0.0
+   "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 208
  },
@@ -766,15 +766,15 @@
   "category": "stdin",
   "lang": "en",
   "split": "calibration",
-  "label": null,
+  "label": "small",
   "pass_rate": {
    "cand-qwen3-coder-30b": 1.0,
    "cand-gpt-oss-20b": 1.0,
    "cand-gpt-oss-120b": 1.0,
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 1.0,
-   "cand-haiku-4-5": 0.0,
-   "cand-sonnet-4-6": 0.0
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 573
  },
@@ -868,7 +868,7 @@
    "cand-gpt-oss-120b": 1.0,
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 1.0,
-   "cand-haiku-4-5": 0.0,
+   "cand-haiku-4-5": 1.0,
    "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 1463
@@ -1021,7 +1021,7 @@
    "cand-qwen3-235b": 0.0,
    "cand-devstral-2": 0.0,
    "cand-haiku-4-5": 0.0,
-   "cand-sonnet-4-6": 0.0
+   "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 1433
  },
@@ -1134,10 +1134,390 @@
    "cand-gpt-oss-120b": 1.0,
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 0.0,
-   "cand-haiku-4-5": 0.0,
+   "cand-haiku-4-5": 1.0,
    "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 1424
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-567",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 577
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-161",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "large",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 739
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-587",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 770
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-582",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 396
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-445",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 617
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-760",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 1816
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-454",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 759
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-1040",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 529
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-592",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 499
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-969",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 666
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-124",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 1342
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-310",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 495
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-1003",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "medium",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 929
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-723",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 385
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-34",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "calibration",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 1.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 1.0,
+   "cand-devstral-2": 1.0,
+   "cand-haiku-4-5": 1.0,
+   "cand-sonnet-4-6": 1.0
+  },
+  "prompt_chars": 501
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-82",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 1187
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-341",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 770
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-763",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 495
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-37",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "test",
+  "label": "small",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 1.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 1.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 888
+ },
+ {
+  "uid": "bigcodebench_hard/BigCodeBench-211",
+  "suite": "bigcodebench_hard",
+  "difficulty": "hard",
+  "category": "libraries",
+  "lang": "en",
+  "split": "train",
+  "label": "none",
+  "pass_rate": {
+   "cand-qwen3-coder-30b": 0.0,
+   "cand-gpt-oss-20b": 0.0,
+   "cand-gpt-oss-120b": 0.0,
+   "cand-qwen3-235b": 0.0,
+   "cand-devstral-2": 0.0,
+   "cand-haiku-4-5": 0.0,
+   "cand-sonnet-4-6": 0.0
+  },
+  "prompt_chars": 374
  },
  {
   "uid": "tickets/refactor-fee-rules@en",
@@ -1172,7 +1552,7 @@
    "cand-gpt-oss-120b": 1.0,
    "cand-qwen3-235b": 1.0,
    "cand-devstral-2": 1.0,
-   "cand-haiku-4-5": 0.0,
+   "cand-haiku-4-5": 1.0,
    "cand-sonnet-4-6": 1.0
   },
   "prompt_chars": 662

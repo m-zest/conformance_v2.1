@@ -1,4 +1,12 @@
 {
+  "bigcodebench_hard": {
+    "bytes": 1344676,
+    "dataset": "bigcode/bigcodebench-hard",
+    "file": "BigCodeBench-Hard-v0.1.4.jsonl",
+    "pinned_at": "2026-11-29T17:10:57Z",
+    "sha256": "0f47d58281bed517d0fc39b41f5a27031388222318e1fb78cd28c7b56cde6bf5",
+    "split": "v0.1.4"
+  },
   "humaneval_plus": {
     "bytes": 925932,
     "file": "HumanEvalPlus-v0.1.10.jsonl.gz",
