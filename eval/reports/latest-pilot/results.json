@@ -1,0 +1,1257 @@
+{
+  "budget": {
+    "calls_not_made": 0,
+    "cap_usd": 10.0,
+    "spent_usd": 1.281736,
+    "stopped": false
+  },
+  "candidates": {
+    "cand-devstral-2": {
+      "input_per_mtok": 0.39999999999999997,
+      "model": "bedrock/mistral.devstral-2-123b",
+      "output_per_mtok": 2.0,
+      "price_confirmed": false,
+      "price_source": "LiteLLM 1.109.1 price table (Bedrock)"
+    },
+    "cand-gpt-oss-120b": {
+      "input_per_mtok": 0.15,
+      "model": "bedrock/openai.gpt-oss-120b-1:0",
+      "output_per_mtok": 0.6,
+      "price_confirmed": false,
+      "price_source": "LiteLLM 1.109.1 price table (Bedrock)"
+    },
+    "cand-gpt-oss-20b": {
+      "input_per_mtok": 0.07,
+      "model": "bedrock/openai.gpt-oss-20b-1:0",
+      "output_per_mtok": 0.3,
+      "price_confirmed": false,
+      "price_source": "LiteLLM 1.109.1 price table (Bedrock)"
+    },
+    "cand-haiku-4-5": {
+      "input_per_mtok": 1.1,
+      "model": "bedrock/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "output_per_mtok": 5.5,
+      "price_confirmed": false,
+      "price_source": "LiteLLM 1.109.1 price table (Bedrock)"
+    },
+    "cand-qwen3-235b": {
+      "input_per_mtok": 0.22,
+      "model": "bedrock/qwen.qwen3-235b-a22b-2507-v1:0",
+      "output_per_mtok": 0.88,
+      "price_confirmed": false,
+      "price_source": "LiteLLM 1.109.1 price table (Bedrock)"
+    },
+    "cand-qwen3-coder-30b": {
+      "input_per_mtok": 0.15,
+      "model": "bedrock/qwen.qwen3-coder-30b-a3b-v1:0",
+      "output_per_mtok": 0.6,
+      "price_confirmed": false,
+      "price_source": "LiteLLM 1.109.1 price table (Bedrock)"
+    },
+    "cand-sonnet-4-6": {
+      "input_per_mtok": 3.3000000000000003,
+      "model": "bedrock/eu.anthropic.claude-sonnet-4-6",
+      "output_per_mtok": 16.5,
+      "price_confirmed": false,
+      "price_source": "LiteLLM 1.109.1 price table (Bedrock)"
+    }
+  },
+  "config_digest": "78acd4099a8f8e62",
+  "dataset_lock": {
+    "humaneval_plus": {
+      "bytes": 925932,
+      "file": "HumanEvalPlus-v0.1.10.jsonl.gz",
+      "pinned_at": "2026-11-29T16:33:13Z",
+      "sha256": "272720b90ac375502c8ed23cd791c2a93dfb22a911641a494da74a426c09f101",
+      "url": "https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz"
+    },
+    "livecodebench": {
+      "bytes": 134303240,
+      "file": "livecodebench-test6.jsonl",
+      "pinned_at": "2026-11-29T16:33:15Z",
+      "sha256": "bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5",
+      "url": "https://huggingface.co/datasets/livecodebench/code_generation_lite/resolve/main/test6.jsonl"
+    },
+    "mbpp_plus": {
+      "bytes": 336032,
+      "file": "MbppPlus-v0.2.0.jsonl.gz",
+      "pinned_at": "2026-11-29T16:33:13Z",
+      "sha256": "af43697e8791c4c149bdfd6b489d8b5412507551ac20e28a439f650b8225db63",
+      "url": "https://github.com/evalplus/mbppplus_release/releases/download/v0.2.0/MbppPlus.jsonl.gz"
+    }
+  },
+  "generated_at": "2026-11-29T17:00:41Z",
+  "harness_version": "1",
+  "labels": {
+    "by_suite": {
+      "humaneval_plus": {
+        "none": 2,
+        "small": 16
+      },
+      "livecodebench": {
+        "medium": 10,
+        "none": 2,
+        "small": 7
+      },
+      "mbpp_plus": {
+        "none": 2,
+        "small": 16
+      },
+      "tickets": {
+        "large": 2,
+        "medium": 7,
+        "none": 1,
+        "small": 10
+      }
+    },
+    "distribution": {
+      "large": 2,
+      "medium": 17,
+      "none": 7,
+      "small": 49
+    }
+  },
+  "ladder": {
+    "large": "cand-sonnet-4-6",
+    "medium": "cand-gpt-oss-120b",
+    "small": "cand-qwen3-coder-30b"
+  },
+  "length_rule": {
+    "cut_large": 1623,
+    "cut_small": 1428,
+    "train_accuracy": 0.7333333333333333
+  },
+  "overall": {
+    "cand-devstral-2": {
+      "cost_per_task": 0.001216675,
+      "errors": {
+        "AssertionError": 6,
+        "AttributeError": 3,
+        "Timeout": 1,
+        "WrongAnswer": 17
+      },
+      "input_tokens": 256.6875,
+      "latency_ms_p50": 2839.3,
+      "latency_ms_p95": 17303.764999999938,
+      "output_tokens": 557,
+      "pass_at_1": 0.6625,
+      "reasoning_tokens": 0,
+      "secure_pass_at_1": 0.6625,
+      "tasks": 80
+    },
+    "cand-gpt-oss-120b": {
+      "cost_per_task": 0.000772756875,
+      "errors": {
+        "AssertionError": 1,
+        "AttributeError": 2,
+        "Timeout": 1,
+        "WrongAnswer": 5
+      },
+      "input_tokens": 309.8125,
+      "latency_ms_p50": 2651.5,
+      "latency_ms_p95": 24091.59,
+      "output_tokens": 1210.475,
+      "pass_at_1": 0.8875,
+      "reasoning_tokens": 761.6125,
+      "secure_pass_at_1": 0.8875,
+      "tasks": 80
+    },
+    "cand-gpt-oss-20b": {
+      "cost_per_task": 0.000462405625,
+      "errors": {
+        "AssertionError": 2,
+        "AttributeError": 1,
+        "MissingFunction": 1,
+        "WrongAnswer": 7
+      },
+      "input_tokens": 309.8125,
+      "latency_ms_p50": 4387.7,
+      "latency_ms_p95": 25206.919999999936,
+      "output_tokens": 1469.0625,
+      "pass_at_1": 0.8625,
+      "reasoning_tokens": 1190.625,
+      "secure_pass_at_1": 0.8625,
+      "tasks": 80
+    },
+    "cand-haiku-4-5": {
+      "cost_per_task": 0.0034554819444444444,
+      "errors": {
+        "AssertionError": 3,
+        "AttributeError": 2,
+        "Timeout": 2,
+        "WrongAnswer": 10
+      },
+      "input_tokens": 270.65277777777777,
+      "latency_ms_p50": 2076.45,
+      "latency_ms_p95": 7276.6600000000035,
+      "output_tokens": 574.1388888888889,
+      "pass_at_1": 0.7638888888888888,
+      "reasoning_tokens": 0,
+      "secure_pass_at_1": 0.7638888888888888,
+      "tasks": 72
+    },
+    "cand-qwen3-235b": {
+      "cost_per_task": 0.000477895,
+      "errors": {
+        "IndentationError": 1,
+        "NameError": 1,
+        "Timeout": 4,
+        "TypeError": 1,
+        "WrongAnswer": 7
+      },
+      "input_tokens": 263.8,
+      "latency_ms_p50": 2785.3,
+      "latency_ms_p95": 7955.789999999997,
+      "output_tokens": 477.1125,
+      "pass_at_1": 0.8125,
+      "reasoning_tokens": 0,
+      "secure_pass_at_1": 0.8125,
+      "tasks": 80
+    },
+    "cand-qwen3-coder-30b": {
+      "cost_per_task": 0.0004532475,
+      "errors": {
+        "AssertionError": 7,
+        "AttributeError": 3,
+        "IndentationError": 1,
+        "Timeout": 1,
+        "WrongAnswer": 15
+      },
+      "input_tokens": 263.8,
+      "latency_ms_p50": 1071.65,
+      "latency_ms_p95": 11853.709999999994,
+      "output_tokens": 689.4625,
+      "pass_at_1": 0.6625,
+      "reasoning_tokens": 0,
+      "secure_pass_at_1": 0.6625,
+      "tasks": 80
+    },
+    "cand-sonnet-4-6": {
+      "cost_per_task": 0.010164044,
+      "errors": {
+        "AssertionError": 1,
+        "ModuleNotFoundError": 3,
+        "WrongAnswer": 7
+      },
+      "input_tokens": 279.81333333333333,
+      "latency_ms_p50": 2197.4,
+      "latency_ms_p95": 13107.809999999996,
+      "output_tokens": 560.04,
+      "pass_at_1": 0.8533333333333334,
+      "reasoning_tokens": 0,
+      "secure_pass_at_1": 0.8533333333333334,
+      "tasks": 75
+    }
+  },
+  "pass_rates": {
+    "humaneval_plus": {
+      "cand-devstral-2": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00041718,
+        "errors": {
+          "WrongAnswer": 1
+        },
+        "input_tokens": 173.2,
+        "latency_ms_p50": 3655.6499999999996,
+        "latency_ms_p95": 4886.8550000000005,
+        "output_tokens": 173.95,
+        "pass_at_1": 0.95,
+        "passed_tasks": 19,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.95,
+        "tasks": 20
+      },
+      "cand-gpt-oss-120b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00034539,
+        "errors": {
+          "Timeout": 1,
+          "WrongAnswer": 1
+        },
+        "input_tokens": 233,
+        "latency_ms_p50": 2421.25,
+        "latency_ms_p95": 3992.1200000000003,
+        "output_tokens": 517.4,
+        "pass_at_1": 0.9,
+        "passed_tasks": 18,
+        "reasoning_tokens": 257.8,
+        "secure_pass_at_1": 0.9,
+        "tasks": 20
+      },
+      "cand-gpt-oss-20b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00023222,
+        "errors": {
+          "WrongAnswer": 2
+        },
+        "input_tokens": 233,
+        "latency_ms_p50": 3834.95,
+        "latency_ms_p95": 12384.065000000004,
+        "output_tokens": 719.7,
+        "pass_at_1": 0.9,
+        "passed_tasks": 18,
+        "reasoning_tokens": 512.2,
+        "secure_pass_at_1": 0.9,
+        "tasks": 20
+      },
+      "cand-haiku-4-5": {
+        "answered_tasks": 17,
+        "cost_per_task": 0.001478594117647059,
+        "errors": {
+          "WrongAnswer": 1
+        },
+        "input_tokens": 192.41176470588235,
+        "latency_ms_p50": 1733.2,
+        "latency_ms_p95": 3680.72,
+        "output_tokens": 230.35294117647058,
+        "pass_at_1": 0.9411764705882353,
+        "passed_tasks": 16,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.9411764705882353,
+        "tasks": 17
+      },
+      "cand-qwen3-235b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.000241329,
+        "errors": {
+          "WrongAnswer": 1
+        },
+        "input_tokens": 176.95,
+        "latency_ms_p50": 3048.05,
+        "latency_ms_p95": 5494.625000000003,
+        "output_tokens": 230,
+        "pass_at_1": 0.95,
+        "passed_tasks": 19,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.95,
+        "tasks": 20
+      },
+      "cand-qwen3-coder-30b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00017573249999999998,
+        "errors": {
+          "WrongAnswer": 2
+        },
+        "input_tokens": 176.95,
+        "latency_ms_p50": 896.5,
+        "latency_ms_p95": 1991.0500000000002,
+        "output_tokens": 248.65,
+        "pass_at_1": 0.9,
+        "passed_tasks": 18,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.9,
+        "tasks": 20
+      },
+      "cand-sonnet-4-6": {
+        "answered_tasks": 18,
+        "cost_per_task": 0.0036435666666666667,
+        "errors": {
+          "WrongAnswer": 3
+        },
+        "input_tokens": 190.77777777777777,
+        "latency_ms_p50": 2085.15,
+        "latency_ms_p95": 4410.15,
+        "output_tokens": 182.66666666666666,
+        "pass_at_1": 0.8333333333333334,
+        "passed_tasks": 15,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.8333333333333334,
+        "tasks": 18
+      }
+    },
+    "livecodebench": {
+      "cand-devstral-2": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0036967000000000002,
+        "errors": {
+          "Timeout": 1,
+          "WrongAnswer": 13
+        },
+        "input_tokens": 527.5,
+        "latency_ms_p50": 5098.4,
+        "latency_ms_p95": 130773.91000000009,
+        "output_tokens": 1742.85,
+        "pass_at_1": 0.3,
+        "passed_tasks": 6,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.3,
+        "tasks": 20
+      },
+      "cand-gpt-oss-120b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0017922825,
+        "errors": {
+          "WrongAnswer": 2
+        },
+        "input_tokens": 563.35,
+        "latency_ms_p50": 5231.9,
+        "latency_ms_p95": 39719.86000000002,
+        "output_tokens": 2846.3,
+        "pass_at_1": 0.9,
+        "passed_tasks": 18,
+        "reasoning_tokens": 2079.4,
+        "secure_pass_at_1": 0.9,
+        "tasks": 20
+      },
+      "cand-gpt-oss-20b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0010555195,
+        "errors": {
+          "MissingFunction": 1,
+          "WrongAnswer": 2
+        },
+        "input_tokens": 563.35,
+        "latency_ms_p50": 12883.849999999999,
+        "latency_ms_p95": 83662.53000000003,
+        "output_tokens": 3386.95,
+        "pass_at_1": 0.85,
+        "passed_tasks": 17,
+        "reasoning_tokens": 3101.1,
+        "secure_pass_at_1": 0.85,
+        "tasks": 20
+      },
+      "cand-haiku-4-5": {
+        "answered_tasks": 17,
+        "cost_per_task": 0.008626264705882352,
+        "errors": {
+          "Timeout": 2,
+          "WrongAnswer": 5
+        },
+        "input_tokens": 568.2352941176471,
+        "latency_ms_p50": 5012.7,
+        "latency_ms_p95": 15226.759999999977,
+        "output_tokens": 1454.764705882353,
+        "pass_at_1": 0.5882352941176471,
+        "passed_tasks": 10,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.5882352941176471,
+        "tasks": 17
+      },
+      "cand-qwen3-235b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0011678370000000001,
+        "errors": {
+          "IndentationError": 1,
+          "Timeout": 4,
+          "WrongAnswer": 3
+        },
+        "input_tokens": 527.95,
+        "latency_ms_p50": 3774.85,
+        "latency_ms_p95": 28098.095000000103,
+        "output_tokens": 1195.1,
+        "pass_at_1": 0.6,
+        "passed_tasks": 12,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.6,
+        "tasks": 20
+      },
+      "cand-qwen3-coder-30b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0012845025,
+        "errors": {
+          "IndentationError": 1,
+          "Timeout": 1,
+          "WrongAnswer": 10
+        },
+        "input_tokens": 527.95,
+        "latency_ms_p50": 2829.75,
+        "latency_ms_p95": 21172.07000000003,
+        "output_tokens": 2008.85,
+        "pass_at_1": 0.4,
+        "passed_tasks": 8,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.4,
+        "tasks": 20
+      },
+      "cand-sonnet-4-6": {
+        "answered_tasks": 19,
+        "cost_per_task": 0.027887605263157894,
+        "errors": {
+          "ModuleNotFoundError": 2,
+          "WrongAnswer": 2
+        },
+        "input_tokens": 566.0526315789474,
+        "latency_ms_p50": 6804.2,
+        "latency_ms_p95": 26395.06999999977,
+        "output_tokens": 1576.9473684210527,
+        "pass_at_1": 0.7894736842105263,
+        "passed_tasks": 15,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.7894736842105263,
+        "tasks": 19
+      }
+    },
+    "mbpp_plus": {
+      "cand-devstral-2": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00013548,
+        "errors": {
+          "WrongAnswer": 3
+        },
+        "input_tokens": 96.45,
+        "latency_ms_p50": 908.35,
+        "latency_ms_p95": 2161.195,
+        "output_tokens": 48.45,
+        "pass_at_1": 0.85,
+        "passed_tasks": 17,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.85,
+        "tasks": 20
+      },
+      "cand-gpt-oss-120b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0003123075,
+        "errors": {
+          "WrongAnswer": 2
+        },
+        "input_tokens": 155.25,
+        "latency_ms_p50": 1932.4499999999998,
+        "latency_ms_p95": 5110.695000000001,
+        "output_tokens": 481.7,
+        "pass_at_1": 0.9,
+        "passed_tasks": 18,
+        "reasoning_tokens": 213.25,
+        "secure_pass_at_1": 0.9,
+        "tasks": 20
+      },
+      "cand-gpt-oss-20b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0001460925,
+        "errors": {
+          "WrongAnswer": 3
+        },
+        "input_tokens": 155.25,
+        "latency_ms_p50": 2404.3,
+        "latency_ms_p95": 4170.890000000001,
+        "output_tokens": 450.75,
+        "pass_at_1": 0.85,
+        "passed_tasks": 17,
+        "reasoning_tokens": 280.4,
+        "secure_pass_at_1": 0.85,
+        "tasks": 20
+      },
+      "cand-haiku-4-5": {
+        "answered_tasks": 19,
+        "cost_per_task": 0.0013924263157894738,
+        "errors": {
+          "WrongAnswer": 4
+        },
+        "input_tokens": 100.3157894736842,
+        "latency_ms_p50": 1429.8,
+        "latency_ms_p95": 4786.1399999999985,
+        "output_tokens": 233.10526315789474,
+        "pass_at_1": 0.7894736842105263,
+        "passed_tasks": 15,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.7894736842105263,
+        "tasks": 19
+      },
+      "cand-qwen3-235b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00013002,
+        "errors": {
+          "WrongAnswer": 3
+        },
+        "input_tokens": 100.2,
+        "latency_ms_p50": 1813.85,
+        "latency_ms_p95": 2762.9300000000026,
+        "output_tokens": 122.7,
+        "pass_at_1": 0.85,
+        "passed_tasks": 17,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.85,
+        "tasks": 20
+      },
+      "cand-qwen3-coder-30b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00013347,
+        "errors": {
+          "WrongAnswer": 3
+        },
+        "input_tokens": 100.2,
+        "latency_ms_p50": 855.1500000000001,
+        "latency_ms_p95": 1605.720000000001,
+        "output_tokens": 197.4,
+        "pass_at_1": 0.85,
+        "passed_tasks": 17,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.85,
+        "tasks": 20
+      },
+      "cand-sonnet-4-6": {
+        "answered_tasks": 18,
+        "cost_per_task": 0.0012290666666666668,
+        "errors": {
+          "WrongAnswer": 2
+        },
+        "input_tokens": 101.05555555555556,
+        "latency_ms_p50": 1319.75,
+        "latency_ms_p95": 3338.5249999999996,
+        "output_tokens": 54.27777777777778,
+        "pass_at_1": 0.8888888888888888,
+        "passed_tasks": 16,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.8888888888888888,
+        "tasks": 18
+      }
+    },
+    "tickets": {
+      "cand-devstral-2": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00061734,
+        "errors": {
+          "AssertionError": 6,
+          "AttributeError": 3
+        },
+        "input_tokens": 229.6,
+        "latency_ms_p50": 2888.55,
+        "latency_ms_p95": 10927.060000000001,
+        "output_tokens": 262.75,
+        "pass_at_1": 0.55,
+        "passed_tasks": 11,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.55,
+        "tasks": 20
+      },
+      "cand-gpt-oss-120b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0006410475,
+        "errors": {
+          "AssertionError": 1,
+          "AttributeError": 2
+        },
+        "input_tokens": 287.65,
+        "latency_ms_p50": 4350.8,
+        "latency_ms_p95": 5949.370000000003,
+        "output_tokens": 996.5,
+        "pass_at_1": 0.85,
+        "passed_tasks": 17,
+        "reasoning_tokens": 496,
+        "secure_pass_at_1": 0.85,
+        "tasks": 20
+      },
+      "cand-gpt-oss-20b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.0004157905,
+        "errors": {
+          "AssertionError": 2,
+          "AttributeError": 1
+        },
+        "input_tokens": 287.65,
+        "latency_ms_p50": 6783.0,
+        "latency_ms_p95": 15921.960000000005,
+        "output_tokens": 1318.85,
+        "pass_at_1": 0.85,
+        "passed_tasks": 17,
+        "reasoning_tokens": 868.8,
+        "secure_pass_at_1": 0.85,
+        "tasks": 20
+      },
+      "cand-haiku-4-5": {
+        "answered_tasks": 19,
+        "cost_per_task": 0.0026608421052631576,
+        "errors": {
+          "AssertionError": 3,
+          "AttributeError": 2
+        },
+        "input_tokens": 244.73684210526315,
+        "latency_ms_p50": 2086.5,
+        "latency_ms_p95": 4745.45,
+        "output_tokens": 434.8421052631579,
+        "pass_at_1": 0.7368421052631579,
+        "passed_tasks": 14,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.7368421052631579,
+        "tasks": 19
+      },
+      "cand-qwen3-235b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.000372394,
+        "errors": {
+          "AssertionError": 1,
+          "NameError": 1,
+          "TypeError": 1
+        },
+        "input_tokens": 250.1,
+        "latency_ms_p50": 3519.8,
+        "latency_ms_p95": 7000.645,
+        "output_tokens": 360.65,
+        "pass_at_1": 0.85,
+        "passed_tasks": 17,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.85,
+        "tasks": 20
+      },
+      "cand-qwen3-coder-30b": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.000219285,
+        "errors": {
+          "AssertionError": 7,
+          "AttributeError": 3
+        },
+        "input_tokens": 250.1,
+        "latency_ms_p50": 1118.1,
+        "latency_ms_p95": 1928.935,
+        "output_tokens": 302.95,
+        "pass_at_1": 0.5,
+        "passed_tasks": 10,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.5,
+        "tasks": 20
+      },
+      "cand-sonnet-4-6": {
+        "answered_tasks": 20,
+        "cost_per_task": 0.00723657,
+        "errors": {
+          "AssertionError": 1,
+          "ModuleNotFoundError": 1
+        },
+        "input_tokens": 248.9,
+        "latency_ms_p50": 2385.9,
+        "latency_ms_p95": 5844.1200000000035,
+        "output_tokens": 388.8,
+        "pass_at_1": 0.9,
+        "passed_tasks": 18,
+        "reasoning_tokens": 0,
+        "secure_pass_at_1": 0.9,
+        "tasks": 20
+      }
+    }
+  },
+  "pass_threshold": 0.66,
+  "run": "pilot",
+  "samples": 1,
+  "sandbox_version": "1",
+  "separation": {
+    "humaneval_plus": {
+      "flag": "large tier is less than 10 points better than small: little to route on",
+      "large": 0.8333333333333334,
+      "medium": 0.9,
+      "small": 0.9
+    },
+    "livecodebench": {
+      "flag": null,
+      "large": 0.7894736842105263,
+      "medium": 0.9,
+      "small": 0.4
+    },
+    "mbpp_plus": {
+      "flag": "large tier is less than 10 points better than small: little to route on",
+      "large": 0.8888888888888888,
+      "medium": 0.9,
+      "small": 0.85
+    },
+    "tickets": {
+      "flag": null,
+      "large": 0.9,
+      "medium": 0.85,
+      "small": 0.5
+    }
+  },
+  "source": "bedrock",
+  "strategies": [
+    {
+      "cost_per_task": {
+        "ci_high": 0.0007438179999999999,
+        "ci_low": 0.000282472,
+        "mean": 0.000472042
+      },
+      "cost_saved": 0.9535576587429176,
+      "kind": "fixed",
+      "latency_ms_p50": 1081.6,
+      "latency_ms_p95": 12541.259999999993,
+      "name": "always cand-qwen3-coder-30b",
+      "output_tokens_per_task": 719.0266666666666,
+      "pass_at_1": {
+        "ci_high": 0.76,
+        "ci_low": 0.5466666666666666,
+        "mean": 0.6533333333333333
+      },
+      "pass_delta_vs_large_ci": [
+        -0.29333333333333333,
+        -0.10666666666666667
+      ],
+      "quality_retained": 0.7656249999999999,
+      "routing": {
+        "accuracy": 0.6533333333333333,
+        "confusion": [
+          [
+            49,
+            0,
+            0
+          ],
+          [
+            17,
+            0,
+            0
+          ],
+          [
+            9,
+            0,
+            0
+          ]
+        ],
+        "macro_f1": 0.26344086021505375,
+        "mix": {
+          "small": 75
+        }
+      },
+      "secure_pass_at_1": {
+        "ci_high": 0.76,
+        "ci_low": 0.5466666666666666,
+        "mean": 0.6533333333333333
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.0006797928000000001,
+        "ci_low": 0.00032332373333333333,
+        "mean": 0.0004823166666666667
+      },
+      "cost_saved": 0.9525467750172405,
+      "kind": "fixed",
+      "latency_ms_p50": 4498.6,
+      "latency_ms_p95": 30719.01999999994,
+      "name": "always cand-gpt-oss-20b",
+      "output_tokens_per_task": 1533.88,
+      "pass_at_1": {
+        "ci_high": 0.9333333333333333,
+        "ci_low": 0.7866666666666666,
+        "mean": 0.8666666666666667
+      },
+      "pass_delta_vs_large_ci": [
+        -0.06666666666666667,
+        0.09333333333333334
+      ],
+      "quality_retained": 1.015625,
+      "secure_pass_at_1": {
+        "ci_high": 0.9333333333333333,
+        "ci_low": 0.7866666666666666,
+        "mean": 0.8666666666666667
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.001121364,
+        "ci_low": 0.000577168,
+        "mean": 0.0008070859999999999
+      },
+      "cost_saved": 0.9205940076607303,
+      "kind": "fixed",
+      "latency_ms_p50": 2754.9,
+      "latency_ms_p95": 24286.039999999997,
+      "name": "always cand-gpt-oss-120b",
+      "output_tokens_per_task": 1266.0266666666666,
+      "pass_at_1": {
+        "ci_high": 0.96,
+        "ci_low": 0.8,
+        "mean": 0.88
+      },
+      "pass_delta_vs_large_ci": [
+        -0.04,
+        0.09333333333333334
+      ],
+      "quality_retained": 1.03125,
+      "routing": {
+        "accuracy": 0.22666666666666666,
+        "confusion": [
+          [
+            0,
+            49,
+            0
+          ],
+          [
+            0,
+            17,
+            0
+          ],
+          [
+            0,
+            9,
+            0
+          ]
+        ],
+        "macro_f1": 0.12318840579710146,
+        "mix": {
+          "medium": 75
+        }
+      },
+      "secure_pass_at_1": {
+        "ci_high": 0.96,
+        "ci_low": 0.8,
+        "mean": 0.88
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.0009244986666666668,
+        "ci_low": 0.0002697464,
+        "mean": 0.0004996317333333333
+      },
+      "cost_saved": 0.9508432142429398,
+      "kind": "fixed",
+      "latency_ms_p50": 2848.3,
+      "latency_ms_p95": 8195.739999999998,
+      "name": "always cand-qwen3-235b",
+      "output_tokens_per_task": 500.05333333333334,
+      "pass_at_1": {
+        "ci_high": 0.9066666666666666,
+        "ci_low": 0.72,
+        "mean": 0.8133333333333334
+      },
+      "pass_delta_vs_large_ci": [
+        -0.13333333333333333,
+        0.05333333333333334
+      ],
+      "quality_retained": 0.953125,
+      "secure_pass_at_1": {
+        "ci_high": 0.9066666666666666,
+        "ci_low": 0.72,
+        "mean": 0.8133333333333334
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.0023045866666666667,
+        "ci_low": 0.0005414133333333333,
+        "mean": 0.0012821013333333333
+      },
+      "cost_saved": 0.8738591319229498,
+      "kind": "fixed",
+      "latency_ms_p50": 2937.8,
+      "latency_ms_p95": 22845.08999999994,
+      "name": "always cand-devstral-2",
+      "output_tokens_per_task": 588.3733333333333,
+      "pass_at_1": {
+        "ci_high": 0.76,
+        "ci_low": 0.5333333333333333,
+        "mean": 0.64
+      },
+      "pass_delta_vs_large_ci": [
+        -0.32,
+        -0.10666666666666667
+      ],
+      "quality_retained": 0.75,
+      "secure_pass_at_1": {
+        "ci_high": 0.76,
+        "ci_low": 0.5333333333333333,
+        "mean": 0.64
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.004729633333333334,
+        "ci_low": 0.002226928,
+        "mean": 0.0032844826666666668
+      },
+      "cost_saved": 0.6768527697571295,
+      "kind": "fixed",
+      "latency_ms_p50": 2076.45,
+      "latency_ms_p95": 7417.939999999996,
+      "name": "always cand-haiku-4-5",
+      "output_tokens_per_task": 545.9733333333334,
+      "pass_at_1": {
+        "ci_high": 0.8,
+        "ci_low": 0.6,
+        "mean": 0.7066666666666667
+      },
+      "pass_delta_vs_large_ci": [
+        -0.25333333333333335,
+        -0.05333333333333334
+      ],
+      "quality_retained": 0.828125,
+      "secure_pass_at_1": {
+        "ci_high": 0.8,
+        "ci_low": 0.6,
+        "mean": 0.7066666666666667
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.0182017,
+        "ci_low": 0.005244448,
+        "mean": 0.010164044
+      },
+      "cost_saved": 0.0,
+      "kind": "baseline",
+      "latency_ms_p50": 2197.4,
+      "latency_ms_p95": 13107.809999999996,
+      "name": "always cand-sonnet-4-6",
+      "output_tokens_per_task": 560.04,
+      "pass_at_1": {
+        "ci_high": 0.9333333333333333,
+        "ci_low": 0.76,
+        "mean": 0.8533333333333334
+      },
+      "pass_delta_vs_large_ci": [
+        0.0,
+        0.0
+      ],
+      "quality_retained": 1.0,
+      "routing": {
+        "accuracy": 0.12,
+        "confusion": [
+          [
+            0,
+            0,
+            49
+          ],
+          [
+            0,
+            0,
+            17
+          ],
+          [
+            0,
+            0,
+            9
+          ]
+        ],
+        "macro_f1": 0.07142857142857141,
+        "mix": {
+          "large": 75
+        }
+      },
+      "secure_pass_at_1": {
+        "ci_high": 0.9333333333333333,
+        "ci_low": 0.76,
+        "mean": 0.8533333333333334
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.001157248,
+        "ci_low": 0.000458478,
+        "mean": 0.000783004
+      },
+      "cost_saved": 0.9229633401823133,
+      "kind": "oracle",
+      "latency_ms_p50": 1292.3,
+      "latency_ms_p95": 19024.359999999997,
+      "name": "oracle",
+      "output_tokens_per_task": 943.0,
+      "pass_at_1": {
+        "ci_high": 0.9733333333333334,
+        "ci_low": 0.8266666666666667,
+        "mean": 0.9066666666666666
+      },
+      "pass_delta_vs_large_ci": [
+        0.013333333333333334,
+        0.10666666666666667
+      ],
+      "quality_retained": 1.0624999999999998,
+      "routing": {
+        "accuracy": 0.9066666666666666,
+        "confusion": [
+          [
+            49,
+            0,
+            0
+          ],
+          [
+            0,
+            17,
+            0
+          ],
+          [
+            7,
+            0,
+            2
+          ]
+        ],
+        "macro_f1": 0.7656565656565657,
+        "mix": {
+          "large": 2,
+          "medium": 17,
+          "small": 56
+        }
+      },
+      "secure_pass_at_1": {
+        "ci_high": 0.9733333333333334,
+        "ci_low": 0.8266666666666667,
+        "mean": 0.9066666666666666
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.002817195733333333,
+        "ci_low": 0.001005305013333333,
+        "mean": 0.0017110255466666665
+      },
+      "cost_saved": 0.8316589787818052,
+      "kind": "heuristic",
+      "latency_ms_p50": 1081.6,
+      "latency_ms_p95": 12541.259999999993,
+      "name": "random (oracle tier mix)",
+      "output_tokens_per_task": 823.9349333333332,
+      "pass_at_1": {
+        "ci_high": 0.8163555555555555,
+        "ci_low": 0.6352,
+        "mean": 0.7287111111111111
+      },
+      "pass_delta_vs_large_ci": [
+        -0.20035555555555556,
+        -0.057600000000000005
+      ],
+      "quality_retained": 0.8539583333333333,
+      "secure_pass_at_1": {
+        "ci_high": 0.8163555555555555,
+        "ci_low": 0.6352,
+        "mean": 0.7287111111111111
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.012309862000000001,
+        "ci_low": 0.000487878,
+        "mean": 0.004611988
+      },
+      "cost_saved": 0.546244782096575,
+      "kind": "heuristic",
+      "latency_ms_p50": 1196.2,
+      "latency_ms_p95": 20837.70999999998,
+      "name": "prompt length rule",
+      "output_tokens_per_task": 943.9866666666667,
+      "pass_at_1": {
+        "ci_high": 0.84,
+        "ci_low": 0.64,
+        "mean": 0.7466666666666667
+      },
+      "pass_delta_vs_large_ci": [
+        -0.2,
+        -0.02666666666666667
+      ],
+      "quality_retained": 0.875,
+      "routing": {
+        "accuracy": 0.7333333333333333,
+        "confusion": [
+          [
+            47,
+            1,
+            1
+          ],
+          [
+            10,
+            6,
+            1
+          ],
+          [
+            7,
+            0,
+            2
+          ]
+        ],
+        "macro_f1": 0.5465169049239845,
+        "mix": {
+          "large": 4,
+          "medium": 7,
+          "small": 64
+        }
+      },
+      "secure_pass_at_1": {
+        "ci_high": 0.84,
+        "ci_low": 0.64,
+        "mean": 0.7466666666666667
+      },
+      "tasks": 75
+    },
+    {
+      "cost_per_task": {
+        "ci_high": 0.013529038,
+        "ci_low": 0.00117118,
+        "mean": 0.00562592
+      },
+      "cost_saved": 0.4464880317322515,
+      "kind": "heuristic",
+      "latency_ms_p50": 2620.6,
+      "latency_ms_p95": 17392.549999999974,
+      "name": "keyword rule",
+      "output_tokens_per_task": 1085.0,
+      "pass_at_1": {
+        "ci_high": 0.9333333333333333,
+        "ci_low": 0.7733333333333333,
+        "mean": 0.8533333333333334
+      },
+      "pass_delta_vs_large_ci": [
+        -0.06666666666666667,
+        0.06666666666666667
+      ],
+      "quality_retained": 1.0,
+      "routing": {
+        "accuracy": 0.22666666666666666,
+        "confusion": [
+          [
+            3,
+            43,
+            3
+          ],
+          [
+            1,
+            12,
+            4
+          ],
+          [
+            0,
+            7,
+            2
+          ]
+        ],
+        "macro_f1": 0.21307574591548797,
+        "mix": {
+          "large": 9,
+          "medium": 62,
+          "small": 4
+        }
+      },
+      "secure_pass_at_1": {
+        "ci_high": 0.9333333333333333,
+        "ci_low": 0.7733333333333333,
+        "mean": 0.8533333333333334
+      },
+      "tasks": 75
+    }
+  ],
+  "tasks": {
+    "by_split": {
+      "calibration": 21,
+      "test": 19,
+      "train": 40
+    },
+    "by_suite": {
+      "humaneval_plus": 20,
+      "livecodebench": 20,
+      "mbpp_plus": 20,
+      "tickets": 20
+    },
+    "evaluated": 75,
+    "evaluated_on": "every task of this run",
+    "excluded_by_selfcheck": {
+      "humaneval_plus/HumanEval-32": "fail: WrongAnswer input 219: got 17.3124550475086",
+      "mbpp_plus/Mbpp-106": "fail: ReferenceError TypeError('can only concatenate list (not \"tuple\") to list')",
+      "mbpp_plus/Mbpp-124": "fail: ReferenceError TypeError('must be real number, not str')",
+      "mbpp_plus/Mbpp-252": "fail: ReferenceError TypeError('must be real number, not str')",
+      "mbpp_plus/Mbpp-580": "fail: ReferenceError TypeError(\"unsupported operand type(s) for %: 'list' and 'int'\")",
+      "mbpp_plus/Mbpp-599": "fail: Timeout ",
+      "mbpp_plus/Mbpp-720": "fail: ReferenceError TypeError('can only concatenate list (not \"tuple\") to list')",
+      "mbpp_plus/Mbpp-737": "fail: WrongAnswer input 0: got <re.Match object; span=(0, 5), match='annie'>",
+      "mbpp_plus/Mbpp-787": "fail: WrongAnswer input 0: got None",
+      "mbpp_plus/Mbpp-794": "fail: WrongAnswer input 0: got <re.Match object; span=(0, 6), match='aabbbb'>"
+    },
+    "measured_on_ladder": 75,
+    "total": 80
+  },
+  "tiers_file": "config.bedrock.yaml",
+  "tiers_file_sha256": "104b2cd38670fd5899bb3b8d8774abfd24de04448ed554653fc803d118d22a13",
+  "unusable_answers": {
+    "HTTP 429": 13
+  }
+}

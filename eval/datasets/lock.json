@@ -1,0 +1,23 @@
+{
+  "humaneval_plus": {
+    "bytes": 925932,
+    "file": "HumanEvalPlus-v0.1.10.jsonl.gz",
+    "pinned_at": "2026-11-29T16:33:13Z",
+    "sha256": "272720b90ac375502c8ed23cd791c2a93dfb22a911641a494da74a426c09f101",
+    "url": "https://github.com/evalplus/humanevalplus_release/releases/download/v0.1.10/HumanEvalPlus.jsonl.gz"
+  },
+  "livecodebench": {
+    "bytes": 134303240,
+    "file": "livecodebench-test6.jsonl",
+    "pinned_at": "2026-11-29T16:33:15Z",
+    "sha256": "bb4c364f71921c4495a6ad15abe1a927350b720009f4933e2e71f8af0f6fd1f5",
+    "url": "https://huggingface.co/datasets/livecodebench/code_generation_lite/resolve/main/test6.jsonl"
+  },
+  "mbpp_plus": {
+    "bytes": 336032,
+    "file": "MbppPlus-v0.2.0.jsonl.gz",
+    "pinned_at": "2026-11-29T16:33:13Z",
+    "sha256": "af43697e8791c4c149bdfd6b489d8b5412507551ac20e28a439f650b8225db63",
+    "url": "https://github.com/evalplus/mbppplus_release/releases/download/v0.2.0/MbppPlus.jsonl.gz"
+  }
+}
