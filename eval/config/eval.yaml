@@ -14,38 +14,39 @@ sandbox_parallel: 4
 
 # Every candidate is labelled on every task. One group per (model, effort) pair.
 candidates:
-  - cand-haiku-5-5-low
-  - cand-haiku-5-5-high
+  - cand-qwen3-coder-30b
   - cand-gpt-oss-20b
   - cand-gpt-oss-120b
-  - cand-qwen3-coder-30b
+  - cand-qwen3-coder-next
   - cand-devstral-2
-  - cand-sonnet-5-5-low
-  - cand-sonnet-5-5-high
+  - cand-haiku-4-5
+  - cand-sonnet-4-6
+  - cand-sonnet-4-6-high
 
 # The size ladder the labels are computed against: cheapest first. The label of a task is the
 # cheapest step that passes it. Large is the always-large baseline.
 ladder:
-  small: cand-haiku-5-5-low
+  small: cand-qwen3-coder-30b
   medium: cand-gpt-oss-120b
-  large: cand-sonnet-5-5-high
+  large: cand-sonnet-4-6
 
-# The pilot is cheap on purpose: one sample, fewer tasks, no high-effort models. Its answers are
+# The pilot is cheap on purpose: one sample, fewer tasks, no high-effort model. Its answers are
 # reused by the full run (same cache keys), so nothing is paid twice.
 pilot:
   samples: 1
   tasks_per_suite: 20
   candidates:
-    - cand-haiku-5-5-low
+    - cand-qwen3-coder-30b
     - cand-gpt-oss-20b
     - cand-gpt-oss-120b
-    - cand-qwen3-coder-30b
+    - cand-qwen3-coder-next
     - cand-devstral-2
-    - cand-sonnet-5-5-low
+    - cand-haiku-4-5
+    - cand-sonnet-4-6
   ladder:
-    small: cand-haiku-5-5-low
+    small: cand-qwen3-coder-30b
     medium: cand-gpt-oss-120b
-    large: cand-sonnet-5-5-low
+    large: cand-sonnet-4-6
 
 # Spending limits. The run prints an estimate and asks before it starts, and stops calling models
 # when the spend (actual for finished calls, estimated for calls in flight) would pass max_usd.

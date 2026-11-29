@@ -7,6 +7,8 @@
 #   3. the IAM role of the EC2 instance  (set the instance metadata hop limit to 2, so containers reach it)
 # AWS_REGION_NAME (default eu-central-1, Frankfurt) is where requests are sent. Claude models use the
 # eu. inference profiles, which keep processing inside EU regions; never use the global. profiles.
+# In eu-central-1 the newest Claude models are Sonnet 4.6, Opus 4.6 and Haiku 4.5 (Claude 5.5 is not
+# offered there). Anthropic models need the one-time first-use form in the Bedrock console.
 #
 # Two kinds of groups:
 #   tier-*   what the gateway routes to. The mapping below is a starting point; it is set from the
@@ -19,25 +21,20 @@
 #   conformance_price_source     where the price was taken from
 #   conformance_price_confirmed  true only after the price was checked on the provider's own page
 #
-# Prices are USD per token, from the LiteLLM 1.109.1 price table. The Claude prices match Anthropic's
+# Prices are USD per token, from the LiteLLM 1.109.1 price table. The Claude prices are Anthropic's
 # list prices plus the 10% EU regional premium. Check them against the Bedrock pricing page for your
 # region, then set conformance_price_confirmed to true. Reasoning and thinking tokens are part of the
-# output tokens and are billed at the output price. Claude Haiku 5.5 charges 5 times more for a prompt
-# longer than 100,000 tokens; the evaluation prompts are far below that.
+# output tokens and are billed at the output price.
 
 model_list:
   # ----- tiers: what the gateway routes to
   - model_name: tier-small
     litellm_params:
-      model: bedrock/eu.anthropic.claude-haiku-5-5
+      model: bedrock/qwen.qwen3-coder-30b-a3b-v1:0
       aws_region_name: os.environ/AWS_REGION_NAME
-      reasoning_effort: low
-      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
-      additional_drop_params: ["temperature", "top_p", "top_k"]
     model_info:
-      input_cost_per_token: 0.00000011
-      output_cost_per_token: 0.00000055
-      cache_read_input_token_cost: 0.000000011
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
       conformance_tier: small
       conformance_role: quality
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
@@ -58,23 +55,20 @@ model_list:
 
   - model_name: tier-large
     litellm_params:
-      model: bedrock/eu.anthropic.claude-sonnet-5-5
+      model: bedrock/eu.anthropic.claude-sonnet-4-6
       aws_region_name: os.environ/AWS_REGION_NAME
-      reasoning_effort: high
-      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
       additional_drop_params: ["temperature", "top_p", "top_k"]
     model_info:
-      input_cost_per_token: 0.0000022
-      output_cost_per_token: 0.000011
-      cache_read_input_token_cost: 0.00000011
+      input_cost_per_token: 0.0000033
+      output_cost_per_token: 0.0000165
+      cache_read_input_token_cost: 0.00000033
       conformance_tier: large
       conformance_role: quality
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
   # Data residency tier: runs in Ollama on this server and never leaves it. Chosen only by the
-  # residency rule, never as a size step. On a server with a GPU, a larger coder (for example
-  # qwen3-coder:30b) can take its place; change ROUTING_LOCAL_MODEL to match.
+  # residency rule, never as a size step. Start it with COMPOSE_PROFILES=local-tier.
   - model_name: tier-local
     litellm_params:
       model: ollama_chat/qwen2.5-coder:1.5b
@@ -88,31 +82,13 @@ model_list:
       conformance_price_confirmed: true
 
   # ----- candidates: labelled by the evaluation, one group per (model, effort) pair
-  - model_name: cand-haiku-5-5-low
+  - model_name: cand-qwen3-coder-30b
     litellm_params:
-      model: bedrock/eu.anthropic.claude-haiku-5-5
+      model: bedrock/qwen.qwen3-coder-30b-a3b-v1:0
       aws_region_name: os.environ/AWS_REGION_NAME
-      reasoning_effort: low
-      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
-      additional_drop_params: ["temperature", "top_p", "top_k"]
     model_info:
-      input_cost_per_token: 0.00000011
-      output_cost_per_token: 0.00000055
-      cache_read_input_token_cost: 0.000000011
-      conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
-      conformance_price_confirmed: false
-
-  - model_name: cand-haiku-5-5-high
-    litellm_params:
-      model: bedrock/eu.anthropic.claude-haiku-5-5
-      aws_region_name: os.environ/AWS_REGION_NAME
-      reasoning_effort: high
-      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
-      additional_drop_params: ["temperature", "top_p", "top_k"]
-    model_info:
-      input_cost_per_token: 0.00000011
-      output_cost_per_token: 0.00000055
-      cache_read_input_token_cost: 0.000000011
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
@@ -127,8 +103,6 @@ model_list:
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
-  # If gpt-oss-120b is not offered in your region, set aws_region_name to a region that has it
-  # (for example eu-north-1, Stockholm).
   - model_name: cand-gpt-oss-120b
     litellm_params:
       model: bedrock/openai.gpt-oss-120b-1:0
@@ -140,14 +114,14 @@ model_list:
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
-  - model_name: cand-qwen3-coder-30b
+  - model_name: cand-qwen3-coder-next
     litellm_params:
-      model: bedrock/qwen.qwen3-coder-30b-a3b-v1:0
+      model: bedrock/qwen.qwen3-coder-next
       aws_region_name: os.environ/AWS_REGION_NAME
     model_info:
-      input_cost_per_token: 0.00000015
-      output_cost_per_token: 0.0000006
-      conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
+      input_cost_per_token: 0.0000006
+      output_cost_per_token: 0.00000144
+      conformance_price_source: LiteLLM 1.109.1 price table (Bedrock eu-central-1)
       conformance_price_confirmed: false
 
   - model_name: cand-devstral-2
@@ -160,31 +134,41 @@ model_list:
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
-  - model_name: cand-sonnet-5-5-low
+  - model_name: cand-haiku-4-5
     litellm_params:
-      model: bedrock/eu.anthropic.claude-sonnet-5-5
+      model: bedrock/eu.anthropic.claude-haiku-4-5-20251001-v1:0
       aws_region_name: os.environ/AWS_REGION_NAME
-      reasoning_effort: low
-      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
       additional_drop_params: ["temperature", "top_p", "top_k"]
     model_info:
-      input_cost_per_token: 0.0000022
-      output_cost_per_token: 0.000011
+      input_cost_per_token: 0.0000011
+      output_cost_per_token: 0.0000055
       cache_read_input_token_cost: 0.00000011
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
-  - model_name: cand-sonnet-5-5-high
+  - model_name: cand-sonnet-4-6
     litellm_params:
-      model: bedrock/eu.anthropic.claude-sonnet-5-5
+      model: bedrock/eu.anthropic.claude-sonnet-4-6
       aws_region_name: os.environ/AWS_REGION_NAME
-      reasoning_effort: high
-      # Claude 5.5 models accept only their default sampling parameters (HTTP 400 otherwise).
       additional_drop_params: ["temperature", "top_p", "top_k"]
     model_info:
-      input_cost_per_token: 0.0000022
-      output_cost_per_token: 0.000011
-      cache_read_input_token_cost: 0.00000011
+      input_cost_per_token: 0.0000033
+      output_cost_per_token: 0.0000165
+      cache_read_input_token_cost: 0.00000033
+      conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
+      conformance_price_confirmed: false
+
+  # Full run only: Sonnet 4.6 with extended thinking at high effort.
+  - model_name: cand-sonnet-4-6-high
+    litellm_params:
+      model: bedrock/eu.anthropic.claude-sonnet-4-6
+      aws_region_name: os.environ/AWS_REGION_NAME
+      reasoning_effort: high
+      additional_drop_params: ["temperature", "top_p", "top_k"]
+    model_info:
+      input_cost_per_token: 0.0000033
+      output_cost_per_token: 0.0000165
+      cache_read_input_token_cost: 0.00000033
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 

@@ -51,20 +51,23 @@ Every candidate in `eval/config/eval.yaml` answers every task. A candidate is a 
 
 | Group | Model on Amazon Bedrock (EU) |
 |---|---|
-| `cand-haiku-5-5-low`, `cand-haiku-5-5-high` | Claude Haiku 5.5, effort low and high |
-| `cand-gpt-oss-20b`, `cand-gpt-oss-120b` | gpt-oss 20b and 120b |
 | `cand-qwen3-coder-30b` | Qwen3-Coder 30B A3B |
+| `cand-gpt-oss-20b`, `cand-gpt-oss-120b` | gpt-oss 20b and 120b |
+| `cand-qwen3-coder-next` | Qwen3 Coder Next |
 | `cand-devstral-2` | Devstral 2 123B |
-| `cand-sonnet-5-5-low`, `cand-sonnet-5-5-high` | Claude Sonnet 5.5, effort low and high |
+| `cand-haiku-4-5` | Claude Haiku 4.5 |
+| `cand-sonnet-4-6`, `cand-sonnet-4-6-high` | Claude Sonnet 4.6, default and high effort |
 
-The **ladder** names the small, medium and large steps the labels are computed against. It starts as Haiku 5.5 low, gpt-oss-120b and Sonnet 5.5 high, and is set from the pilot: because every candidate is measured, the ladder can be changed and the report rebuilt from the cache without new model calls.
+Claude 5.5 models are not offered in eu-central-1; the newest Claude models there are Sonnet 4.6, Opus 4.6 and Haiku 4.5, through the `eu.` inference profiles. Anthropic models need the one-time first-use form in the Bedrock console.
+
+The **ladder** names the small, medium and large steps the labels are computed against. It starts as Qwen3-Coder 30B, gpt-oss-120b and Sonnet 4.6, and is set from the pilot: because every candidate is measured, the ladder can be changed and the report rebuilt from the cache without new model calls.
 
 Prices are read from the same LiteLLM file the gateway uses. The report shows for each price whether it has been confirmed on the provider's page.
 
 ## 4. Labelling
 
 - **Samples.** Each candidate answers each task 3 times in the full run, once in the pilot.
-- **Sampling.** Every model runs with its provider's default sampling, the setting the gateway uses in production and the only one Claude 5.5 models accept. The difference between samples is part of what is measured: a pass rate of 2 of 3 is a different fact from 3 of 3.
+- **Sampling.** Every model runs with its provider's default sampling, the setting the gateway uses in production and the setting the large tiers run with. The difference between samples is part of what is measured: a pass rate of 2 of 3 is a different fact from 3 of 3.
 - **Pass.** A candidate passes a task when at least 2 of its 3 samples pass all tests.
 - **Label.** The cheapest ladder step that passes, or `none` when no step does.
 - **Prompt.** One system prompt for every model (answer with one fenced code block) and the task's prompt. The code is taken from the block that defines the expected function or class.
@@ -119,8 +122,8 @@ The pilot is kept cheap on purpose (`pilot` in `eval/config/eval.yaml`):
 |---|---|---|
 | Tasks per suite | 20 (10 bank tickets in both languages) | 50 to 120, all bank tickets |
 | Samples per task | 1 | 3 |
-| Candidates | Haiku 5.5 low, gpt-oss-20b, gpt-oss-120b, Qwen3-Coder 30B, Devstral 2, Sonnet 5.5 low | all eight, including the two high-effort groups |
-| Ladder | Haiku 5.5 low, gpt-oss-120b, Sonnet 5.5 low | set from the pilot |
+| Candidates | Qwen3-Coder 30B, gpt-oss-20b, gpt-oss-120b, Qwen3 Coder Next, Devstral 2, Haiku 4.5, Sonnet 4.6 | all eight, including Sonnet 4.6 at high effort |
+| Ladder | Qwen3-Coder 30B, gpt-oss-120b, Sonnet 4.6 | set from the pilot |
 
 The pilot's answers are reused by the full run: the cache key of a sample does not depend on how many samples a run asks for.
 

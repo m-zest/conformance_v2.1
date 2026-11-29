@@ -23,10 +23,10 @@ class Staged:
     """A stand-in: the small ladder step solves easy tasks, medium solves medium ones, large everything."""
 
     level: ClassVar[dict[str, int]] = {
-        "cand-haiku-5-5-low": 1,
+        "cand-qwen3-coder-30b": 1,
         "cand-gpt-oss-120b": 2,
-        "cand-sonnet-5-5-low": 3,
-        "cand-sonnet-5-5-high": 3,
+        "cand-sonnet-4-6": 3,
+        "cand-sonnet-4-6-high": 3,
     }
     rank: ClassVar[dict[str, int]] = {"easy": 1, "medium": 2, "hard": 3}
 
@@ -59,7 +59,7 @@ async def test_quick_run_end_to_end(root: Path) -> None:
     model = Staged()
     path = await labelling(cfg, "quick", local=True, model=model, suites_only=["tickets"], yes=True)
     pilot = cfg.for_pilot()
-    assert pilot.samples == 1 and "cand-sonnet-5-5-high" not in pilot.candidates
+    assert pilot.samples == 1 and "cand-sonnet-4-6-high" not in pilot.candidates
     assert model.calls == 12 * len(pilot.candidates) * pilot.samples
     results = json.loads((path / "results.json").read_text())
     assert results["source"] == "simulator" and results["run"] == "quick"
@@ -69,7 +69,7 @@ async def test_quick_run_end_to_end(root: Path) -> None:
         "large": 4,
     }
     names = [s["name"] for s in results["strategies"]]
-    assert "oracle" in names and "keyword rule" in names and "always cand-sonnet-5-5-low" in names
+    assert "oracle" in names and "keyword rule" in names and "always cand-sonnet-4-6" in names
     oracle = next(s for s in results["strategies"] if s["name"] == "oracle")
     large = next(s for s in results["strategies"] if s["kind"] == "baseline")
     assert oracle["pass_at_1"]["mean"] == large["pass_at_1"]["mean"] == 1.0
@@ -162,13 +162,13 @@ def test_estimate_and_confirmation(root: Path, monkeypatch: pytest.MonkeyPatch) 
     prices, _ = load_groups(cfg.tiers_file)
     plan = estimate(cfg, tasks, Store(root / "cache"), prices)
     assert sum(plan.calls.values()) == len(tasks) * len(cfg.candidates)
-    sonnet = plan.usd["cand-sonnet-5-5-low"]
-    assert sonnet > plan.usd["cand-haiku-5-5-low"] * 10 and plan.total > 0
+    sonnet = plan.usd["cand-sonnet-4-6"]
+    assert sonnet > plan.usd["cand-qwen3-coder-30b"] * 10 and plan.total > 0
     lines = Estimate(plan.calls, plan.cached, {k: v * 1000 for k, v in plan.usd.items()}).lines(prices, 10)
     assert any("above the cap" in line for line in lines)
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     assert confirm("go? ") is False
     monkeypatch.setenv("EVAL_MAX_USD", "3.5")
     assert config_module.load(root=root).max_usd == 3.5
-    assert config_module.load(root=root).output_tokens("cand-haiku-5-5-high") == 6000
+    assert config_module.load(root=root).output_tokens("cand-sonnet-4-6-high") == 6000
     assert config_module.load(root=root).output_tokens("cand-gpt-oss-20b") == 3000

@@ -203,8 +203,8 @@ async def test_routing_status_lists_tiers_and_prices(admin, routing_on):
     status = (await admin.get("/api/routing/status")).json()
     assert status["ok"] and [t["tier"] for t in status["tiers"]] == ["small", "medium", "large", "local"]
     large = next(t for t in status["tiers"] if t["tier"] == "large")
-    assert large["input_per_mtok"] == pytest.approx(2.2) and large["output_per_mtok"] == pytest.approx(11.0)
-    assert "cand-sonnet-5-5-high" in [g["alias"] for g in status["other_groups"]]
+    assert large["input_per_mtok"] == pytest.approx(3.3) and large["output_per_mtok"] == pytest.approx(16.5)
+    assert "cand-sonnet-4-6-high" in [g["alias"] for g in status["other_groups"]]
 
 
 # ---------------------------------------------------------------- shadow
@@ -226,7 +226,7 @@ async def test_shadow_records_the_decision_and_forwards_unchanged(client, routin
     assert row.route_mode == "shadow" and row.route_tier == "large" and row.route_reason == "fallback"
     assert row.model == "simulator-small" and row.route_requested_model == "simulator-small"
     assert row.cost_usd == estimate_cost("simulator-small", row.input_tokens, row.output_tokens)
-    expected = (row.input_tokens * 2.2 + row.output_tokens * 11.0) / 1_000_000
+    expected = (row.input_tokens * 3.3 + row.output_tokens * 16.5) / 1_000_000
     assert row.route_cost_usd == pytest.approx(expected) and row.route_baseline_cost_usd == pytest.approx(expected)
     assert row.route_saved_usd is None and row.route_ms is not None and row.route_tau == 0.85
     assert ledger.request_payload(row)["route"]["mode"] == "shadow"
@@ -262,8 +262,8 @@ async def test_pinned_tier_alias_saves_against_the_large_baseline(client, routin
     assert resp.headers["x-conformance-route-reason"] == "pinned"
     assert json.loads(routing_on.fake.last[1])["model"] == "tier-small"
     row = await _row(resp.headers["x-conformance-request-id"])
-    small = (row.input_tokens * 0.11 + row.output_tokens * 0.55) / 1_000_000
-    large = (row.input_tokens * 2.2 + row.output_tokens * 11.0) / 1_000_000
+    small = (row.input_tokens * 0.15 + row.output_tokens * 0.6) / 1_000_000
+    large = (row.input_tokens * 3.3 + row.output_tokens * 16.5) / 1_000_000
     assert row.route_cost_usd == pytest.approx(small) and row.route_baseline_cost_usd == pytest.approx(large)
     assert row.route_saved_usd == pytest.approx(large - small) and row.route_saved_usd > 0
 
@@ -403,8 +403,8 @@ def test_tier_files_parse():
     assert live.tier("large").price_confirmed and not live.tier("small").price_confirmed
     assert live.tier("medium").cost(1_000_000, 1_000_000) == pytest.approx(0.60)
     bedrock = load_tiers(BEDROCK_TIERS)
-    assert bedrock.tier("large").cost(1_000_000, 1_000_000) == pytest.approx(13.2)
-    assert {g.alias for g in bedrock.groups.values()} >= {"cand-haiku-5-5-low", "cand-sonnet-5-5-high"}
+    assert bedrock.tier("large").cost(1_000_000, 1_000_000) == pytest.approx(19.8)
+    assert {g.alias for g in bedrock.groups.values()} >= {"cand-haiku-4-5", "cand-sonnet-4-6-high"}
 
 
 @pytest.mark.parametrize("doc, message", [

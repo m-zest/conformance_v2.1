@@ -17,9 +17,8 @@ model_list:
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.00000011
-      output_cost_per_token: 0.00000055
-      cache_read_input_token_cost: 0.000000011
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
       conformance_tier: small
       conformance_role: quality
       conformance_price_source: copy of config.bedrock.yaml
@@ -44,9 +43,9 @@ model_list:
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.0000022
-      output_cost_per_token: 0.000011
-      cache_read_input_token_cost: 0.00000011
+      input_cost_per_token: 0.0000033
+      output_cost_per_token: 0.0000165
+      cache_read_input_token_cost: 0.00000033
       conformance_tier: large
       conformance_role: quality
       conformance_price_source: copy of config.bedrock.yaml
@@ -65,27 +64,14 @@ model_list:
       conformance_price_source: runs on this server
       conformance_price_confirmed: true
 
-  - model_name: cand-haiku-5-5-low
+  - model_name: cand-qwen3-coder-30b
     litellm_params:
-      model: openai/sim-cand-haiku-5-5-low
+      model: openai/sim-cand-qwen3-coder-30b
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.00000011
-      output_cost_per_token: 0.00000055
-      cache_read_input_token_cost: 0.000000011
-      conformance_price_source: copy of config.bedrock.yaml
-      conformance_price_confirmed: false
-
-  - model_name: cand-haiku-5-5-high
-    litellm_params:
-      model: openai/sim-cand-haiku-5-5-high
-      api_base: http://tier-simulator:9000/v1
-      api_key: simulator
-    model_info:
-      input_cost_per_token: 0.00000011
-      output_cost_per_token: 0.00000055
-      cache_read_input_token_cost: 0.000000011
+      input_cost_per_token: 0.00000015
+      output_cost_per_token: 0.0000006
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
@@ -111,14 +97,14 @@ model_list:
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
-  - model_name: cand-qwen3-coder-30b
+  - model_name: cand-qwen3-coder-next
     litellm_params:
-      model: openai/sim-cand-qwen3-coder-30b
+      model: openai/sim-cand-qwen3-coder-next
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.00000015
-      output_cost_per_token: 0.0000006
+      input_cost_per_token: 0.0000006
+      output_cost_per_token: 0.00000144
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
@@ -133,27 +119,39 @@ model_list:
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
-  - model_name: cand-sonnet-5-5-low
+  - model_name: cand-haiku-4-5
     litellm_params:
-      model: openai/sim-cand-sonnet-5-5-low
+      model: openai/sim-cand-haiku-4-5
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.0000022
-      output_cost_per_token: 0.000011
+      input_cost_per_token: 0.0000011
+      output_cost_per_token: 0.0000055
       cache_read_input_token_cost: 0.00000011
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
-  - model_name: cand-sonnet-5-5-high
+  - model_name: cand-sonnet-4-6
     litellm_params:
-      model: openai/sim-cand-sonnet-5-5-high
+      model: openai/sim-cand-sonnet-4-6
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.0000022
-      output_cost_per_token: 0.000011
-      cache_read_input_token_cost: 0.00000011
+      input_cost_per_token: 0.0000033
+      output_cost_per_token: 0.0000165
+      cache_read_input_token_cost: 0.00000033
+      conformance_price_source: copy of config.bedrock.yaml
+      conformance_price_confirmed: false
+
+  - model_name: cand-sonnet-4-6-high
+    litellm_params:
+      model: openai/sim-cand-sonnet-4-6-high
+      api_base: http://tier-simulator:9000/v1
+      api_key: simulator
+    model_info:
+      input_cost_per_token: 0.0000033
+      output_cost_per_token: 0.0000165
+      cache_read_input_token_cost: 0.00000033
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
