@@ -114,14 +114,15 @@ model_list:
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
-  - model_name: cand-qwen3-coder-next
+
+  - model_name: cand-qwen3-235b
     litellm_params:
-      model: bedrock/qwen.qwen3-coder-next
+      model: bedrock/qwen.qwen3-235b-a22b-2507-v1:0
       aws_region_name: os.environ/AWS_REGION_NAME
     model_info:
-      input_cost_per_token: 0.0000006
-      output_cost_per_token: 0.00000144
-      conformance_price_source: LiteLLM 1.109.1 price table (Bedrock eu-central-1)
+      input_cost_per_token: 0.00000022
+      output_cost_per_token: 0.00000088
+      conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
   - model_name: cand-devstral-2

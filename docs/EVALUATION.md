@@ -53,7 +53,7 @@ Every candidate in `eval/config/eval.yaml` answers every task. A candidate is a 
 |---|---|
 | `cand-qwen3-coder-30b` | Qwen3-Coder 30B A3B |
 | `cand-gpt-oss-20b`, `cand-gpt-oss-120b` | gpt-oss 20b and 120b |
-| `cand-qwen3-coder-next` | Qwen3 Coder Next |
+| `cand-qwen3-235b` | Qwen3 235B A22B 2507 |
 | `cand-devstral-2` | Devstral 2 123B |
 | `cand-haiku-4-5` | Claude Haiku 4.5 |
 | `cand-sonnet-4-6`, `cand-sonnet-4-6-high` | Claude Sonnet 4.6, default and high effort |
@@ -122,7 +122,7 @@ The pilot is kept cheap on purpose (`pilot` in `eval/config/eval.yaml`):
 |---|---|---|
 | Tasks per suite | 20 (10 bank tickets in both languages) | 50 to 120, all bank tickets |
 | Samples per task | 1 | 3 |
-| Candidates | Qwen3-Coder 30B, gpt-oss-20b, gpt-oss-120b, Qwen3 Coder Next, Devstral 2, Haiku 4.5, Sonnet 4.6 | all eight, including Sonnet 4.6 at high effort |
+| Candidates | Qwen3-Coder 30B, gpt-oss-20b, gpt-oss-120b, Qwen3 235B, Devstral 2, Haiku 4.5, Sonnet 4.6 | all eight, including Sonnet 4.6 at high effort |
 | Ladder | Qwen3-Coder 30B, gpt-oss-120b, Sonnet 4.6 | set from the pilot |
 
 The pilot's answers are reused by the full run: the cache key of a sample does not depend on how many samples a run asks for.

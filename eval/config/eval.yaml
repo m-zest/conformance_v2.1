@@ -17,7 +17,7 @@ candidates:
   - cand-qwen3-coder-30b
   - cand-gpt-oss-20b
   - cand-gpt-oss-120b
-  - cand-qwen3-coder-next
+  - cand-qwen3-235b
   - cand-devstral-2
   - cand-haiku-4-5
   - cand-sonnet-4-6
@@ -39,7 +39,7 @@ pilot:
     - cand-qwen3-coder-30b
     - cand-gpt-oss-20b
     - cand-gpt-oss-120b
-    - cand-qwen3-coder-next
+    - cand-qwen3-235b
     - cand-devstral-2
     - cand-haiku-4-5
     - cand-sonnet-4-6

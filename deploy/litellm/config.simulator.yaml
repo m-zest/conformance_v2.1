@@ -97,14 +97,15 @@ model_list:
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
-  - model_name: cand-qwen3-coder-next
+
+  - model_name: cand-qwen3-235b
     litellm_params:
-      model: openai/sim-cand-qwen3-coder-next
+      model: openai/sim-cand-qwen3-235b
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
-      input_cost_per_token: 0.0000006
-      output_cost_per_token: 0.00000144
+      input_cost_per_token: 0.00000022
+      output_cost_per_token: 0.00000088
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 

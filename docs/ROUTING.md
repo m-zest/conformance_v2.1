@@ -171,7 +171,7 @@ Three tier files, chosen with `ROUTING_TIERS_CONFIG`. Each has two kinds of grou
 | `tier-medium` | gpt-oss-120b, effort medium | Quality step |
 | `tier-large` | Claude Sonnet 4.6 | Quality step and the baseline |
 | `tier-local` | `qwen2.5-coder:1.5b` in Ollama on the server | **Residency tier, not a quality tier.** Chosen only by the data residency rule, never as a size step, no cloud fallback |
-| `cand-*` | Qwen3-Coder 30B, gpt-oss-20b and 120b, Qwen3 Coder Next, Devstral 2, Claude Haiku 4.5, Claude Sonnet 4.6 default and high effort | Evaluation candidates |
+| `cand-*` | Qwen3-Coder 30B, gpt-oss-20b and 120b, Qwen3 235B, Devstral 2, Claude Haiku 4.5, Claude Sonnet 4.6 default and high effort | Evaluation candidates |
 
 Claude 5.5 is not offered in eu-central-1; the newest Claude models there are Sonnet 4.6, Opus 4.6 and Haiku 4.5.
 
@@ -189,10 +189,10 @@ Availability fallbacks (rate limits, outages) are `tier-small â†’ tier-medium â†
 | Claude Haiku 5.5, Anthropic API | 0.10 | 0.50 | Anthropic documentation; prompts over 100,000 tokens cost 0.50 / 2.50 | Yes |
 | Claude Sonnet 4.6, Bedrock EU | 3.30 | 16.50 | LiteLLM 1.109.1 price table: Anthropic list price plus 10% for the EU profile | **No** |
 | Claude Haiku 4.5, Bedrock EU | 1.10 | 5.50 | LiteLLM 1.109.1 price table | **No** |
-| Qwen3 Coder Next, Bedrock eu-central-1 | 0.60 | 1.44 | LiteLLM 1.109.1 price table | **No** |
 | gpt-oss-20b, Bedrock / Groq | 0.07 / 0.075 | 0.30 / 0.30 | LiteLLM 1.109.1 price table | **No** |
 | gpt-oss-120b, Bedrock / Groq | 0.15 / 0.15 | 0.60 / 0.60 | LiteLLM 1.109.1 price table | **No** |
 | Qwen3-Coder 30B, Bedrock | 0.15 | 0.60 | LiteLLM 1.109.1 price table | **No** |
+| Qwen3 235B A22B 2507, Bedrock | 0.22 | 0.88 | LiteLLM 1.109.1 price table | **No** |
 | Devstral 2, Bedrock | 0.40 | 2.00 | LiteLLM 1.109.1 price table | **No** |
 | qwen2.5-coder:1.5b, local | 0 | 0 | Runs on the server; compute time is reported separately | Not applicable |
 
