@@ -39,7 +39,7 @@ def post(url: str, path: str, body: bytes, headers: dict[str, str] | None = None
 async def test_client_runs_and_scans(url: str) -> None:
     sandbox = HttpSandbox(url, parallel=2)
     await sandbox.start()
-    assert sandbox.version == "1"
+    assert sandbox.version == "2"
     code = f"import json\nprint('{RESULT_MARKER}' + json.dumps({{'passed': True, 'tests_total': 1}}))"
     result = await sandbox.run(RunSpec(code=code, files={"data.txt": "x"}, timeout=10))
     assert result["status"] == "ok" and result["result"]["tests_total"] == 1

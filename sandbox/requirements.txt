@@ -1,2 +1,4 @@
 # The sandbox's own tool: a static security scan of generated code.
 bandit==1.7.10
+# Libraries contest judges provide (AtCoder's Python environment includes it); LiveCodeBench answers use it.
+sortedcontainers==2.4.0
