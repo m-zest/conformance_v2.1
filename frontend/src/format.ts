@@ -45,3 +45,34 @@ export function initials(name: string | null | undefined): string {
 }
 
 export const titleCase = (text: string) => text.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+
+/* Environmental figures. A range keeps one unit for both ends, chosen from the larger value. */
+type Unit = [number, string];
+const MASS: Unit[] = [[1000, "t"], [1, "kg"], [0.001, "g"], [0.000001, "mg"]];
+const ENERGY: Unit[] = [[1000, "MWh"], [1, "kWh"], [0.001, "Wh"], [0.000001, "mWh"]];
+const VOLUME: Unit[] = [[1000, "m³"], [1, "L"], [0.001, "mL"]];
+
+function pickUnit(units: Unit[], value: number): Unit {
+  return units.find(([factor]) => Math.abs(value) >= factor) ?? units[units.length - 1];
+}
+
+function sig(value: number): string {
+  if (value === 0) return "0";
+  const digits = Math.abs(value) >= 100 ? 0 : Math.abs(value) >= 10 ? 1 : 2;
+  return value.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+}
+
+function measure(units: Unit[], min: number | null | undefined, max?: number | null): string {
+  if (min == null) return "";
+  const top = max ?? min;
+  const [factor, label] = pickUnit(units, top || min);
+  if (max == null || Math.abs(max - min) <= Math.abs(max) * 0.005) return `${sig(min / factor)} ${label}`;
+  return `${sig(min / factor)}–${sig(max / factor)} ${label}`;
+}
+
+export interface Range { min: number; max: number }
+export const co2 = (r: Range | null | undefined) => (r ? measure(MASS, r.min, r.max) : "");
+export const kwh = (r: Range | null | undefined) => (r ? measure(ENERGY, r.min, r.max) : "");
+export const litres = (r: Range | null | undefined) => (r ? measure(VOLUME, r.min, r.max) : "");
+export const co2One = (kg: number) => measure(MASS, kg);
+export const hasFigures = (r: Range | null | undefined) => !!r && (r.min > 0 || r.max > 0);

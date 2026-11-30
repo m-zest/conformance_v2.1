@@ -2,14 +2,43 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApi } from "../api";
 import { BarList, ChartCard, LineChart, Series, StackedColumns } from "../components/charts";
-import { Card, Empty, ErrorBox, Meter, PageHeader, RangePicker, RiskCell, SeverityBadge, Stat, UserCell } from "../components/ui";
-import { ago, bucketLabel, money, ms, num, pct, short } from "../format";
+import { Card, Empty, ErrorBox, Meter, MethodBadge, PageHeader, RangePicker, RiskCell, SeverityBadge, Stat, UserCell } from "../components/ui";
+import { ago, bucketLabel, co2, kwh, money, ms, num, pct, short } from "../format";
 
 const OUTCOMES: Series[] = [
   { key: "logged", label: "Logged only", color: "var(--series-1)" },
   { key: "masked", label: "Masked", color: "var(--series-2)" },
   { key: "blocked", label: "Blocked", color: "var(--series-3)" },
 ];
+
+/** ESG card: this period's location-based CO2e and energy, with the method mix and coverage. */
+function SustainabilityCard({ range }: { range: string }) {
+  const { data, error } = useApi<any>(`/sustainability/summary?range=${range}`);
+  const link = <Link to="/sustainability" style={{ fontSize: 13 }}>Sustainability</Link>;
+  if (error) return <Card title="Energy and emissions" actions={link}><ErrorBox message={error} /></Card>;
+  if (!data) return null;
+  const t = data.totals;
+  const methods = Object.entries(t.methods as Record<string, number>).filter(([, n]) => n > 0);
+  const item = (label: string, value: string, strong = false) => (
+    <div className="esg-item"><div className="esg-label">{label}</div><div className={`num ${strong ? "esg-strong" : ""}`}>{value}</div></div>
+  );
+  const warn = data.status?.enabled && !data.status?.profile_error && !data.status?.country_configured;
+  return (
+    <Card title="Energy and emissions" sub={`Location-based CO₂e of the AI traffic through the gateway${warn ? ". Data-centre country not configured: local models use the EU-27 average" : ""}`} actions={link}>
+      {t.requests === 0 ? <Empty title="No figures in this period" /> : (
+        <div className="esg-strip">
+          {item("CO₂e", co2(t.co2e_kg) || "None", true)}
+          {item("Energy", kwh(t.energy_kwh) || "None")}
+          {item("Per 1,000 requests", t.co2e_per_1k_requests ? co2(t.co2e_per_1k_requests) : "None")}
+          {item("Requests with figures", data.coverage.requests_pct == null ? "None" : pct(data.coverage.requests_pct, 0))}
+          <div className="chips esg-methods">{methods.map(([m, n]) => (
+            <Link key={m} to={`/activity?range=${range}&impact_method=${m}`} title="Show these requests in Activity"><MethodBadge method={m} count={n} /></Link>
+          ))}</div>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export default function Overview() {
   const [range, setRange] = useState("7d");
@@ -37,6 +66,8 @@ export default function Overview() {
         <Stat label="Open alerts" value={num(kpis.open_alerts)}
           foot={<Link to="/alerts">{kpis.open_alerts_high} high or critical</Link>} />
       </div>
+
+      <SustainabilityCard range={range} />
 
       <div className="grid cols-2-1">
         <ChartCard title="Interactions" sub="All tools, governed and observed" fade={loading}

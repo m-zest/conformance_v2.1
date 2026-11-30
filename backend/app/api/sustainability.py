@@ -10,12 +10,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
 from ..db import get_session
-from ..models import Admin, Application, RequestImpact, RequestLog, UseCase, User
+from ..models import Admin, Application, CopilotUsageDaily, RequestImpact, RequestLog, UseCase, User
 from ..security import admin_only, analyst_or_admin, any_role
 from ..sustainability import METHODS, reference
 from ..sustainability.impacts import ecologits_version
@@ -116,6 +116,10 @@ async def summary(range: str = "30d", _: Admin = Depends(any_role), session: Asy
                       "energy_kwh_min": b["energy_kwh"]["min"] if b else 0.0,
                       "energy_kwh_max": b["energy_kwh"]["max"] if b else 0.0})
         cursor += step
+    observed = (await session.execute(select(func.sum(CopilotUsageDaily.interactions)).where(
+        CopilotUsageDaily.day >= start.date(), CopilotUsageDaily.day <= end.date()))).scalar() or 0
+    observed_gaps = ([{"reason": "Observed tool: GitHub Copilot usage reports give interaction counts, not tokens or "
+                                 "models", "requests": int(observed), "observed": True}] if observed else [])
     names = {**{z: f.name for z, f in reference.grid_factors().items()}, "EU27": "EU-27 average", "WORLD": "World average"}
     estimable = total["requests"] - total["methods"]["not_estimable"]
     return {
@@ -131,7 +135,8 @@ async def summary(range: str = "30d", _: Admin = Depends(any_role), session: Asy
                           "factors": [{"basis": b, "gco2e_per_kwh": v, "source": s, "year": y, "note": n}
                                       for (b, v, s, y), n in z["factors"].items()]}
                          for z in zones.values()), key=lambda z: -z["requests"]),
-        "gaps": sorted(({"reason": k, "requests": v} for k, v in gaps.items()), key=lambda g: -g["requests"]),
+        "gaps": sorted([*({"reason": k, "requests": v, "observed": False} for k, v in gaps.items()), *observed_gaps],
+                       key=lambda g: -g["requests"]),
     }
 
 
@@ -147,6 +152,7 @@ async def breakdown(by: str = Query("tool", pattern="^(tool|team|model|use_case)
         cases[uc.app_id].append(uc)
     groups: dict[str, dict[str, Any]] = {}
     labels: dict[str, str] = {}
+    links: dict[str, dict[str, Any]] = {}
     for imp, app_id, user_id, model, out_tokens, _in in rows:
         if by == "tool":
             key, label = app_id or "-", apps[app_id].name if app_id in apps else "Unknown tool"
@@ -159,7 +165,14 @@ async def breakdown(by: str = Query("tool", pattern="^(tool|team|model|use_case)
             linked = sorted(cases.get(app_id or "", []), key=lambda u: u.ref)
             key = ",".join(u.ref for u in linked) or "-"
             label = "; ".join(f"{u.ref} {u.name}" for u in linked) or "No use case linked to the tool"
+            links[key] = {"use_cases": [{"id": u.id, "ref": u.ref, "name": u.name} for u in linked], "app_id": app_id}
         labels[key] = label
+        if by == "tool":
+            links[key] = {"app_id": app_id}
+        elif by == "team":
+            links[key] = {"team": key if key != "-" else None}
+        elif by == "model":
+            links[key] = {"model": model}
         _add(groups.setdefault(key, _zero()), imp, out_tokens or 0)
     items = []
     for key, acc in groups.items():
@@ -167,7 +180,7 @@ async def breakdown(by: str = Query("tool", pattern="^(tool|team|model|use_case)
         if acc["output_tokens"]:
             per_mtok = {"min": acc["co2e_kg"]["min"] * 1e6 / acc["output_tokens"],
                         "max": acc["co2e_kg"]["max"] * 1e6 / acc["output_tokens"]}
-        items.append({"key": key, "label": labels[key], **acc, "co2e_per_1k_requests": _per_1k(acc),
+        items.append({"key": key, "label": labels[key], "link": {**links.get(key, {}), "impact_method": "any"}, **acc, "co2e_per_1k_requests": _per_1k(acc),
                       "co2e_per_million_output_tokens": per_mtok})
     items.sort(key=lambda x: (-x["co2e_kg"]["max"], -x["requests"]))
     return {"by": by, "range": range, "items": items}

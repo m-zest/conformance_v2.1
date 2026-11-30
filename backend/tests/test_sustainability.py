@@ -434,7 +434,7 @@ async def test_summary_totals_equal_the_stored_rows(admin):
     assert sum(data["totals"]["methods"].values()) == len(rows)
     assert data["coverage"]["requests_with_figures"] == len(estimable)
     assert data["status"]["basis"].startswith("Location-based") and "not included" in data["status"]["basis"]
-    assert sum(g["requests"] for g in data["gaps"]) == data["totals"]["methods"]["not_estimable"]
+    assert sum(g["requests"] for g in data["gaps"] if not g["observed"]) == data["totals"]["methods"]["not_estimable"]
     assert sum(p["co2e_kg_max"] for p in data["series"]) == pytest.approx(data["totals"]["co2e_kg"]["max"])
     assert all(f["source"] and f["year"] for z in data["zones"] for f in z["factors"] if f["basis"] == "yearly")
 
@@ -489,3 +489,23 @@ async def test_activity_detail_includes_the_impact(admin):
     rid = await _last_request_id("gpt-4o")
     detail = (await admin.get(f"/api/activity/{rid}")).json()
     assert detail["impact"]["method"] == "estimated" and detail["impact"]["co2e_basis"] == "location-based"
+
+
+async def test_breakdown_rows_link_to_the_requests_behind_them(admin):
+    for by, param in (("model", "model"), ("tool", "app_id")):
+        data = (await admin.get("/api/sustainability/breakdown", params={"by": by, "range": "90d"})).json()
+        item = next(i for i in data["items"] if i["link"].get(param))
+        listed = (await admin.get("/api/activity", params={"range": "90d", param: item["link"][param],
+                                                           "impact_method": item["link"]["impact_method"]})).json()
+        assert listed["total"] == item["requests"]
+
+
+async def test_activity_filters_by_figure_method_and_zone(admin):
+    summary = (await admin.get("/api/sustainability/summary", params={"range": "90d"})).json()
+    gaps = (await admin.get("/api/activity", params={"range": "90d", "impact_method": "not_estimable"})).json()
+    assert gaps["total"] == summary["totals"]["methods"]["not_estimable"]
+    zone = summary["zones"][0]
+    listed = (await admin.get("/api/activity", params={"range": "90d", "zone": zone["zone"]})).json()
+    assert listed["total"] == zone["requests"]
+
+

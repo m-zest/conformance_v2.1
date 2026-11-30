@@ -1,7 +1,7 @@
 import { createContext, FormEvent, useCallback, useContext, useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import {
-  Activity as ActivityIcon, Bell, Boxes, ClipboardList, Eye, ExternalLink, FileCheck2, KeyRound, LayoutDashboard, LogOut,
+  Activity as ActivityIcon, Bell, Boxes, ClipboardList, Eye, ExternalLink, FileCheck2, KeyRound, LayoutDashboard, Leaf, LogOut,
   Menu, Moon, Radar, ScrollText, Settings as SettingsIcon, ShieldCheck, SlidersHorizontal, Sparkles, Sun, Users,
 } from "lucide-react";
 import { api, useApi } from "./api";
@@ -20,6 +20,8 @@ import RequestTrack from "./pages/RequestTrack";
 import ReviewPortal from "./pages/ReviewPortal";
 import Audit from "./pages/Audit";
 import SettingsPage from "./pages/Settings";
+import Sustainability from "./pages/Sustainability";
+import SustainabilityMethod from "./pages/SustainabilityMethod";
 
 export interface Me { id: string; email: string; name: string; role: "admin" | "analyst" | "auditor"; default_password: boolean }
 const MeContext = createContext<Me | null>(null);
@@ -99,6 +101,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
     { to: "/alerts", text: "Alerts", icon: Bell, count: true },
     { to: "/activity", text: "Activity", icon: ActivityIcon },
     { to: "/people", text: "People", icon: Users },
+    { to: "/sustainability", text: "Sustainability", icon: Leaf },
   ] },
   { label: "Coverage", items: [
     { to: "/tools", text: "Tools", icon: Boxes },
@@ -116,7 +119,7 @@ function crumbsFor(path: string): [string, string] {
   for (const group of NAV) {
     for (const item of group.items) {
       const match = item.end ? path === item.to : path === item.to || path.startsWith(item.to + "/");
-      if (match) return [group.label, path.startsWith("/people/") ? "Person" : item.text];
+      if (match) return [group.label, path.startsWith("/people/") ? "Person" : path === "/sustainability/method" ? "Methodology" : item.text];
     }
   }
   return ["Monitor", "Overview"];
@@ -203,6 +206,8 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
             <Route path="/policies" element={<Policies />} />
             <Route path="/audit" element={<Audit />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/sustainability" element={<Sustainability />} />
+            <Route path="/sustainability/method" element={<SustainabilityMethod />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

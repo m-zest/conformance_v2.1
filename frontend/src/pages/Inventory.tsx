@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Download, ExternalLink, Eye, Link2, MessageSquareReply, Pencil, Plus, Search, TriangleAlert, UserRoundCheck } from "lucide-react";
 import { api, query, useApi } from "../api";
 import { useMe } from "../App";
@@ -7,7 +7,7 @@ import {
   AUDIENCE_LABEL, DATA_HELP, DECISION_LABEL, DecisionBadge, REVIEW_LABEL, RISK_LABEL, ReviewBadge, RiskLabel, STAGE_LABEL,
 } from "../components/inventory";
 import { Card, CopyField, Drawer, Empty, ErrorBox, Field, Meter, Note, PageHeader, Stat } from "../components/ui";
-import { ago, dateTime, fullDateTime, num, pct } from "../format";
+import { ago, co2, dateTime, fullDateTime, kwh, num, pct } from "../format";
 
 const EMPTY = {
   name: "", purpose: "", owner_name: "", owner_email: "", department: "", stage: "proposed", risk_class: "unassessed",
@@ -210,6 +210,17 @@ function UseCaseDetail({ id, meta, onChanged, onEdit }: { id: string; meta: any;
               <dt>Sensitive content</dt><dd className="num">{pct(u.flag_rate)} of interactions ({u.flagged}), {u.blocked} blocked</dd>
               <dt>Open alerts</dt><dd className="num">{u.open_alerts}</dd>
               <dt>Last used</dt><dd>{ago(u.last)}</dd>
+              {u.impact && (
+                <>
+                  <dt>CO₂e, location-based</dt>
+                  <dd className="num">
+                    {u.impact.with_figures > 0 ? co2(u.impact.co2e_kg) : "Not estimable"}
+                    {u.impact.with_figures > 0 && <span className="muted">, {kwh(u.impact.energy_kwh)}</span>}
+                    {" "}<Link to={`/activity?range=30d&app_id=${uc.app.id}&impact_method=any`}>Requests</Link>
+                    {" · "}<Link to="/sustainability?by=use_case&range=30d">Sustainability</Link>
+                  </dd>
+                </>
+              )}
             </dl>
           ) : <Note>{uc.app.name} is linked but has no recorded interactions in the last 30 days.</Note>}
         </>
