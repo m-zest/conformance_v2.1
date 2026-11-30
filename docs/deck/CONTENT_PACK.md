@@ -78,7 +78,7 @@ Check the LiteLLM and LangSmith rows against their current documentation before 
 
 Setup: 97 coding tasks (HumanEval+, MBPP+, LiveCodeBench, BigCodeBench-Hard, 20 bank tickets in English
 and Hungarian), 7 models on Amazon Bedrock EU, one answer each, graded by running real tests in an
-isolated sandbox. Total cost about USD 1.6.
+isolated sandbox.
 
 | Strategy | Pass rate (95% CI) | Cost per 1,000 tasks |
 |---|---|---|
