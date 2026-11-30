@@ -1,7 +1,9 @@
 """Train and evaluate the difficulty router on labelled tasks, with no new model calls.
 
 Labels come from a labelling run's report (tasks.json): the smallest ladder step that solves a task.
-"none" (no step solves it) counts as large: such a task needs the strongest model there is. The label
+Tasks no ladder step solves ("none") are left out of training and evaluation and reported separately:
+every strategy fails them, so counting them as large would teach the router "unsolvable", not "needs
+the large model". The label
 is defined on the ladder, not on a model name, so at another organisation the same classes map to its
 models through the registry and tau is recalibrated on its data.
 
@@ -33,6 +35,7 @@ from ..config import EvalConfig
 from ..prices import load_groups
 from ..prompts import messages
 from ..tasks import Task
+from . import litellm_baseline
 from .features import extract
 from .model import CLASSES, INDEX, OrdinalRouter, brier, expected_calibration_error, log_loss, macro_auc
 
@@ -48,12 +51,20 @@ class Example:
     label: str
     passes: dict[str, float]  # ladder step -> pass rate
     costs: dict[str, float]  # ladder step -> cost per request (USD)
+    messages: list[dict[str, str]] | None = None
 
 
 def build(config: EvalConfig, report_dir: Path, tasks: dict[str, Task]) -> tuple[list[Example], dict[str, Any]]:
     results = json.loads((report_dir / "results.json").read_text(encoding="utf-8"))
     rows = json.loads((report_dir / "tasks.json").read_text(encoding="utf-8"))
-    ladder: dict[str, str] = results["ladder"]
+    # The ladder comes from the current configuration, not the report: labels are recomputed from the
+    # report's per-model pass rates (graded in the sandbox when the run was made), so a new ladder needs
+    # no new model call and no regrading.
+    ladder: dict[str, str] = dict(config.ladder)
+    missing = [g for g in ladder.values() if g not in results.get("candidates", {})]
+    if missing:
+        raise ValueError(f"ladder models not in run {results['run']}: {', '.join(missing)}")
+    threshold = float(results["pass_threshold"])
     prices, _ = load_groups(config.tiers_file)
     store = Store(config.cache_dir).load()
     spent: dict[tuple[str, str], list[float]] = defaultdict(list)
@@ -65,16 +76,25 @@ def build(config: EvalConfig, report_dir: Path, tasks: dict[str, Task]) -> tuple
             price.cost(int(r.get("input_tokens") or 0), int(r.get("output_tokens") or 0))
         )
     examples = []
+    unsolved: Counter[str] = Counter()
+    unsolved_by_any: Counter[str] = Counter()
     for row in rows:
         task = tasks.get(row["uid"])
         if task is None or row.get("label") is None:
             continue
-        label = row["label"] if row["label"] in CLASSES else "large"
+        rates = row["pass_rate"]
+        label = next((step for step in CLASSES if rates.get(ladder[step], 0.0) >= threshold), None)
+        if label is None:
+            unsolved[row["suite"]] += 1
+            if not any(v >= threshold for v in rates.values()):
+                unsolved_by_any[row["suite"]] += 1
+            continue
         costs = {}
         for step, group in ladder.items():
             values = spent.get((row["uid"], group))
             costs[step] = float(np.mean(values)) if values else 0.0
-        text = "\n\n".join(m["content"] for m in messages(task))
+        msgs = messages(task)
+        text = "\n\n".join(m["content"] for m in msgs)
         examples.append(
             Example(
                 uid=row["uid"],
@@ -84,6 +104,7 @@ def build(config: EvalConfig, report_dir: Path, tasks: dict[str, Task]) -> tuple
                 label=label,
                 passes={s: float(row["pass_rate"].get(g, 0.0)) for s, g in ladder.items()},
                 costs=costs,
+                messages=msgs,
             )
         )
     meta = {
@@ -92,6 +113,8 @@ def build(config: EvalConfig, report_dir: Path, tasks: dict[str, Task]) -> tuple
         "ladder": ladder,
         "source_report": report_dir.name,
         "pass_threshold": results["pass_threshold"],
+        "unsolved_by_ladder": dict(unsolved),
+        "unsolved_by_any_model": dict(unsolved_by_any),
     }
     return examples, meta
 
@@ -234,6 +257,7 @@ def run(config: EvalConfig, report_dir: Path, tasks: dict[str, Task], out_root: 
         "always_small": routing(examples, ["small"] * len(examples)),
         "perfect_router": routing(examples, [e.label for e in examples]),
     }
+    litellm = litellm_baselines(examples)
     loso = leave_one_suite_out(examples, tau=0.7)
     verdict = _verdict(cls, baselines, loso, per_repeat)
     final = OrdinalRouter(tau=0.7).fit(_features(examples), [e.label for e in examples])
@@ -253,6 +277,7 @@ def run(config: EvalConfig, report_dir: Path, tasks: dict[str, Task], out_root: 
         "baselines": baselines,
         "tau_sweep": sweep,
         "references": references,
+        "litellm_complexity_router": litellm,
         "leave_one_suite_out": loso,
         "verdict": verdict,
         "weights": dict(zip(final.features, final.weights[0], strict=True)),
@@ -263,6 +288,27 @@ def run(config: EvalConfig, report_dir: Path, tasks: dict[str, Task], out_root: 
     if latest.exists():
         shutil.rmtree(latest)
     shutil.copytree(out, latest)
+    return out
+
+
+def litellm_baselines(examples: list[Example]) -> dict[str, Any]:
+    """LiteLLM's complexity_router (local classifiers, default settings) on the same tasks."""
+    chosen = litellm_baseline.classify([e.messages or [] for e in examples])
+    if chosen is None:
+        return {"available": False, "note": "litellm is not installed in this environment; baseline skipped"}
+    truth = [INDEX[e.label] for e in examples]
+    out: dict[str, Any] = {"available": True, "litellm_version": litellm_baseline.version(), "classifiers": {}}
+    for name, steps in chosen.items():
+        pred = [INDEX[s] for s in steps]
+        out["classifiers"][name] = {
+            "accuracy": sum(p == t for p, t in zip(pred, truth, strict=True)) / len(truth),
+            "macro_f1": _f1(truth, pred),
+            "confusion": [
+                [sum(1 for p, t in zip(pred, truth, strict=True) if t == i and p == j) for j in range(3)]
+                for i in range(3)
+            ],
+            **routing(examples, steps),
+        }
     return out
 
 
@@ -293,9 +339,14 @@ def markdown(r: dict[str, Any]) -> str:
         f"# Router v0 on the {r['run']} run",
         "",
         f"Trained and evaluated on {r['n']} labelled tasks from `{r['source_report']}` ({r['samples']} sample(s) per "
-        f"task and model), with no new model calls. Labels: the smallest ladder step that solves the task; tasks no "
-        f"step solves count as large. Ladder: small `{r['ladder']['small']}`, medium `{r['ladder']['medium']}`, "
-        f"large `{r['ladder']['large']}`.",
+        f"task and model), with no new model calls. Labels: the smallest ladder step that solves the task. "
+        f"Ladder: small `{r['ladder']['small']}`, medium `{r['ladder']['medium']}`, large `{r['ladder']['large']}`.",
+        "",
+        f"Left out: {sum(r.get('unsolved_by_ladder', {}).values())} tasks that no ladder step solves ("
+        + ", ".join(f"{k} {v}" for k, v in sorted(r.get("unsolved_by_ladder", {}).items()))
+        + f"); {sum(r.get('unsolved_by_any_model', {}).values())} of them no model in the run solves. "
+        "Every ladder strategy fails them, so they say nothing about which step a task needs. All tables below "
+        "cover the remaining tasks; the perfect router therefore passes 100% of them.",
         "",
         "Labels: "
         + ", ".join(f"{k} {v}" for k, v in sorted(r["labels"].items()))
@@ -358,6 +409,25 @@ def markdown(r: dict[str, Any]) -> str:
             f"| router, tau {row['tau']} | {_pct(row['pass_rate'])} | ${row['cost_per_1000']:.3f} | "
             f"{mix.get('small', 0)}/{mix.get('medium', 0)}/{mix.get('large', 0)} |"
         )
+    lit = r.get("litellm_complexity_router") or {}
+    lines += ["", "## Baseline: LiteLLM complexity_router", ""]
+    if not lit.get("available"):
+        lines.append(f"Not run: {lit.get('note', 'no result')}.")
+    else:
+        lines += [
+            f"LiteLLM {lit['litellm_version']}, `auto_router/complexity_router`, default settings, local classifiers "
+            "only (no model calls), on the same tasks. Its tiers map to the ladder as SIMPLE to small, MEDIUM to "
+            "medium, COMPLEX and REASONING to large. Not trained on these tasks, so no cross-validation is needed.",
+            "",
+            "| Classifier | Accuracy | Macro-F1 | Pass rate | Cost per 1,000 requests | Mix (small/medium/large) |",
+            "|---|---|---|---|---|---|",
+        ]
+        for name, x in lit["classifiers"].items():
+            mix = x["mix"]
+            lines.append(
+                f"| {name} | {_pct(x['accuracy'])} | {x['macro_f1']:.2f} | {_pct(x['pass_rate'])} | "
+                f"${x['cost_per_1000']:.3f} | {mix.get('small', 0)}/{mix.get('medium', 0)}/{mix.get('large', 0)} |"
+            )
     lines += [
         "",
         "## Leave one suite out (tau 0.7)",

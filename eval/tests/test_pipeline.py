@@ -63,9 +63,10 @@ async def test_quick_run_end_to_end(root: Path) -> None:
     assert model.calls == 12 * len(pilot.candidates) * pilot.samples
     results = json.loads((path / "results.json").read_text())
     assert results["source"] == "simulator" and results["run"] == "quick"
+    # Ladder small = gpt-oss-20b (the cheapest candidate); the simulator's 20b answers every task the
+    # 120b answers, so no task needs the medium step.
     assert results["tasks"]["total"] == 12 and results["labels"]["distribution"] == {
-        "small": 6,
-        "medium": 2,
+        "small": 8,
         "large": 4,
     }
     names = [s["name"] for s in results["strategies"]]
