@@ -1,0 +1,56 @@
+# Model registry for OTP's models: Azure AI Foundry deployments and local models served by LiteLLM.
+#
+# Status: TEMPLATE. Model names come from OTP; aliases must match the LiteLLM model groups set up at
+# OTP (the Azure LiteLLM example, added with the Azure support, shows how). Two things are assumptions until OTP
+# confirms them, and are marked as such:
+#   - `serves`: which difficulty class each model is trusted with. Set from OTP's guidance or from a
+#     labelling run on OTP's models; the router's threshold tau is recalibrated on OTP's data.
+#   - prices: left empty. Until OTP provides them, routing uses `order` (cheapest first) and cost
+#     reports show token volumes instead of currency.
+
+version: 1
+name: OTP (Azure AI Foundry and local models)
+reference_tokens: {input: 1500, output: 500}
+models:
+  - alias: otp-local-27b
+    name: Local 27B dense coding model
+    provider: local
+    serves: small
+    order: 10
+    note: "serves: assumption"
+  - alias: otp-gpt-5.6-luna
+    name: GPT-5.6 Luna
+    provider: azure_ai_foundry
+    serves: small
+    order: 20
+    note: "serves: assumption"
+  - alias: otp-local-180b
+    name: Local 180B coding model
+    provider: local
+    serves: medium
+    order: 30
+    note: "serves: assumption"
+  - alias: otp-gpt-5.6-terra
+    name: GPT-5.6 Terra
+    provider: azure_ai_foundry
+    serves: medium
+    order: 40
+    note: "serves: assumption"
+  - alias: otp-local-320b
+    name: Local 320B coding model
+    provider: local
+    serves: large
+    order: 50
+    note: "serves: assumption"
+  - alias: otp-gpt-5.6-sol
+    name: GPT-5.6 Sol
+    provider: azure_ai_foundry
+    serves: large
+    order: 60
+    note: "serves: assumption"
+  - alias: otp-gpt-6.1
+    name: GPT-6.1
+    provider: azure_ai_foundry
+    serves: large
+    order: 70
+    note: "serves: assumption; the strongest model, the always-large baseline"

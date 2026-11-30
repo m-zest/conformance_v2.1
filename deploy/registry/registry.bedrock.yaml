@@ -1,0 +1,28 @@
+# Model registry for development: Amazon Bedrock (eu-central-1) through LiteLLM.
+#
+# The router predicts a difficulty class; the registry picks the cheapest available model whose
+# `serves` class is at least that class. Aliases are LiteLLM model groups (deploy/litellm/).
+# Prices left empty here come from the LiteLLM configuration, labelled with their source.
+#
+# These three are the reference ladder the evaluation labels are defined on: a task's class is the
+# smallest of them that solves it (docs/ROUTING.md, "Labels").
+
+version: 1
+name: Amazon Bedrock EU (development)
+reference_tokens: {input: 1500, output: 500}
+models:
+  - alias: tier-small
+    name: Qwen3 Coder 30B A3B
+    provider: aws_bedrock
+    serves: small
+    order: 10
+  - alias: tier-medium
+    name: gpt-oss-120b
+    provider: aws_bedrock
+    serves: medium
+    order: 20
+  - alias: tier-large
+    name: Claude Sonnet 4.6
+    provider: aws_bedrock
+    serves: large
+    order: 30
