@@ -20,8 +20,9 @@ from .detection.engine import engine as detection
 from .gateway.identity import directory
 from .gateway.proxy import gateway
 from .gateway.routes import router as gateway_router
-from .models import Finding, Notification, RequestLog, SeenFingerprint
+from .models import Finding, Notification, RequestImpact, RequestLog, SeenFingerprint
 from .recorder import recorder
+from .sustainability.service import sustainability
 from .telemetry import telemetry
 
 class JsonFormatter(logging.Formatter):
@@ -55,6 +56,7 @@ async def _maintenance() -> None:
             async with SessionLocal() as session:
                 old = delete(Finding).where(Finding.ts < cutoff)
                 await session.execute(old)
+                await session.execute(delete(RequestImpact).where(RequestImpact.ts < cutoff))
                 result = await session.execute(delete(RequestLog).where(RequestLog.ts < cutoff))
                 await session.execute(delete(SeenFingerprint).where(SeenFingerprint.last_seen < cutoff))
                 await session.execute(delete(Notification).where(Notification.ts < cutoff))
@@ -74,6 +76,7 @@ async def lifespan(_: FastAPI):
         log.info("database schema updated, added columns: %s", ", ".join(added))
     await bootstrap.run()
     recorder.start()
+    sustainability.start()
     if settings.demo_mode and settings.demo_seed:
         from .demo.seed import seed_if_empty, work_the_inbox
         if await seed_if_empty():
@@ -95,6 +98,7 @@ async def lifespan(_: FastAPI):
     maintenance.cancel()
     await scheduler.stop()
     await recorder.stop()
+    await sustainability.stop()
     telemetry.shutdown()
     await gateway.close()
     await detection.guard.close()

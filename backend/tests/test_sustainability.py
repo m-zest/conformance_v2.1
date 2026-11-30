@@ -304,3 +304,110 @@ async def test_power_sampler_client() -> None:
     sampler = PowerSampler("http://sampler/", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
     points, device = await sampler.samples(datetime.now(UTC), datetime.now(UTC))
     assert points == [(1.0, 90.0), (2.0, 100.0)] and device == "Test GPU"
+
+
+# ---- storage, telemetry, recompute, measurement ---------------------------------------------------------
+
+from conftest import settle, user_headers
+from sqlalchemy import select
+
+
+async def _impact(request_id: str):
+    from app.db import SessionLocal
+    from app.models import RequestImpact
+
+    async with SessionLocal() as session:
+        return (await session.execute(select(RequestImpact).where(RequestImpact.request_id == request_id))
+                ).scalar_one_or_none()
+
+
+async def _last_request_id(model: str) -> str:
+    from app.db import SessionLocal
+    from app.models import RequestLog
+
+    async with SessionLocal() as session:
+        return (await session.execute(select(RequestLog.id).where(RequestLog.model == model)
+                                      .order_by(RequestLog.ts.desc()).limit(1))).scalar_one()
+
+
+async def test_gateway_request_gets_an_impact_row_and_span_attributes(client, monkeypatch):
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+
+    from app.telemetry import telemetry
+
+    exporter = InMemorySpanExporter()
+    monkeypatch.setattr(telemetry, "enabled", True)
+    monkeypatch.setattr(telemetry, "_propagator", TraceContextTextMapPropagator())
+    monkeypatch.setattr(telemetry, "_providers", {})
+    monkeypatch.setattr(telemetry, "_exporter", lambda: exporter)
+    resp = await client.post("/v1/chat/completions", headers=user_headers("eco.user@meridian.example", "Eco User"),
+                             json={"model": "gpt-4o", "messages": [{"role": "user", "content": "Summarise IFRS 9."}]})
+    assert resp.status_code == 200
+    await settle()
+    for provider in telemetry._providers.values():
+        provider.force_flush()
+    row = await _impact(await _last_request_id("gpt-4o"))
+    assert row is not None and row.method == "estimated" and row.zone == "USA"
+    assert row.zone_basis == "provider_default" and row.grid_year == 2025 and row.ecologits_version
+    assert 0 < row.gwp_kg_min <= row.gwp_kg_max
+    [span] = [s for s in exporter.get_finished_spans() if s.attributes.get("gen_ai.request.model") == "gpt-4o"]
+    attrs = span.attributes
+    assert attrs["conformance.impact_method"] == "estimated" and attrs["conformance.co2e_basis"] == "location-based"
+    assert attrs["conformance.co2e_kg_min"] == pytest.approx(row.gwp_kg_min)
+    assert attrs["conformance.energy_kwh_max"] == pytest.approx(row.energy_kwh_max)
+    assert attrs["conformance.grid_source"].startswith("Ember")
+    for provider in telemetry._providers.values():
+        provider.shutdown()
+
+
+async def test_unknown_model_is_stored_as_not_estimable(client):
+    resp = await client.post("/v1/chat/completions", headers=user_headers(),
+                             json={"model": "simulator-small", "messages": [{"role": "user", "content": "hi"}]})
+    assert resp.status_code == 200
+    await settle()
+    row = await _impact(await _last_request_id("simulator-small"))
+    assert row.method == "not_estimable" and "not in EcoLogits" in row.reason and row.gwp_kg_min is None
+
+
+async def test_recompute_is_audited(client):
+    from app.db import SessionLocal
+    from app.models import AuditLog
+    from app.sustainability.service import sustainability
+
+    details = await sustainability.recompute(actor="test-runner")
+    assert details["requests"] > 0 and details["ecologits"]
+    async with SessionLocal() as session:
+        entry = (await session.execute(select(AuditLog).where(AuditLog.action == "sustainability.recompute")
+                                       .order_by(AuditLog.ts.desc()))).scalars().first()
+    assert entry.actor == "test-runner" and entry.details["requests"] == details["requests"]
+    again = await sustainability.recompute(actor="test-runner")
+    assert again["by_method"] == details["by_method"]   # idempotent
+
+
+async def test_measured_replaces_the_estimate(client, monkeypatch):
+    from app.sustainability import profile as profile_mod
+    from app.sustainability.service import sustainability
+
+    local = make_profile(installation={"country": "NLD", "power_sampler_url": "http://sampler"})
+    monkeypatch.setattr(profile_mod, "active", lambda: local)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        start, end = float(request.url.params["start"]), float(request.url.params["end"])
+        points = [[start + k * 0.1, 150.0] for k in range(int((end - start) * 10) + 1)]
+        return httpx.Response(200, json={"device": "Test GPU", "samples": points})
+
+    monkeypatch.setattr(sustainability, "sampler", PowerSampler("http://sampler",
+                                                                httpx.AsyncClient(transport=httpx.MockTransport(handler))))
+    monkeypatch.setattr(sustainability, "queue", MeasuredQueue(delay=timedelta(seconds=0)))
+    resp = await client.post("/v1/chat/completions", headers=user_headers(),
+                             json={"model": "qwen2.5-coder:1.5b", "messages": [{"role": "user", "content": "hi"}]})
+    assert resp.status_code == 200
+    await settle()
+    rid = await _last_request_id("qwen2.5-coder:1.5b")
+    first = await _impact(rid)
+    assert first.method == "estimated" and "measurement-pending" in first.warnings
+    assert await sustainability.measure_due(datetime.now(UTC) + timedelta(seconds=1)) == 1
+    row = await _impact(rid)
+    assert row.method == "measured" and "Test GPU" in row.method_detail and row.energy_kwh_min > 0
+    assert row.zone == "NLD" and row.gwp_kg_min == pytest.approx(row.energy_kwh_min * row.grid_gco2e_per_kwh / 1000)

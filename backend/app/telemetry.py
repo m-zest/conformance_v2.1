@@ -259,6 +259,7 @@ class Telemetry:
                 attrs["gen_ai.output.messages"] = json.dumps(
                     [{"role": "assistant", "parts": [{"type": "text", "content": row.response_text}]}],
                     ensure_ascii=False)
+        attrs.update(getattr(record, "span_extra", None) or {})
         span.set_attributes(attrs)
         if row.action == "blocked":
             span.add_event("conformance.blocked", {"conformance.reason": row.categories or "policy"})
