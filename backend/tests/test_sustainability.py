@@ -509,3 +509,15 @@ async def test_activity_filters_by_figure_method_and_zone(admin):
     assert listed["total"] == zone["requests"]
 
 
+
+
+def test_a_broken_installation_switches_figures_off_instead_of_failing(monkeypatch, tmp_path):
+    monkeypatch.setattr(reference, "DATA", tmp_path / "missing")
+    reference.grid_factors.cache_clear()
+    profile_mod.active.cache_clear()
+    try:
+        result = profile_mod.active()
+        assert isinstance(result, ProfileError) and "FileNotFoundError" in str(result)
+    finally:
+        reference.grid_factors.cache_clear()
+        profile_mod.active.cache_clear()

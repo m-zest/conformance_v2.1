@@ -252,6 +252,9 @@ def active() -> Profile | ProfileError:
     except ProfileError as exc:
         log.error("%s", exc)
         return exc
+    except Exception as exc:   # a broken installation must switch the figures off, never stop the gateway
+        log.exception("the sustainability profile could not be loaded")
+        return ProfileError(f"{type(exc).__name__}: {exc}")
     for problem in profile.problems:
         log.warning("sustainability profile: %s", problem)
     return profile
