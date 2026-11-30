@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  Built by team <strong>ParityAI</strong> for the <strong>OTP Hackathon</strong> (Topic 1: Conformance Router).
+  Built by team <strong>Parity AI</strong> for the <strong>OTP Hackathon</strong> (Topic 1: Conformance Router).
 </p>
 
 <p align="center">
