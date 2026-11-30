@@ -2,7 +2,7 @@
 
 Conformance records the energy use and greenhouse-gas emissions (CO₂e) of every AI request that passes through the gateway, and shows them by tool, team, model and AI use case. Nothing is filled in by guessing: every figure carries the method behind it, and requests that cannot be assessed are counted and shown as gaps.
 
-Contents: [1. What the figures are](#1-what-the-figures-are) · [2. Methods](#2-methods) · [3. Configuration](#3-configuration) · [4. Where to see them](#4-where-to-see-them) · [5. Climate reporting](#5-climate-reporting) · [6. Limits](#6-limits) · [7. Operations](#7-operations)
+Contents: [1. What the figures are](#1-what-the-figures-are) · [2. Methods](#2-methods) · [3. Configuration](#3-configuration) · [4. Where to see them](#4-where-to-see-them) · [5. Climate reporting](#5-climate-reporting) · [6. Verifying a figure](#6-verifying-a-figure) · [7. Licences and wording](#7-licences-and-wording) · [8. Limits](#8-limits) · [9. Operations](#9-operations)
 
 ## 1. What the figures are
 
@@ -89,7 +89,29 @@ Conformance does not determine reporting obligations and does not claim complian
 
 **EU AI Act.** The duty to document a model's energy consumption (Article 53 with Annex XI) applies to providers of general-purpose AI models, not to organisations that deploy them. Publishing these figures is voluntary transparency.
 
-## 6. Limits
+## 6. Verifying a figure
+
+Every figure can be recalculated from the export alone:
+
+1. Export the CSV from the Sustainability page and pick a row.
+2. Electricity CO₂e = `energy_kwh` × `grid_gco2e_per_kwh` / 1000, for the low and the high value.
+3. Total CO₂e = electricity CO₂e + `co2e_embodied_kg`.
+4. For an estimated row, the energy can be recomputed with EcoLogits at the version in `ecologits_version`, from the model size at `size_source` (or the EcoLogits model in `model_key`) and `output_tokens`.
+
+This check was run on the live installation: the stored energy and CO₂e of a request matched an independent EcoLogits calculation and the calculation by hand exactly.
+
+## 7. Licences and wording
+
+| Part | Licence | Use |
+|---|---|---|
+| EcoLogits | Mozilla Public License 2.0 | Used unmodified as a library; commercial use permitted |
+| Grid factors, Ember via Our World in Data | CC BY 4.0 | Commercial use permitted with attribution, which the console, the exports and `THIRD_PARTY_NOTICES.md` carry |
+| Model sizes | Facts from public model cards | Cited with their link |
+| Electricity Maps (optional) | Free plan for personal and test use | Commercial use needs a paid licence; off unless a key is configured |
+
+Suggested wording for internal and sustainability reporting: "Estimated location-based greenhouse-gas emissions of our AI use, calculated with EcoLogits and Ember grid data." Avoid presenting the figures as audited, exact or as evidence for public claims such as "carbon neutral": public environmental claims in the EU need a stronger basis. Have external use of the figures approved by the sustainability or legal team.
+
+## 8. Limits
 
 - For closed models (Claude, GPT), the model size is not published: EcoLogits uses a range, so the low and high values can differ by a factor of two or more.
 - EcoLogits models the generation of output tokens; input tokens do not change the estimate yet.
@@ -99,7 +121,7 @@ Conformance does not determine reporting obligations and does not claim complian
 - Water figures are estimates and use world averages where EcoLogits has no country data (marked per request).
 - Requests recorded before sustainability was enabled have no figures until the history is recalculated.
 
-## 7. Operations
+## 9. Operations
 
 - **Recalculate history** after an EcoLogits update, a profile change or new factors: Settings, Sustainability, "Recalculate history" (administrators), or `docker compose exec gateway python -m app.cli sustainability-recompute [--since 2026-01-01]`. Each run is recorded in the audit log with the number of requests, the EcoLogits version and the profile.
 - The calculation runs in the recorder's background worker, never on the request path.

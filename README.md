@@ -13,7 +13,8 @@
   <a href="#architecture">Architecture</a> ·
   <a href="docs/LIVE.md">Live installation</a> ·
   <a href="docs/TESTING.md">Testing guide</a> ·
-  <a href="docs/API.md">API</a>
+  <a href="docs/API.md">API</a> ·
+  <a href="docs/SUSTAINABILITY.md">Sustainability</a>
 </p>
 
 ---
@@ -26,6 +27,7 @@ Employees use AI tools every day: internal chatbots, coding assistants, Microsof
 | **Observe** | Tools that cannot be routed, Microsoft 365 Copilot and GitHub Copilot, are imported from the vendors' logs and scanned with the same detectors |
 | **Prove** | Every interaction is recorded in redacted form in a signed, hash-chained ledger. Every forwarded request carries a signed compliance token |
 | **Trace** | Every interaction is a trace in Conformance Observability (built on OpenLIT): model, tokens, latency and cost, with the policy decision attached |
+| **Measure** | Energy use and location-based CO₂e of every request, by tool, team, model and AI use case, each figure labelled with its method and sources, ready for climate reporting |
 | **Approve** | An AI inventory with a review by Security, Privacy, Legal and Architecture. Employees request tools on a form, reviewers decide in a portal without an account, requesters follow the review on a private page |
 
 ![Overview](docs/images/overview.png)
@@ -36,6 +38,7 @@ Employees use AI tools every day: internal chatbots, coding assistants, Microsof
 - [Screens](#screens)
 - [Quick start](#quick-start)
 - [Connect a tool](#connect-a-tool)
+- [Sustainability](#sustainability)
 - [What is in the box](#what-is-in-the-box)
 - [Documentation](#documentation)
 - [Production checklist](#production-checklist)
@@ -106,7 +109,7 @@ flowchart LR
 3. **Detect.** Pattern detectors with checksums, credential formats, prompt injection heuristics, health information, custom terms and named entities scan the request. Typical cost: a few milliseconds.
 4. **Decide.** The tool's policy acts per category: log, mask or block. In monitor mode nothing changes and the record shows what enforcement would have done.
 5. **Forward.** The masked request goes to the provider with an ES256 compliance token bound to the exact bytes sent. The answer streams back unchanged.
-6. **Record.** Off the request path, the interaction is stored in redacted form, appended to the signed ledger, checked against the alert rules, and exported to Observability as a trace.
+6. **Record.** Off the request path, the interaction is stored in redacted form, appended to the signed ledger, checked against the alert rules, given its energy and CO₂e figure, and exported to Observability as a trace.
 7. **Review.** The console shows it under Activity, People, Alerts and Overview, each linked to the record, the ledger entry and the trace.
 
 ### Containers
@@ -120,6 +123,7 @@ flowchart LR
 | `clickhouse`, `nats` | Trace storage and message bus for Observability | internal |
 | `demo-app` | Sample internal chatbot, connected like any company tool | 8090 |
 | `ollama` | Optional: Llama Guard and local models | internal |
+| `power-sampler` | Optional: reads NVIDIA GPU power for measured energy figures (`docker-compose.gpu.yml`) | internal |
 | `simulator` | Demo only: stand-in for the model provider and the vendor APIs | 9000 |
 
 ### Security design
@@ -206,6 +210,26 @@ client.chat.completions.create(
 
 That is the whole integration. The Anthropic SDK, Node.js, LangChain and Claude Code work the same way: see [docs/TESTING.md](docs/TESTING.md#6-a-real-application) and [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md). `examples/openlit_app.py` adds end-to-end tracing across the application and the gateway.
 
+## Sustainability
+
+Conformance calculates the energy use and greenhouse-gas emissions of every request that passes the gateway, so a company can see and report the footprint of its AI use per tool, team, model and AI use case.
+
+**How each figure is made.** The gateway already records the model, the generated tokens and the duration of every request. An installation profile states where each model runs (a cloud region, a provider's data zone, or the company's own servers). From these, each request gets:
+
+| Part | Source |
+|---|---|
+| Energy | [EcoLogits](https://ecologits.ai), an open-source life-cycle method, from the model's size and the generated tokens, as a low and a high estimate. Open-weight model sizes come from their model cards, linked in every figure. Local GPU models can be measured instead, from the GPU's power sensor |
+| Grid emission factor | Ember (2026) via Our World in Data, yearly 2025, for the country where the model runs. Optional hourly values from Electricity Maps, or the company's own factor |
+| CO₂e | Energy times the grid factor (location-based), plus a share of hardware manufacturing |
+
+Every figure is labelled **Measured**, **Estimated**, **Company-provided** or **Not estimable**. A request whose inputs are missing (for example Copilot vendor logs without token counts) is counted as a gap with its reason, never filled in.
+
+**Why it can be relied on.** The method and all data sources are public. Each exported row carries the method, the EcoLogits version, the model-size source, the grid factor with its source and year, and the region, so any figure can be recalculated independently. Recalculations are recorded in the signed audit log.
+
+**Use in reporting.** The figures are location-based activity data for CSRD climate reporting (ESRS E1): a company's own servers fall under Scope 2, cloud AI services under Scope 3. They are estimates with a stated method, not audited figures, and Conformance does not claim compliance. The EU AI Act's energy documentation duty applies to providers of general-purpose AI models, not to companies that use them.
+
+[docs/SUSTAINABILITY.md](docs/SUSTAINABILITY.md) has the methods, the configuration, the limits and the licences of the data used.
+
 ## What is in the box
 
 | Area | What you get |
@@ -253,6 +277,7 @@ Before real users are connected:
 - OpenLIT: change the `user@openlit.io` password or configure Microsoft Entra ID or Okta sign-in, and change `OPENLIT_DB_PASSWORD`, `NATS_RECEIVER_PASSWORD`, `NATS_ENGINE_PASSWORD`
 - TLS in front of the console, the gateway and OpenLIT, with `BIND_ADDRESS=127.0.0.1`
 - Prompt storage and export agreed with your privacy officer: `STORE_PROMPTS`, `RETENTION_DAYS`, `OTEL_EXPORT_CONTENT`, `OTEL_EXPORT_USER`
+- A sustainability profile that states where your models run (`profiles/local.yaml`, `SUSTAINABILITY_PROFILE`), and a licence before enabling hourly Electricity Maps data
 - Backups of `pgdata` and `gateway-data`, a scheduled `verify-ledger`, and a tested notification channel
 
 The full list, with how to check each item, is in [docs/TESTING.md](docs/TESTING.md#12-before-real-users).
