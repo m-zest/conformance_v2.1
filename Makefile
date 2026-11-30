@@ -72,6 +72,9 @@ eval-label:  ## Full labelling run and final report; prints a cost estimate and 
 eval-report:  ## Rebuild a report from the cache without calling any model (RUN=pilot|full|quick)
 	$(EVAL) report --run $(RUN)
 
+eval-router:  ## Train and evaluate the difficulty router on a run's labels, no model calls (RUN=pilot|full)
+	$(EVAL) router --run $(RUN)
+
 eval-inspect:  ## Evidence for a model's failed answers, from the cache (RUN=pilot|full, GROUP=cand-...)
 	$(EVAL) inspect --run $(RUN) $(if $(GROUP),--group $(GROUP),)
 
@@ -85,5 +88,5 @@ eval-test:  ## Evaluation and sandbox tests, lint and type checks (no Docker nee
 	cd eval && python -m pytest -q tests --cov=conformance_eval --cov=sandbox_server --cov-report=term --cov-fail-under=90
 	cd eval && ruff check conformance_eval tests ../sandbox/sandbox_server && python -m mypy conformance_eval
 
-.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test eval-build eval-check eval-inspect \
+.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test eval-build eval-check eval-inspect eval-router \
 	eval-fetch eval-selfcheck openlit-password eval-pilot eval-label eval-report eval-quick eval-check-cache eval-test

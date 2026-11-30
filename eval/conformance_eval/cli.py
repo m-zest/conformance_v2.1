@@ -344,13 +344,39 @@ async def inspect_run(config: EvalConfig, run: str, group: str | None, local: bo
         shutil.copy2(path, latest / path.name)
 
 
+def router_study(config: EvalConfig, run: str) -> None:
+    from .router import study
+
+    if run in ("pilot", "quick"):
+        config = config.for_pilot()
+    runs = sorted(p for p in config.reports_dir.glob(f"*-{run}") if p.is_dir() and not p.name.startswith("latest"))
+    if not runs:
+        raise SystemExit(f"No {run} report yet. Run the {run} first.")
+    out("Tasks:")
+    tasks = {t.uid: t for items in load_tasks(config).values() for t in items}
+    path = study.run(config, runs[-1], tasks, config.reports_dir)
+    out(f"Router report: {path.relative_to(config.root)}/report.md")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conformance_eval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
         "command",
-        choices=["fetch", "selfcheck", "check", "pilot", "label", "report", "check-cache", "pack", "quick", "inspect"],
+        choices=[
+            "fetch",
+            "selfcheck",
+            "check",
+            "pilot",
+            "label",
+            "report",
+            "check-cache",
+            "pack",
+            "quick",
+            "inspect",
+            "router",
+        ],
     )
     parser.add_argument("--run", default="pilot", choices=["pilot", "full", "quick"], help="for report: which run")
     parser.add_argument("--local-sandbox", action="store_true", help="run code in this process (tests only)")
@@ -389,6 +415,8 @@ def main(argv: list[str] | None = None) -> int:
                 suites_only=args.suites,
             )
         )
+    elif args.command == "router":
+        router_study(config, args.run)
     elif args.command == "inspect":
         asyncio.run(inspect_run(config, args.run, args.group, args.local_sandbox))
     elif args.command == "check-cache":
