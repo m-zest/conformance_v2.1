@@ -103,3 +103,4 @@ Conformance does not determine reporting obligations and does not claim complian
 - **Recalculate history** after an EcoLogits update, a profile change or new factors: Settings, Sustainability, "Recalculate history" (administrators), or `docker compose exec gateway python -m app.cli sustainability-recompute [--since 2026-01-01]`. Each run is recorded in the audit log with the number of requests, the EcoLogits version and the profile.
 - The calculation runs in the recorder's background worker, never on the request path.
 - Retention removes impact figures together with their requests.
+- **Screenshots** of the pages from a running installation: `scripts/screenshots-sustainability.py` (instructions at the top of the file) writes them to `docs/screenshots/sustainability/`.
