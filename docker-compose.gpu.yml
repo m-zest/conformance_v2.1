@@ -11,3 +11,21 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+  # Reads GPU board power for measured energy figures (docs/SUSTAINABILITY.md). Set
+  # installation.power_sampler_url: http://power-sampler:9100 in the sustainability profile.
+  power-sampler:
+    build:
+      context: power-sampler
+    image: conformance-power-sampler:1
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu, utility]

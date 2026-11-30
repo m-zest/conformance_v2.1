@@ -42,4 +42,14 @@ Python and JavaScript dependencies are listed in `backend/requirements.txt`, `si
 | FastAPI, SQLAlchemy, httpx | MIT License |
 | React, React Router | MIT License |
 | Lucide icons | ISC License |
+| EcoLogits (sustainability estimates, unmodified, installed from PyPI) | Mozilla Public License 2.0 |
+| NVIDIA Management Library bindings `nvidia-ml-py` (power sampler) | BSD License |
+| PyYAML | MIT License |
 | IBM Plex Sans and IBM Plex Mono fonts | SIL Open Font License 1.1 |
+
+## Data
+
+| Data | Source | License |
+|---|---|---|
+| Yearly grid emission factors (`backend/app/sustainability/data/grid_factors.yaml`) | Ember (2026), with processing by Our World in Data, "Lifecycle carbon intensity of electricity generation" | CC BY 4.0 |
+| Open-weight model sizes (`backend/app/sustainability/data/models.yaml`) | The model cards linked in the file | Facts cited with their source |

@@ -223,7 +223,8 @@ That is the whole integration. The Anthropic SDK, Node.js, LangChain and Claude 
 | Request form | Public page at `/request` where employees submit an AI tool or use case and describe the personal data involved. They get a private link to follow the review, read the teams' notes and reply |
 | Review portal | Each review team member gets a personal link: the requests waiting for their team, the full request, every team's decision, and a form to approve, request changes or reject, with notes they choose to share with the requester. No console account or password. Saved straight into the inventory |
 | Observability | OpenLIT in the same stack, rebuilt with the Conformance logo, theme and navigation and without external links: one OpenTelemetry trace per interaction with GenAI attributes (model, tokens, cost) and the decision (`conformance.*`), redacted content only, trace context joined with the calling application, queued and retried when OpenLIT is down. Works with any OTLP backend |
-| Console | Overview, alerts, activity, people, tools, Copilot, AI inventory, policies, audit, settings. Light and dark themes, works on a phone |
+| Sustainability | Energy and location-based CO₂e of every request, by tool, team, model and AI use case. Each figure labelled measured (GPU power sensors), estimated (EcoLogits, as a range), company-provided or not estimable, with the grid factor's source and year. Installation profiles map providers and regions (Bedrock, Azure incl. Data Zone EU and Global, Vertex AI, direct APIs, on-premises) to countries. CSV and JSON export for climate reporting, figures in every OpenLIT trace, audited recalculation |
+| Console | Overview, alerts, activity, people, sustainability, tools, Copilot, AI inventory, policies, audit, settings. Light and dark themes, works on a phone |
 | Operations | Docker Compose, a live setup script with generated secrets, Postgres, non-root containers, health checks, rotated logs, JSON logs, additive schema migration, retention, role-based access, load test script |
 
 ## Documentation
@@ -234,6 +235,7 @@ That is the whole integration. The Anthropic SDK, Node.js, LangChain and Claude 
 | [docs/TESTING.md](docs/TESTING.md) | You want to check that everything works: demo, API, console, OpenLIT, a real application, real providers, load |
 | [docs/INSTALL.md](docs/INSTALL.md) | You are installing on a server, configuring it, or moving from demo to pilot |
 | [docs/API.md](docs/API.md) | You are calling the gateway or the console API |
+| [docs/SUSTAINABILITY.md](docs/SUSTAINABILITY.md) | You want energy and CO₂e figures: what is measured and what is estimated, the profile, limits, and how to read them for CSRD reporting |
 | [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) | You want to know what is sent to OpenLIT, how to trace an application end to end, or how to use another backend |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | You want to understand the components, data model and security design |
 | [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) | You are connecting an internal tool, Claude Code, Codex, Microsoft 365 Copilot or GitHub Copilot |
@@ -261,7 +263,7 @@ What has been verified in this repository and what has not:
 
 | Item | Status |
 |---|---|
-| Backend test suite (`make test`, 51 tests) | Passing. Covers detection (including health information written as text), the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, both connectors against the simulator, the AI inventory, request form, review portal and requester links (including invalid, renewed and revoked links), trace export with the retry queue, and the schema migration |
+| Backend test suite (`make test`, 112 tests) | Passing. Covers detection (including health information written as text), the proxy path on all three protocols, streaming, policies, keys, alerts, ledger tamper detection, both connectors against the simulator, the AI inventory, request form, review portal and requester links (including invalid, renewed and revoked links), trace export with the retry queue, and the schema migration |
 | Full Docker Compose stack | Built and run end to end from empty volumes on Linux, including OpenLIT, the sample tool and the console. Every interaction arrived in OpenLIT (4,024 recorded, 4,024 traces) |
 | Conformance build of OpenLIT | `deploy/openlit/Dockerfile` built from a fresh clone of OpenLIT 2.2.0 with the patch applied, and run in the stack: login, overview, traces, costs, models and the link to the console checked in light and dark mode |
 | OpenLIT integration | Run against OpenLIT 2.2.0: traces grouped by tool with tokens and cost, redacted prompts, the deep link from the console, and one joined trace from an application instrumented with the OpenLIT SDK. Traces sent while OpenLIT was down were delivered when it came back |
@@ -271,6 +273,8 @@ What has been verified in this repository and what has not:
 | Real model providers | Groq's OpenAI-compatible API, and a self-hosted server (Llama 3.1 8B in Ollama). Not yet run against the OpenAI, Azure or Anthropic APIs directly |
 | Microsoft 365 Copilot connector, live mode | Written against the Microsoft Graph documentation and tested against the simulator. Not yet run against a real tenant |
 | GitHub Copilot connector, live mode | Same: tested against the simulator only. GitHub revised its Copilot metrics API in 2026, so check the report path against the current REST reference (see the integrations guide) |
+| Sustainability calculation | Every method tested: EcoLogits 0.12.0 estimates, published-size estimates, company-provided energy and factors, CPU-only, measured (with a stand-in power sampler), not estimable, missing country, each Azure deployment type, hourly grid (with a stand-in Electricity Maps API) and fallbacks. Totals, breakdowns, export, links to Activity and the audited recalculation tested through the API. Console pages checked in light and dark mode with requests through the bundled simulator |
+| Sustainability, live | Not yet run against real provider traffic, a real NVIDIA GPU with the power sampler, or the real Electricity Maps API |
 | Local models and Llama Guard | Run end to end on an NVIDIA RTX 6000 with `docker-compose.local-llm.yml` and `docker-compose.gpu.yml`: masked values never reached the model, Llama Guard 3 1B classified requests in about 40 ms, and unsafe requests raised alerts that were delivered |
 
 Run the first live connection of each kind with someone who can read the gateway log (`docker compose logs -f gateway`).
@@ -287,6 +291,8 @@ backend/        Gateway and dashboard API (FastAPI, SQLAlchemy)
 frontend/       Console (React, TypeScript, Vite)
 simulator/      Mock model provider and mock vendor APIs, for testing only
 demo-app/       Sample internal tool
+power-sampler/  GPU power sampler (NVML) for measured energy figures
+profiles/       Sustainability profiles: where models run, the installation's own figures
 demo/           Live starter data (starter.json), synthetic roster, prompt corpus and value generators
 sdk/            Compliance token verifier and integration examples
 examples/       Application instrumented with the OpenLIT SDK
