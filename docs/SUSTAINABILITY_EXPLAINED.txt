@@ -1,0 +1,185 @@
+CONFORMANCE SUSTAINABILITY: HOW IT WORKS AND WHERE THE DATA COMES FROM
+=====================================================================
+
+A plain-language explanation for colleagues, managers, sustainability teams
+and auditors. The full technical reference is docs/SUSTAINABILITY.md.
+
+
+1. WHAT IT DOES
+---------------
+
+Every AI request that goes through the Conformance gateway gets an estimate
+of the energy it used and the greenhouse-gas emissions (CO2e) that caused.
+The figures are shown per tool, team, model and AI use case, and can be
+exported for climate reporting.
+
+Example from the live installation:
+  One chatbot answer (gpt-oss-20b on Groq, 222 generated tokens)
+  Energy:    10.7 to 11.2 mWh
+  CO2e:      5.00 to 5.23 mg (4.91 to 5.13 mg electricity, 0.09 mg hardware)
+
+
+2. HOW ONE FIGURE IS MADE
+-------------------------
+
+  Request passes the gateway
+     |
+     |  Conformance already records: model, number of generated tokens,
+     |  time taken, tool, user, team
+     v
+  Where does this model run?
+     |  The installation profile says so (for example: Amazon Bedrock in
+     |  Frankfurt = Germany; Groq = not published, so world average)
+     v
+  Energy (kWh)
+     |  Calculated by EcoLogits from the model's size and the number of
+     |  tokens it generated. Given as a low and a high value.
+     v
+  CO2e (kg)
+     |  Energy x emission factor of the electricity grid in that country,
+     |  plus a small share for manufacturing the GPUs and servers
+     v
+  Stored with the request, shown in the console, in the export
+  and in each Observability (OpenLIT) trace
+
+The calculation runs in the background after the request is answered. It
+never slows a request down.
+
+
+3. WHERE THE DATA COMES FROM
+----------------------------
+
+  Input                      Source                                   Type
+  -------------------------  ---------------------------------------  -----------
+  Model, tokens, time,       Conformance's own records (token counts   Real
+  tool, user, team           are reported by the model provider)
+
+  Model size                 The model's official page (model card),   Published
+  (e.g. gpt-oss-20b:         for example huggingface.co/openai/       fact
+  21 billion parameters,     gpt-oss-20b. The link is stored with
+  3.6 billion active)        every figure.
+
+  Energy per generated       EcoLogits, open-source method by the      Estimate,
+  token for that size        GenAI Impact non-profit, based on         shown as
+                             published GPU energy measurements         a range
+                             (ML.ENERGY) and hardware life-cycle
+                             studies (ADEME). https://ecologits.ai
+
+  Grid emission factor       Ember (2026), published by Our World in   Published
+  (g CO2e per kWh)           Data: "Lifecycle carbon intensity of      data
+                             electricity generation", yearly 2025.
+                             Examples: Sweden 35, France 41,
+                             Germany 330, Poland 589, EU-27 average
+                             210, world average 458.
+
+  Optional: hourly grid      Electricity Maps (needs a paid licence    Published
+  values                     for company use; off by default)          data
+
+  Optional: GPU power        The NVIDIA GPU's own power sensor, read   Measured
+  (own servers only)         10 times a second during the request
+
+  Optional: company          The company's own figures, entered in     Company-
+  figures                    the profile with their source             provided
+
+
+4. FOUR KINDS OF FIGURE
+-----------------------
+
+Every figure is labelled with how it was made:
+
+  Measured           Read from the GPU's power sensor (own servers).
+  Estimated          Calculated with EcoLogits; shown as a low and high value.
+  Company-provided   The company's own energy or emission figure.
+  Not estimable      A required input is missing (for example Microsoft 365
+                     Copilot logs have no token counts). Counted as a gap with
+                     the reason. Never guessed.
+
+
+5. WHY IT CAN BE TRUSTED
+------------------------
+
+- Public method: EcoLogits and the grid data are public. Nothing is a black
+  box.
+
+- Anyone can recalculate it: the export has one row per request with the
+  method, EcoLogits version, model size link, grid factor with its source
+  and year, and the country used. Check:
+      electricity CO2e = energy_kwh x grid_gco2e_per_kwh / 1000
+      total CO2e       = electricity CO2e + hardware CO2e
+
+- Checked on the live installation: a stored figure was recalculated
+  independently with EcoLogits and by hand. The results were identical.
+
+- Every recalculation of past figures is recorded in the signed,
+  tamper-evident audit log (who, when, which version).
+
+- Honest ranges: where a model's size is not published (for example Claude
+  or GPT), the range is wider and the console says why.
+
+
+6. WHAT THE FIGURES ARE AND ARE NOT
+-----------------------------------
+
+They ARE:
+- location-based estimates: energy x the average grid of the country where
+  the model runs;
+- activity data with a stated method, usable for climate reporting (CSRD,
+  standard ESRS E1): own servers count under Scope 2, cloud AI services
+  under Scope 3.
+
+They are NOT:
+- market-based figures (green-energy contracts and certificates are not
+  included);
+- audited or certified figures;
+- proof for public claims such as "carbon neutral" or "green AI".
+
+EU AI Act: the duty to document a model's energy use applies to the
+companies that build general-purpose AI models, not to the companies that
+use them. For a company using AI, publishing these figures is voluntary
+transparency.
+
+
+7. LICENCES (CAN WE USE IT?)
+----------------------------
+
+  EcoLogits             Mozilla Public License 2.0. Free to use commercially
+                        as an unmodified library (how it is used here).
+  Ember / Our World     CC BY 4.0. Free to use commercially with credit; the
+  in Data grid data     credit is shown in the console, the exports and
+                        THIRD_PARTY_NOTICES.md.
+  Model sizes           Public facts, cited with their link.
+  Electricity Maps      Free plan is for personal and test use only. A
+  (optional)            company needs a paid licence before switching it on.
+
+Suggested wording for reports:
+  "Estimated location-based greenhouse-gas emissions of our AI use,
+   calculated with EcoLogits and Ember grid data."
+
+Have any external use of the figures approved by the sustainability or
+legal team. This file is an explanation, not legal advice.
+
+
+8. KNOWN LIMITS
+---------------
+
+- Closed models (Claude, GPT): size not published, so the range is wide.
+- Only the generated (output) tokens drive the estimate; EcoLogits does not
+  yet model the input.
+- Grid factors are national yearly averages unless hourly data is enabled.
+- Providers may route requests between data centres; the profile records
+  the configured region, not the provider's internal routing.
+- Measured GPU figures cover the GPU board only, not CPU, cooling or
+  manufacturing.
+
+
+9. WHERE TO SEE IT
+------------------
+
+  Console > Sustainability     Totals, trend, breakdowns, grid factors,
+                               gaps, CSV and JSON export
+  Console > Sustainability >   Methods, all factors with source and year,
+  Methodology                  model sizes with links
+  Console > Activity           The figure for each single request
+  Console > AI inventory       CO2e of each use case's tool
+  Console > Settings           Profile, data sources, recalculate history
+  Observability (OpenLIT)      Energy and CO2e attributes on every trace

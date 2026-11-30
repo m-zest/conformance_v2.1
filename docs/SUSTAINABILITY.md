@@ -2,6 +2,8 @@
 
 Conformance records the energy use and greenhouse-gas emissions (CO₂e) of every AI request that passes through the gateway, and shows them by tool, team, model and AI use case. Nothing is filled in by guessing: every figure carries the method behind it, and requests that cannot be assessed are counted and shown as gaps.
 
+A plain-language explanation for colleagues and auditors is in [SUSTAINABILITY_EXPLAINED.txt](SUSTAINABILITY_EXPLAINED.txt).
+
 Contents: [1. What the figures are](#1-what-the-figures-are) · [2. Methods](#2-methods) · [3. Configuration](#3-configuration) · [4. Where to see them](#4-where-to-see-them) · [5. Climate reporting](#5-climate-reporting) · [6. Verifying a figure](#6-verifying-a-figure) · [7. Licences and wording](#7-licences-and-wording) · [8. Limits](#8-limits) · [9. Operations](#9-operations)
 
 ## 1. What the figures are
