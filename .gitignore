@@ -42,6 +42,9 @@ Thumbs.db
 
 # Local runtime data
 data/
+!backend/app/sustainability/data/
+# Installation-specific sustainability profiles
+profiles/local*.yaml
 backend/data/
 *.pem
 frontend/tsconfig.tsbuildinfo

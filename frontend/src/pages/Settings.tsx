@@ -28,6 +28,51 @@ function Observability({ system }: { system: any }) {
   );
 }
 
+function SustainabilitySettings({ isAdmin }: { isAdmin: boolean }) {
+  const { data: s, error } = useApi<any>("/sustainability/status");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  if (error) return <Card title="Sustainability"><ErrorBox message={error} /></Card>;
+  if (!s) return null;
+  const recompute = async () => {
+    setBusy(true); setFailed(null); setResult(null);
+    try {
+      const r = await api<any>("/sustainability/recompute", { method: "POST" });
+      setResult(`Recalculated ${r.requests.toLocaleString()} requests with EcoLogits ${r.ecologits}. Recorded in the audit log.`);
+    } catch (e) {
+      setFailed((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Sustainability" sub="Energy and location-based CO₂e of AI traffic, from the installation profile"
+      actions={isAdmin && <button className="btn sm" onClick={recompute} disabled={busy || !!s.profile_error}>{busy ? "Recalculating" : "Recalculate history"}</button>}>
+      <div className="stack-sm">
+        {s.profile_error && <Note tone="warn">The profile could not be loaded: {s.profile_error}</Note>}
+        {!s.profile_error && s.country_needed && !s.country_configured && (
+          <Note tone="warn">Data-centre country not configured. Set <span className="mono">installation.country</span> in the
+            profile (an ISO code such as DEU); until then local and on-premises models use the EU-27 average, labelled.</Note>
+        )}
+        {(s.problems ?? []).filter((p: string) => !p.includes("country is not configured")).map((p: string) => <Note key={p} tone="warn">{p}</Note>)}
+        <dl className="kv" style={{ gridTemplateColumns: "190px minmax(0, 1fr)" }}>
+          <dt>Status</dt><dd>{s.enabled ? <span className="badge good"><CircleCheck size={12} />On</span> : <span className="badge"><CircleDashed size={12} />Off</span>}</dd>
+          {s.profile && <><dt>Profile</dt><dd className="mono">{s.profile}</dd></>}
+          <dt>Data-centre country</dt><dd>{s.country ?? "Not configured"}</dd>
+          <dt>Grid factors</dt><dd>{s.hourly_grid ? "Hourly from Electricity Maps, yearly averages as fallback" : "Yearly averages (set ELECTRICITYMAPS_API_KEY for hourly values)"}</dd>
+          {s.company_factors?.length > 0 && <><dt>Company-provided factors</dt><dd>{s.company_factors.join(", ")}</dd></>}
+          <dt>GPU power readings</dt><dd>{s.power_sampler ? "Power sampler configured" : "Off"}</dd>
+          <dt>CPU server power</dt><dd>{s.cpu_server_watts ? `${s.cpu_server_watts} W` : "Not set"}</dd>
+          {s.ecologits_version && <><dt>EcoLogits</dt><dd className="mono">{s.ecologits_version}</dd></>}
+        </dl>
+        {result && <Note tone="accent">{result}</Note>}
+        <ErrorBox message={failed} />
+      </div>
+    </Card>
+  );
+}
+
 function Detectors({ system }: { system: any }) {
   const icon = (state: string) => state === "ready" ? <CircleCheck size={15} style={{ color: "var(--good)" }} />
     : state === "disabled" ? <CircleDashed size={15} style={{ color: "var(--text-3)" }} /> : <CircleX size={15} style={{ color: "var(--critical)" }} />;
@@ -254,6 +299,7 @@ export default function Settings() {
       <PageHeader title="Settings" sub="Detection, alerting and access. Values marked as environment settings are changed in the deployment configuration." />
       <Detectors system={system} />
       <Observability system={system} />
+      <SustainabilitySettings isAdmin={isAdmin} />
       <AlertRules isAdmin={isAdmin} />
       <Notifications system={system} isAdmin={isAdmin} reload={reload} />
       <div className="grid cols-2">

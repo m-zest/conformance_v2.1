@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import links, notifications
 from ..config import settings
 from ..db import get_session, utcnow
-from ..models import Admin, Alert, Application, RequestLog, UseCase, UseCaseComment, UseCaseReview
+from ..models import Admin, Alert, Application, RequestImpact, RequestLog, UseCase, UseCaseComment, UseCaseReview
 from ..security import analyst_or_admin, any_role, audit
 from .common import app_brief, iso
 
@@ -182,6 +182,17 @@ async def _usage(session: AsyncSession, app_ids: list[str]) -> dict[str, dict]:
                         last=iso(last))
     for aid, count in alerts.items():
         out[aid]["open_alerts"] = count
+    impacts = (await session.execute(select(
+        RequestLog.app_id, func.count(RequestImpact.request_id),
+        func.sum(case((RequestImpact.method != "not_estimable", 1), else_=0)),
+        func.sum(RequestImpact.gwp_kg_min), func.sum(RequestImpact.gwp_kg_max),
+        func.sum(RequestImpact.energy_kwh_min), func.sum(RequestImpact.energy_kwh_max),
+    ).join(RequestImpact, RequestImpact.request_id == RequestLog.id)
+        .where(RequestLog.app_id.in_(app_ids), RequestLog.ts >= since).group_by(RequestLog.app_id))).all()
+    for aid, assessed, with_figures, co2_min, co2_max, kwh_min, kwh_max in impacts:
+        out[aid]["impact"] = {"requests": assessed, "with_figures": int(with_figures or 0),
+                              "co2e_kg": {"min": co2_min or 0.0, "max": co2_max or 0.0},
+                              "energy_kwh": {"min": kwh_min or 0.0, "max": kwh_max or 0.0}}
     for stats in out.values():
         stats["flag_rate"] = round(stats["flagged"] / stats["interactions"] * 100, 1) if stats["interactions"] else 0
     return out

@@ -2,8 +2,8 @@ import { Fragment, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ExternalLink, FileCheck2, ShieldCheck } from "lucide-react";
 import { useApi } from "../api";
-import { fullDateTime, money, ms, num, titleCase } from "../format";
-import { ActionBadge, Drawer, Empty, ErrorBox, ModeBadge, Note, SeverityBadge, SourceLabel, UserCell } from "./ui";
+import { co2, fullDateTime, kwh, litres, money, ms, num, titleCase } from "../format";
+import { ActionBadge, Drawer, Empty, ErrorBox, MethodBadge, ModeBadge, Note, SeverityBadge, SourceLabel, UserCell } from "./ui";
 
 /** Renders stored text and highlights the placeholders that replaced sensitive values. */
 export function RedactedText({ text }: { text: string | null | undefined }) {
@@ -58,6 +58,44 @@ function outcomeNote(r: any): ReactNode {
   return null;
 }
 
+const IMPACT_NOTES: Record<string, string> = {
+  "embodied-not-included": "Hardware manufacturing not included",
+  "model-arch-not-released": "Model size not published: wider range",
+  "model-arch-multimodal": "Multimodal model: lower precision",
+  "country-not-configured": "Country not configured: EU-27 average",
+  "measurement-pending": "Waiting for the GPU power reading",
+  "local-estimated-without-power-reading": "No GPU power reading: estimated",
+  "electricity-mix-wue-world": "World average used for the water factor",
+  "electricity-mix-adpe-world": "World average used for resource depletion",
+  "electricity-mix-pe-world": "World average used for primary energy",
+  "region-unknown": "Region not in the region table",
+};
+
+function ImpactSection({ impact: i }: { impact: any }) {
+  const range = (min: number | null, max: number | null) => (min == null ? null : { min, max: max ?? min });
+  return (
+    <>
+      <div className="section-title">Energy and emissions</div>
+      <dl className="kv">
+        <dt>Method</dt><dd className="row-wrap"><MethodBadge method={i.method} /><span className="muted" style={{ fontSize: 12.5 }}>{i.method_detail || i.reason}</span></dd>
+        {i.method !== "not_estimable" && (
+          <>
+            <dt>CO₂e, location-based</dt><dd className="num">{co2(range(i.gwp_kg_min, i.gwp_kg_max))}
+              {i.gwp_embodied_kg_max != null && <span className="muted"> ({co2(range(i.gwp_usage_kg_min, i.gwp_usage_kg_max))} electricity, {co2(range(i.gwp_embodied_kg_min, i.gwp_embodied_kg_max))} hardware)</span>}</dd>
+            <dt>Energy</dt><dd className="num">{kwh(range(i.energy_kwh_min, i.energy_kwh_max))}</dd>
+            {i.water_l_max != null && <><dt>Water</dt><dd className="num">{litres(range(i.water_l_min, i.water_l_max))}</dd></>}
+            <dt>Grid factor</dt><dd>{Math.round(i.grid_gco2e_per_kwh)} g CO₂e/kWh, {i.grid_note}<div className="sub muted">{i.grid_source}</div></dd>
+          </>
+        )}
+        <dt>Where it ran</dt><dd>{i.zone_note || "Unknown"}</dd>
+        <dt>Method details</dt><dd><Link to="/sustainability/method">How the figures are made</Link></dd>
+        {i.size_source && <><dt>Model size</dt><dd><a href={i.size_source} target="_blank" rel="noopener">{i.size_source.replace("https://", "")}</a></dd></>}
+        {i.warnings?.length > 0 && <><dt>Notes</dt><dd className="chips">{i.warnings.map((w: string) => <span key={w} className="chip" title={w}>{IMPACT_NOTES[w] ?? w}</span>)}</dd></>}
+      </dl>
+    </>
+  );
+}
+
 export function RequestDetail({ id }: { id: string }) {
   const { data: r, error } = useApi<any>(`/activity/${id}`);
   if (error) return <ErrorBox message={error} />;
@@ -87,6 +125,8 @@ export function RequestDetail({ id }: { id: string }) {
         )}
         {r.error && <><dt>Note</dt><dd>{r.error}</dd></>}
       </dl>
+
+      {r.impact && <ImpactSection impact={r.impact} />}
 
       <div className="section-title">Detected content</div>
       <div className="card"><FindingsTable findings={r.findings} /></div>

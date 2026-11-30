@@ -25,6 +25,8 @@ from .detection.model import Finding as Detected
 from .models import AlertRule, Finding, RequestLog, SeenFingerprint, User, new_id
 from .policy import PolicyView, apply_policy
 from .pricing import estimate_cost
+from .sustainability.impacts import RequestFacts
+from .sustainability.service import span_attributes, sustainability, to_row
 from .telemetry import telemetry
 
 log = logging.getLogger("conformance.recorder")
@@ -65,6 +67,7 @@ class Record:
     span_id: str | None = None
     error: str | None = None
     guard_task: asyncio.Task | None = None
+    span_extra: dict = field(default_factory=dict)   # extra span attributes, such as the energy estimate
 
 
 def latest_turn(segments: list[Segment]) -> list[tuple[int, Segment]]:
@@ -180,6 +183,13 @@ class Recorder:
             input_tokens = output_tokens = 0
             usage_estimated = False
 
+        impact = await sustainability.assess(RequestFacts(
+            request_id=rec.id, model=rec.model or "", protocol=rec.protocol, tool=rec.app_slug or rec.app_name,
+            source=rec.source, action=rec.action, output_tokens=output_tokens, input_tokens=input_tokens,
+            latency_s=(rec.upstream_ms or rec.latency_ms) / 1000, tokens_estimated=usage_estimated), rec.ts)
+        if impact is not None:
+            rec.span_extra.update(span_attributes(impact))
+
         new_alerts: list[dict] = []
         async with self._lock:
             async with SessionLocal() as session:
@@ -205,7 +215,9 @@ class Recorder:
                         error=rec.error)
                     telemetry.finish(rec, row, rec.app_slug or rec.app_name)
                     session.add(row)
-                    await session.flush()   # the request row must exist before its findings
+                    await session.flush()   # the request row must exist before its findings and impact
+                    if impact is not None:
+                        session.add(to_row(rec.id, rec.ts, impact))
                     rows = [Finding(request_id=rec.id, ts=rec.ts, user_id=rec.user_id, app_id=rec.app_id,
                                     direction=f.direction, detector=f.detector, category=f.category,
                                     entity_type=f.entity_type, severity=f.severity, confidence=f.confidence,

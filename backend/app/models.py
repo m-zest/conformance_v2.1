@@ -382,3 +382,49 @@ class Reviewer(Base):
     last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
+
+
+class RequestImpact(Base):
+    """Energy and location-based CO2e of one request, with the method behind the numbers.
+
+    Kept apart from `requests` so it can be recomputed when EcoLogits or the factors change. Ranges are
+    stored as min and max; a measured or company-provided figure has min equal to max.
+    """
+
+    __tablename__ = "request_impacts"
+    request_id: Mapped[str] = mapped_column(ForeignKey("requests.id", ondelete="CASCADE"), primary_key=True)
+    ts: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    method: Mapped[str] = mapped_column(String(20), index=True)   # measured|estimated|company_provided|not_estimable
+    method_detail: Mapped[str] = mapped_column(String(255), default="")
+    reason: Mapped[str] = mapped_column(String(255), default="")
+    deployment: Mapped[str] = mapped_column(String(160), default="")
+    provider: Mapped[str] = mapped_column(String(40), default="")
+    zone: Mapped[str | None] = mapped_column(String(8))
+    zone_basis: Mapped[str] = mapped_column(String(24), default="")
+    zone_note: Mapped[str] = mapped_column(String(255), default="")
+    grid_basis: Mapped[str | None] = mapped_column(String(20))
+    grid_gco2e_per_kwh: Mapped[float | None] = mapped_column(Float)
+    grid_source: Mapped[str | None] = mapped_column(String(255))
+    grid_year: Mapped[int | None] = mapped_column(Integer)
+    grid_note: Mapped[str | None] = mapped_column(String(255))
+    grid_time: Mapped[str | None] = mapped_column(String(40))
+    energy_kwh_min: Mapped[float | None] = mapped_column(Float)
+    energy_kwh_max: Mapped[float | None] = mapped_column(Float)
+    gwp_usage_kg_min: Mapped[float | None] = mapped_column(Float)
+    gwp_usage_kg_max: Mapped[float | None] = mapped_column(Float)
+    gwp_embodied_kg_min: Mapped[float | None] = mapped_column(Float)
+    gwp_embodied_kg_max: Mapped[float | None] = mapped_column(Float)
+    gwp_kg_min: Mapped[float | None] = mapped_column(Float)
+    gwp_kg_max: Mapped[float | None] = mapped_column(Float)
+    water_l_min: Mapped[float | None] = mapped_column(Float)
+    water_l_max: Mapped[float | None] = mapped_column(Float)
+    adpe_kg_min: Mapped[float | None] = mapped_column(Float)
+    adpe_kg_max: Mapped[float | None] = mapped_column(Float)
+    pe_mj_min: Mapped[float | None] = mapped_column(Float)
+    pe_mj_max: Mapped[float | None] = mapped_column(Float)
+    ecologits_version: Mapped[str | None] = mapped_column(String(20))
+    model_key: Mapped[str | None] = mapped_column(String(160))
+    size_source: Mapped[str | None] = mapped_column(String(255))
+    warnings: Mapped[list] = mapped_column(JSON, default=list)
+    tokens_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    computed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

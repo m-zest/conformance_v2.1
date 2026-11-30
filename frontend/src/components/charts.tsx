@@ -241,3 +241,65 @@ export function BarList(props: { items: { label: string; value: number; hint?: s
     </div>
   );
 }
+
+/** A range over time: the band between the low and the high estimate, with both edges drawn. */
+export function BandChart(props: {
+  data: { label: string; min: number; max: number }[]; name: string; height?: number; format: (n: number) => string;
+  formatRange: (min: number, max: number) => string;
+}) {
+  const [ref, width] = useWidth();
+  const [tip, setTip] = useState<TipState | null>(null);
+  const height = props.height ?? 220;
+  const { data } = props;
+  const peak = Math.max(0, ...data.map((d) => d.max));
+  const scale = peak > 0 ? Math.pow(10, Math.floor(Math.log10(peak))) : 1;
+  const ticks = useMemo(() => niceTicks(Math.max(1, peak / scale)).map((t) => t * scale), [peak, scale]);
+  const pad = { ...PAD, left: 56 };
+  const innerW = Math.max(10, width - pad.left - pad.right);
+  const innerH = height - pad.top - pad.bottom;
+  const yMax = ticks[ticks.length - 1] || 1;
+  const x = (i: number) => pad.left + (data.length <= 1 ? innerW / 2 : (i / (data.length - 1)) * innerW);
+  const y = (v: number) => pad.top + innerH - (v / yMax) * innerH;
+  const edge = (key: "min" | "max") => data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[key]).toFixed(1)}`).join(" ");
+  const band = data.length
+    ? `${edge("max")} ${data.map((_, i) => data.length - 1 - i).map((i) => `L${x(i).toFixed(1)},${y(data[i].min).toFixed(1)}`).join(" ")} Z`
+    : "";
+
+  const onMove = (e: React.PointerEvent) => {
+    const rect = (e.currentTarget as SVGElement).getBoundingClientRect();
+    const ratio = (e.clientX - rect.left - pad.left) / innerW;
+    const index = Math.min(data.length - 1, Math.max(0, Math.round(ratio * (data.length - 1))));
+    setTip({ index, x: x(index), y: y(data[index].max) });
+  };
+
+  return (
+    <div className="chart" ref={ref} style={{ height }}>
+      {width > 0 && (
+        <svg height={height} role="img" aria-label={`${props.name} over time, low and high estimate`} onPointerMove={onMove}
+          onPointerLeave={() => setTip(null)}>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={pad.left} x2={width - pad.right} y1={y(t)} y2={y(t)} stroke={t === 0 ? "var(--axis)" : "var(--grid)"} />
+              <text x={pad.left - 8} y={y(t) + 4} textAnchor="end">{props.format(t)}</text>
+            </g>
+          ))}
+          {xTickIndexes(data.length, innerW).map((i) => (
+            <text key={i} x={x(i)} y={height - 6} textAnchor={i === data.length - 1 ? "end" : "middle"}>{data[i].label}</text>
+          ))}
+          {band && <path d={band} fill="var(--series-1)" opacity={0.16} />}
+          <path d={edge("max")} fill="none" stroke="var(--series-1)" strokeWidth={1.5} strokeLinejoin="round" />
+          <path d={edge("min")} fill="none" stroke="var(--series-1)" strokeWidth={1.5} strokeLinejoin="round" strokeDasharray="3 3" />
+          {tip && (
+            <g>
+              <line x1={tip.x} x2={tip.x} y1={pad.top} y2={pad.top + innerH} stroke="var(--axis)" />
+              <circle cx={tip.x} cy={tip.y} r={4} fill="var(--series-1)" stroke="var(--surface)" strokeWidth={2} />
+              <circle cx={tip.x} cy={y(data[tip.index].min)} r={3} fill="var(--surface)" stroke="var(--series-1)" strokeWidth={1.5} />
+            </g>
+          )}
+        </svg>
+      )}
+      {tip && <Tooltip tip={tip} title={data[tip.index].label}
+        rows={[{ label: props.name, value: props.formatRange(data[tip.index].min, data[tip.index].max), color: "var(--series-1)" }]} />}
+    </div>
+  );
+}

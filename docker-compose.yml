@@ -72,8 +72,13 @@ services:
       OTEL_EXPORT_USER: ${OTEL_EXPORT_USER:-id}
       OTEL_DEPLOYMENT_ENVIRONMENT: ${OTEL_DEPLOYMENT_ENVIRONMENT:-demo}
       OPENLIT_URL: ${OPENLIT_URL:-http://localhost:3000}
+      # Sustainability (docs/SUSTAINABILITY.md): energy and location-based CO2e per request.
+      SUSTAINABILITY_ENABLED: ${SUSTAINABILITY_ENABLED:-true}
+      SUSTAINABILITY_PROFILE: ${SUSTAINABILITY_PROFILE:-/srv/profiles/default.yaml}
+      ELECTRICITYMAPS_API_KEY: ${ELECTRICITYMAPS_API_KEY:-}
     volumes:
       - gateway-data:/data
+      - ./profiles:/srv/profiles:ro
     ports:
       - "${BIND_ADDRESS:-0.0.0.0}:${GATEWAY_PORT:-8000}:8000"
     depends_on:

@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, Check, CircleAlert, CircleCheck, Copy, Eye, EyeOff, Info,
-  ScanSearch, X,
+  AlertOctagon, AlertTriangle, ArrowDownRight, ArrowUpRight, Ban, Building2, Calculator, Check, CircleAlert, CircleCheck,
+  CircleSlash, Copy, Eye, EyeOff, Gauge, Info, ScanSearch, X,
 } from "lucide-react";
 import { initials, titleCase } from "../format";
 
@@ -117,6 +117,22 @@ export function StatusBadge({ status }: { status: string }) {
   if (status === "resolved") return <span className="badge good"><CircleCheck size={12} />Resolved</span>;
   if (status === "open") return <span className="badge medium"><CircleAlert size={12} />Open</span>;
   return <span className="badge">{STATUS_LABEL[status] ?? titleCase(status)}</span>;
+}
+
+const METHOD_HELP: Record<string, string> = {
+  measured: "Read from GPU power sensors during the request",
+  estimated: "Calculated with a published method, shown as a range",
+  company_provided: "Your organisation's own measured energy or emission factor",
+  not_estimable: "No figure: the inputs a published method needs are missing",
+};
+
+export function MethodBadge({ method, count }: { method: string; count?: number }) {
+  const suffix = count != null ? ` ${count.toLocaleString("en-US")}` : "";
+  const title = METHOD_HELP[method];
+  if (method === "measured") return <span className="badge good" title={title}><Gauge size={12} />Measured{suffix}</span>;
+  if (method === "estimated") return <span className="badge outline" title={title}><Calculator size={12} />Estimated{suffix}</span>;
+  if (method === "company_provided") return <span className="badge accent" title={title}><Building2 size={12} />Company-provided{suffix}</span>;
+  return <span className="badge" title={title}><CircleSlash size={12} />Not estimable{suffix}</span>;
 }
 
 export function ModeBadge({ mode }: { mode: string | null | undefined }) {

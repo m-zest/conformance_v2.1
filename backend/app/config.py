@@ -57,6 +57,11 @@ class Settings:
         self.upstream_timeout = _float("UPSTREAM_TIMEOUT_SECONDS", 600.0)
         self.max_body_bytes = _int("MAX_BODY_BYTES", 20 * 1024 * 1024)
 
+        # Sustainability (docs/SUSTAINABILITY.md)
+        self.sustainability_enabled = _bool("SUSTAINABILITY_ENABLED", True)
+        self.sustainability_profile = _str("SUSTAINABILITY_PROFILE")
+        self.electricitymaps_api_key = _str("ELECTRICITYMAPS_API_KEY")
+
         # Identity
         self.oidc_issuer = _str("OIDC_ISSUER")
         self.oidc_audience = _str("OIDC_AUDIENCE")

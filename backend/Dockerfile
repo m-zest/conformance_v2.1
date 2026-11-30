@@ -20,6 +20,7 @@ RUN if [ "$INSTALL_NER" = "true" ]; then pip install -r requirements-ner.txt "$N
 
 COPY backend/app ./app
 COPY demo ./demo
+COPY profiles ./profiles
 
 RUN useradd --system --uid 10001 --create-home conformance \
     && mkdir -p /data \

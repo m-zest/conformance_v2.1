@@ -1,0 +1,115 @@
+# Cloud regions and the country (ISO 3166-1 alpha-3) whose grid supplies them.
+# An installation profile can add or override regions under `regions:`.
+# Special zones: EU27 (European Union average), WORLD (world average).
+
+aws_bedrock:
+  label: Amazon Bedrock
+  regions:
+    eu-central-1: DEU    # Frankfurt
+    eu-central-2: CHE    # Zurich
+    eu-west-1: IRL       # Ireland
+    eu-west-2: GBR       # London
+    eu-west-3: FRA       # Paris
+    eu-north-1: SWE      # Stockholm
+    eu-south-1: ITA      # Milan
+    eu-south-2: ESP      # Spain
+    us-east-1: USA
+    us-east-2: USA
+    us-west-1: USA
+    us-west-2: USA
+    ca-central-1: CAN
+    ap-northeast-1: JPN
+    ap-northeast-2: KOR
+    ap-south-1: IND
+    ap-southeast-1: SGP
+    ap-southeast-2: AUS
+    sa-east-1: BRA
+  # Cross-region inference profiles, recognised from the model ID prefix (eu.anthropic..., global.anthropic...).
+  inference_profiles:
+    eu: EU27
+    us: USA
+    global: WORLD
+
+azure:
+  label: Azure OpenAI / Azure AI Foundry
+  regions:
+    swedencentral: SWE
+    westeurope: NLD
+    northeurope: IRL
+    francecentral: FRA
+    germanywestcentral: DEU
+    italynorth: ITA
+    polandcentral: POL
+    spaincentral: ESP
+    switzerlandnorth: CHE
+    switzerlandwest: CHE
+    norwayeast: NOR
+    uksouth: GBR
+    ukwest: GBR
+    eastus: USA
+    eastus2: USA
+    westus: USA
+    westus3: USA
+    northcentralus: USA
+    southcentralus: USA
+    canadaeast: CAN
+    japaneast: JPN
+    koreacentral: KOR
+    southindia: IND
+    australiaeast: AUS
+    brazilsouth: BRA
+  # Deployment types: regional uses the region's country; the others cannot be pinned to one country.
+  deployment_types:
+    data_zone_eu: EU27
+    data_zone_us: USA
+    global: WORLD
+
+google_vertex:
+  label: Google Vertex AI
+  regions:
+    europe-west1: BEL
+    europe-west2: GBR
+    europe-west3: DEU
+    europe-west4: NLD
+    europe-west6: CHE
+    europe-west8: ITA
+    europe-west9: FRA
+    europe-west10: DEU
+    europe-west12: ITA
+    europe-north1: FIN
+    europe-central2: POL
+    europe-southwest1: ESP
+    us-central1: USA
+    us-east1: USA
+    us-east4: USA
+    us-east5: USA
+    us-west1: USA
+    us-west4: USA
+    asia-northeast1: JPN
+    eu: EU27             # multi-region
+    us: USA              # multi-region
+    global: WORLD
+
+# Direct provider APIs without a region choice: the EcoLogits provider default is used and labelled.
+openai:
+  label: OpenAI API
+  provider_default: true
+anthropic:
+  label: Anthropic API
+  provider_default: true
+mistral:
+  label: Mistral AI (La Plateforme)
+  provider_default: true
+google:
+  label: Google Gemini API
+  provider_default: true
+
+# Any other provider (for example an OpenAI-compatible API such as Groq or Together). The deployment must
+# state `country`: an ISO 3166-1 alpha-3 code, or EU27 / WORLD when the provider does not say where it runs.
+other:
+  label: Other provider
+  requires_country: true
+
+local:
+  label: Local / on-premises
+  installation_country: true   # uses installation.country from the profile

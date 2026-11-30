@@ -1,0 +1,56 @@
+# Open-weight models that the EcoLogits model repository does not list, with their published size.
+# Used with EcoLogits' own formula (compute_llm_impacts). Parameters are in billions; for a
+# mixture-of-experts model, `active` is the number activated per token. Every entry needs a source.
+# `match` lists glob patterns compared with the normalised model name (lower case, provider prefixes
+# such as "bedrock/", "eu.", "qwen." and version suffixes such as "-v1:0" removed).
+# An installation profile can add models under `models:`.
+
+models:
+  - id: qwen3-coder-30b-a3b
+    match: ["qwen3-coder-30b-a3b*", "qwen3-coder:30b*"]
+    total: 30.5
+    active: 3.3
+    source: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+    source_text: "Number of Parameters: 30.5B in total and 3.3B activated"
+
+  - id: qwen3-235b-a22b
+    match: ["qwen3-235b-a22b*", "qwen3:235b*"]
+    total: 235
+    active: 22
+    source: https://huggingface.co/Qwen/Qwen3-235B-A22B-Instruct-2507
+    source_text: "Number of Parameters: 235B in total and 22B activated"
+
+  - id: gpt-oss-120b
+    match: ["gpt-oss-120b*", "gpt-oss:120b*"]
+    total: 117
+    active: 5.1
+    source: https://huggingface.co/openai/gpt-oss-120b
+    source_text: "117B parameters with 5.1B active parameters"
+
+  - id: gpt-oss-20b
+    match: ["gpt-oss-20b*", "gpt-oss:20b*"]
+    total: 21
+    active: 3.6
+    source: https://huggingface.co/openai/gpt-oss-20b
+    source_text: "21B parameters with 3.6B active parameters"
+
+  - id: devstral-2-123b
+    match: ["devstral-2-123b*", "devstral-2:123b*"]
+    total: 123
+    active: 123
+    source: https://huggingface.co/mistralai/Devstral-2-123B-Instruct-2512
+    source_text: "Devstral 2, size 123B parameters (dense)"
+
+  - id: qwen2.5-coder-1.5b
+    match: ["qwen2.5-coder-1.5b*", "qwen2.5-coder:1.5b*"]
+    total: 1.54
+    active: 1.54
+    source: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+    source_text: "Number of Parameters: 1.54B"
+
+  - id: qwen2.5-coder-7b
+    match: ["qwen2.5-coder-7b*", "qwen2.5-coder:7b*", "qwen2.5-coder:latest"]
+    total: 7.61
+    active: 7.61
+    source: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
+    source_text: "Number of Parameters: 7.61B"

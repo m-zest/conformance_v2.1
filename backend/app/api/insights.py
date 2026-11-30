@@ -11,9 +11,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import bucket_to_iso, get_session, time_bucket, utcnow
 from ..detection.model import CATEGORIES, SEVERITY, SEVERITY_NAMES, entity_label
-from ..models import Admin, Alert, AlertEvent, Application, Connector, Finding, LedgerEntry, RequestLog, User
+from ..models import (Admin, Alert, AlertEvent, Application, Connector, Finding, LedgerEntry, RequestImpact, RequestLog,
+                      User)
 from ..security import analyst_or_admin, any_role, audit
 from ..telemetry import telemetry
+from .sustainability import impact_for_request
 from .common import (RISK_WEIGHTS, alert_row, app_brief, finding_row, iso, name_maps, request_row, risk_score,
                      user_brief, window)
 
@@ -171,7 +173,8 @@ async def overview(range: str = "7d", _: Admin = Depends(any_role), session: Asy
 async def activity(range: str = "7d", user_id: str | None = None, app_id: str | None = None,
                    action: str | None = None, category: str | None = None, source: str | None = None,
                    severity: str | None = None, flagged: bool = False, q: str | None = None,
-                   cursor: str | None = None, limit: int = Query(50, le=200),
+                   model: str | None = None, team: str | None = None, impact_method: str | None = None,
+                   zone: str | None = None, cursor: str | None = None, limit: int = Query(50, le=200),
                    _: Admin = Depends(any_role), session: AsyncSession = Depends(get_session)):
     start, end, _unit = window(range)
     conditions = [R.ts >= start, R.ts < end]
@@ -191,6 +194,17 @@ async def activity(range: str = "7d", user_id: str | None = None, app_id: str | 
         conditions.append(R.severity >= SEVERITY[severity])
     if flagged:
         conditions.append(R.finding_count > 0)
+    if model:
+        conditions.append(R.model == model)
+    if team:
+        conditions.append(R.user_id.in_(select(User.id).where(User.team == team)))
+    if impact_method or zone:
+        impacts = select(RequestImpact.request_id)
+        if impact_method and impact_method != "any":   # any: every request that has an impact row
+            impacts = impacts.where(RequestImpact.method == impact_method)
+        if zone:   # requests whose figures used this zone's grid factor
+            impacts = impacts.where(RequestImpact.zone == zone, RequestImpact.method != "not_estimable")
+        conditions.append(R.id.in_(impacts))
     if q:
         like = f"%{q.strip().lower()}%"
         matching = select(User.id).where(or_(func.lower(User.display_name).like(like),
@@ -236,6 +250,7 @@ async def activity_detail(request_id: str, _: Admin = Depends(any_role),
         "ledger": {"seq": entry.seq, "entry_hash": entry.entry_hash, "prev_hash": entry.prev_hash,
                    "signed": bool(entry.signature)} if entry else None,
         "alerts": [alert_row(a, users, apps) for a in related],
+        "impact": await impact_for_request(session, r.id),
     }
 
 
