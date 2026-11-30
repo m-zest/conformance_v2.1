@@ -1,6 +1,7 @@
 id: sql-monthly-totals
 title: Monthly turnover per account (SQL)
 category: sql
+task_type: feature
 difficulty: easy
 language: sql
 prompt:

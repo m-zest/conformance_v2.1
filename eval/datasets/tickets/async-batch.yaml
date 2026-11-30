@@ -1,6 +1,7 @@
 id: async-batch
 title: Run payment checks concurrently with a limit and timeouts
 category: concurrency
+task_type: feature
 difficulty: hard
 entry_point: run_checks
 prompt:

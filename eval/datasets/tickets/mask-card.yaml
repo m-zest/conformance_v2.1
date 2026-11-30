@@ -1,6 +1,7 @@
 id: mask-card
 title: Mask a payment card number for display
 category: privacy
+task_type: feature
 difficulty: easy
 entry_point: mask_card
 prompt:

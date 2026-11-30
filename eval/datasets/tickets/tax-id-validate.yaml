@@ -1,6 +1,7 @@
 id: tax-id-validate
 title: Validate a Hungarian personal tax ID
 category: validation
+task_type: feature
 difficulty: medium
 entry_point: is_valid_tax_id
 prompt:

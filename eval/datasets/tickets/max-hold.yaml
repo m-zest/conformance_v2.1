@@ -1,6 +1,7 @@
 id: max-hold
 title: Peak amount of card authorisation holds
 category: algorithm
+task_type: feature
 difficulty: medium
 entry_point: peak_hold
 prompt:

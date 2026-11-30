@@ -1,6 +1,7 @@
 id: velocity-check
 title: Card velocity check for fraud screening
 category: algorithm
+task_type: feature
 difficulty: medium
 entry_point: VelocityChecker
 prompt:

@@ -76,6 +76,7 @@ def load(config: EvalConfig, suite: SuiteConfig) -> list[Task]:
         difficulty = str(row.get("difficulty") or "unknown").lower()
         tasks.append(
             Task(
+                task_type="contest",
                 suite="livecodebench",
                 task_id=str(row["question_id"]),
                 prompt=_prompt(row, functional),

@@ -1,6 +1,7 @@
 id: hu-iban-validate
 title: Validate a Hungarian IBAN with both domestic check digits
 category: validation
+task_type: feature
 difficulty: medium
 entry_point: is_valid_hu_iban
 prompt:

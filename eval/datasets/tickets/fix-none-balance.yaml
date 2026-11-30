@@ -1,6 +1,7 @@
 id: fix-none-balance
 title: Fix the crash in the total balance report
 category: bugfix
+task_type: bug_fix
 difficulty: easy
 entry_point: total_balance
 prompt:

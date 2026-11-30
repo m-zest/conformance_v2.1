@@ -1,6 +1,7 @@
 id: business-days
 title: Value date with Hungarian holidays and transferred working days
 category: dates
+task_type: feature
 difficulty: medium
 entry_point: add_business_days
 prompt:

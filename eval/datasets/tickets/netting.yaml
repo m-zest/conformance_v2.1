@@ -1,6 +1,7 @@
 id: netting
 title: Multilateral netting of interbank obligations
 category: algorithm
+task_type: feature
 difficulty: hard
 entry_point: settle
 prompt:

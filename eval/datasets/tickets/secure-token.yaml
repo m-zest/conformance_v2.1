@@ -1,6 +1,7 @@
 id: secure-token
 title: Secure password reset tokens
 category: security
+task_type: feature
 difficulty: easy
 entry_point: new_reset_token
 prompt:

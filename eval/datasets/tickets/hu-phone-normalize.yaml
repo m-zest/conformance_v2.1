@@ -1,6 +1,7 @@
 id: hu-phone-normalize
 title: Normalise Hungarian phone numbers
 category: parsing
+task_type: feature
 difficulty: easy
 entry_point: normalize_phone
 prompt:

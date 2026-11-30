@@ -1,6 +1,7 @@
 id: path-traversal
 title: Stop path traversal in statement downloads
 category: security
+task_type: bug_fix
 difficulty: medium
 entry_point: read_statement
 prompt:

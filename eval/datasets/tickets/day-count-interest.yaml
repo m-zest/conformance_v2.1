@@ -1,6 +1,7 @@
 id: day-count-interest
 title: Interest with day count conventions
 category: money
+task_type: feature
 difficulty: medium
 entry_point: accrued_interest
 prompt:

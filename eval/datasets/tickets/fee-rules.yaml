@@ -1,6 +1,7 @@
 id: fee-rules
 title: Transfer fee from a tariff table
 category: money
+task_type: feature
 difficulty: medium
 entry_point: transfer_fee
 prompt:

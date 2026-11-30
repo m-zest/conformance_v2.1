@@ -1,6 +1,7 @@
 id: sql-currency-migration
 title: Migration that adds account currency (SQL)
 category: sql
+task_type: feature
 difficulty: medium
 language: sql
 prompt:

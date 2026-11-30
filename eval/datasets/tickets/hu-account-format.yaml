@@ -1,6 +1,7 @@
 id: hu-account-format
 title: Format a Hungarian account number
 category: formatting
+task_type: feature
 difficulty: easy
 entry_point: format_account_number
 prompt:

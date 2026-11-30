@@ -1,6 +1,7 @@
 id: luhn-check
 title: Luhn check for card numbers
 category: validation
+task_type: feature
 difficulty: easy
 entry_point: is_valid_card
 prompt:

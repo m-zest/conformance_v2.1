@@ -19,7 +19,7 @@ from ..tasks import DIFFICULTIES, Task
 from . import RunSpec, Suite
 
 VERSION = "1"
-REQUIRED = ("id", "title", "category", "difficulty", "prompt", "reference", "tests")
+REQUIRED = ("id", "title", "category", "task_type", "difficulty", "prompt", "reference", "tests")
 STARTER_LEAD = {"en": "The current code:", "hu": "A jelenlegi kód:"}
 
 
@@ -35,6 +35,10 @@ def parse(doc: Any, source: str = "") -> dict[str, Any]:
         raise TicketError(f"{source}: missing {', '.join(missing)}")
     if doc["difficulty"] not in DIFFICULTIES[:3]:
         raise TicketError(f"{source}: difficulty must be easy, medium or hard")
+    if doc["task_type"] not in ("bug_fix", "refactor", "feature"):
+        raise TicketError(f"{source}: task_type must be bug_fix, refactor or feature")
+    if doc["task_type"] in ("bug_fix", "refactor") and not doc.get("starter"):
+        raise TicketError(f"{source}: a {doc['task_type']} ticket needs the starter code to change")
     prompts = doc["prompt"]
     if not isinstance(prompts, dict) or set(prompts) != {"en", "hu"}:
         raise TicketError(f"{source}: prompt needs en and hu")
@@ -67,6 +71,7 @@ def load_dir(directory: Path) -> list[Task]:
                     entry_point=ticket.get("entry_point"),
                     difficulty=str(ticket["difficulty"]),
                     category=str(ticket["category"]),
+                    task_type=str(ticket["task_type"]),
                     lang=lang,
                     group=str(ticket["id"]),
                     starter=str(ticket["starter"]) if ticket.get("starter") else None,

@@ -1,6 +1,7 @@
 id: payment-validate
 title: Validate an incoming payment order
 category: api
+task_type: feature
 difficulty: medium
 entry_point: validate_payment
 prompt:

@@ -1,6 +1,7 @@
 id: parse-huf-amount
 title: Parse a forint amount written the Hungarian way
 category: parsing
+task_type: feature
 difficulty: medium
 entry_point: parse_amount
 prompt:

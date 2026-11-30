@@ -1,6 +1,7 @@
 id: reconcile
 title: Reconcile ledger entries with bank entries
 category: algorithm
+task_type: feature
 difficulty: medium
 entry_point: reconcile
 prompt:

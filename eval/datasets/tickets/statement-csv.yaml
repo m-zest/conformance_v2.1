@@ -1,6 +1,7 @@
 id: statement-csv
 title: Parse a Hungarian bank statement export
 category: parsing
+task_type: feature
 difficulty: medium
 entry_point: parse_statement
 prompt:

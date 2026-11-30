@@ -1,6 +1,7 @@
 id: huf-cash-rounding
 title: Hungarian cash rounding to 5 forints
 category: money
+task_type: feature
 difficulty: easy
 entry_point: cash_round
 prompt:

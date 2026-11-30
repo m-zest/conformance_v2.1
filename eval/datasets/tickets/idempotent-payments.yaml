@@ -1,6 +1,7 @@
 id: idempotent-payments
 title: Idempotent payment submission
 category: api
+task_type: feature
 difficulty: medium
 entry_point: PaymentProcessor
 prompt:

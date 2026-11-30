@@ -1,6 +1,7 @@
 id: taj-validate
 title: Validate a TAJ number
 category: validation
+task_type: feature
 difficulty: easy
 entry_point: is_valid_taj
 prompt:

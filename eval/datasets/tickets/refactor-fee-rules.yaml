@@ -1,6 +1,7 @@
 id: refactor-fee-rules
 title: Refactor the account fee function without changing behaviour
 category: refactor
+task_type: refactor
 difficulty: easy
 entry_point: monthly_fee
 prompt:

@@ -1,6 +1,7 @@
 id: deadlock-transfers
 title: Fix the deadlock between opposite transfers
 category: concurrency
+task_type: bug_fix
 difficulty: hard
 entry_point: Ledger
 prompt:

@@ -1,6 +1,7 @@
 id: fix-pagination
 title: Fix the transaction list pagination
 category: bugfix
+task_type: bug_fix
 difficulty: easy
 entry_point: paginate
 prompt:

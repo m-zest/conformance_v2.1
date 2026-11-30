@@ -1,6 +1,7 @@
 id: hu-iban-build
 title: Build an IBAN from a Hungarian account number
 category: validation
+task_type: feature
 difficulty: medium
 entry_point: account_to_iban
 prompt:

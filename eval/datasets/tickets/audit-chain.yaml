@@ -1,6 +1,7 @@
 id: audit-chain
 title: Tamper-evident audit log
 category: security
+task_type: feature
 difficulty: hard
 entry_point: AuditLog
 prompt:

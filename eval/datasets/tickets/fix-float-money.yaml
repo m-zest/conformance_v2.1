@@ -1,6 +1,7 @@
 id: fix-float-money
 title: Fix the split payment rounding bug
 category: bugfix
+task_type: bug_fix
 difficulty: medium
 entry_point: split_amount
 prompt:

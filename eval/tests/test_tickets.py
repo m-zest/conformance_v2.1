@@ -39,6 +39,7 @@ def test_ticket_files_are_valid() -> None:
                 "id": "x",
                 "title": "t",
                 "category": "c",
+                "task_type": "feature",
                 "difficulty": "extreme",
                 "prompt": {"en": "a", "hu": "b"},
                 "reference": "r",
@@ -51,6 +52,7 @@ def test_ticket_files_are_valid() -> None:
                 "id": "x",
                 "title": "t",
                 "category": "c",
+                "task_type": "feature",
                 "difficulty": "easy",
                 "prompt": {"en": "a"},
                 "reference": "r",
@@ -63,6 +65,7 @@ def test_ticket_files_are_valid() -> None:
                 "id": "x",
                 "title": "t",
                 "category": "c",
+                "task_type": "feature",
                 "difficulty": "easy",
                 "prompt": {"en": "a", "hu": "b"},
                 "reference": "r",
@@ -76,6 +79,32 @@ def test_ticket_files_are_valid() -> None:
 def test_ticket_validation(doc: object, message: str) -> None:
     with pytest.raises(tickets.TicketError, match=message):
         tickets.parse(doc, "x.yaml")
+
+
+BASE = {
+    "id": "x",
+    "title": "t",
+    "category": "c",
+    "difficulty": "easy",
+    "prompt": {"en": "a", "hu": "b"},
+    "reference": "r",
+    "tests": "t",
+}
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [({"task_type": "chore"}, "task_type must be"), ({"task_type": "bug_fix"}, "needs the starter code")],
+)
+def test_task_type_validation(change: dict[str, str], message: str) -> None:
+    with pytest.raises(tickets.TicketError, match=message):
+        tickets.parse({**BASE, **change}, "x.yaml")
+
+
+def test_every_ticket_has_a_task_type() -> None:
+    folder = Path(__file__).resolve().parents[1] / "datasets" / "tickets"
+    types = {yaml.safe_load(f.read_text(encoding="utf-8"))["task_type"] for f in folder.glob("*.yaml")}
+    assert types <= {"bug_fix", "refactor", "feature"} and "bug_fix" in types
 
 
 async def test_references_pass_and_starters_fail() -> None:

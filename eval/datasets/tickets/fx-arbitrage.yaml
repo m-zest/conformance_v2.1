@@ -1,6 +1,7 @@
 id: fx-arbitrage
 title: Detect an arbitrage loop in exchange rates
 category: algorithm
+task_type: feature
 difficulty: hard
 entry_point: find_arbitrage
 prompt:

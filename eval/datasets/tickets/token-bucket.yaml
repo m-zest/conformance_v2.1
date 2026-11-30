@@ -1,6 +1,7 @@
 id: token-bucket
 title: Token bucket rate limiter for the payments API
 category: api
+task_type: feature
 difficulty: medium
 entry_point: TokenBucket
 prompt:

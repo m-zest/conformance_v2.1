@@ -1,6 +1,7 @@
 id: mask-pii-logs
 title: Mask personal data in application logs
 category: privacy
+task_type: feature
 difficulty: medium
 entry_point: mask_pii
 prompt:

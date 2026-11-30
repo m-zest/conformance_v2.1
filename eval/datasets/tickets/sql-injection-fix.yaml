@@ -1,6 +1,7 @@
 id: sql-injection-fix
 title: Fix the SQL injection in customer search
 category: security
+task_type: bug_fix
 difficulty: medium
 entry_point: find_customers
 prompt:

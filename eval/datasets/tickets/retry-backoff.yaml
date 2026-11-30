@@ -1,6 +1,7 @@
 id: retry-backoff
 title: Retry with exponential backoff
 category: reliability
+task_type: feature
 difficulty: medium
 entry_point: retry
 prompt:

@@ -1,6 +1,7 @@
 id: sql-running-balance
 title: Running balance for the statement view (SQL)
 category: sql
+task_type: feature
 difficulty: medium
 language: sql
 prompt:

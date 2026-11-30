@@ -196,6 +196,7 @@ def build(
                 "suite": t.suite,
                 "difficulty": t.difficulty,
                 "category": t.category,
+                "task_type": t.task_type,
                 "lang": t.lang,
                 "split": splits.get(t.uid),
                 "label": labels.get(t.uid),

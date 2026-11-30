@@ -1,6 +1,7 @@
 id: annuity-schedule
 title: Loan repayment schedule (annuity)
 category: money
+task_type: feature
 difficulty: medium
 entry_point: annuity_schedule
 prompt:

@@ -1,6 +1,7 @@
 id: transfer-race
 title: Fix the race condition in internal transfers
 category: concurrency
+task_type: bug_fix
 difficulty: hard
 entry_point: Bank
 prompt:

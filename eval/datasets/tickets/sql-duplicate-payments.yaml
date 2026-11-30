@@ -1,6 +1,7 @@
 id: sql-duplicate-payments
 title: Find likely duplicate card payments (SQL)
 category: sql
+task_type: feature
 difficulty: hard
 language: sql
 prompt:

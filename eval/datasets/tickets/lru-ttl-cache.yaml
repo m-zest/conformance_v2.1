@@ -1,6 +1,7 @@
 id: lru-ttl-cache
 title: Exchange rate cache with expiry
 category: algorithm
+task_type: feature
 difficulty: medium
 entry_point: TTLCache
 prompt:
