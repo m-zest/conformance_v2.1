@@ -27,7 +27,7 @@ class RoutingPolicy:
     tau: float = 0.85
     allow_pinning: bool = False
     pinnable_models: tuple[str, ...] = ()
-    data_residency: bool = True
+    data_residency: bool = False   # optional rule, off unless a policy turns it on
     residency_categories: tuple[str, ...] = DEFAULT_RESIDENCY_CATEGORIES
     cascade: bool = False
     max_escalations: int = 2
@@ -88,7 +88,7 @@ def parse_routing(block: Any) -> RoutingPolicy:
     return RoutingPolicy(
         mode=mode, tau=float(tau), allow_pinning=_bool(block, "allow_pinning", False),
         pinnable_models=_strings(block, "pinnable_models", ()),
-        data_residency=_bool(block, "data_residency", True),
+        data_residency=_bool(block, "data_residency", False),
         residency_categories=_strings(block, "residency_categories", DEFAULT_RESIDENCY_CATEGORIES),
         cascade=_bool(block, "cascade", False), max_escalations=escalations,
         monthly_budget_usd=None if budget is None else float(budget),

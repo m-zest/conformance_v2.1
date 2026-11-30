@@ -285,8 +285,14 @@ async def test_pinnable_model_group_outside_the_tiers(client, routing_on):
     assert row.route_cost_usd == pytest.approx((row.input_tokens * 0.15 + row.output_tokens * 0.6) / 1_000_000)
 
 
+async def test_data_residency_is_off_unless_the_policy_turns_it_on():
+    from app.routing.policy import parse_routing
+    assert parse_routing({"mode": "enforce"}).data_residency is False
+    assert parse_routing({"mode": "enforce", "data_residency": True}).data_residency is True
+
+
 async def test_sensitive_request_stays_on_the_local_tier(client, routing_on):
-    await routing_on.use(mode="enforce", allow_pinning=True)
+    await routing_on.use(mode="enforce", allow_pinning=True, data_residency=True)
     raw = _chat(f"Why is the transfer to {IBAN} rejected by our validation code?", model="tier-small")
     resp = await _post(client, "/v1/chat/completions", raw, user_headers("residency.user@meridian.example"))
     assert resp.headers["x-conformance-action"] == "masked"
@@ -483,7 +489,7 @@ def test_routing_block_against_tiers_without_a_local_tier():
     validate_against(parse_routing({"mode": "off"}), tiers)
     validate_against(parse_routing({"mode": "enforce", "data_residency": False}), tiers)
     with pytest.raises(RoutingPolicyError, match="needs a local tier"):
-        validate_against(parse_routing({"mode": "enforce"}), tiers)
+        validate_against(parse_routing({"mode": "enforce", "data_residency": True}), tiers)
 
 
 def test_router_never_raises_and_skips_what_it_cannot_route(monkeypatch, caplog):
@@ -505,7 +511,7 @@ def test_residency_without_a_local_group_is_not_routed(tmp_path, caplog):
     path.write_text(json.dumps({"model_list": [_tier("tier-small", "small"), _tier("tier-medium", "medium"),
                                                _tier("tier-large", "large")]}), encoding="utf-8")
     router = Router(str(path))
-    policy = SimpleNamespace(id="p3", version=1, routing={"mode": "enforce"})
+    policy = SimpleNamespace(id="p3", version=1, routing={"mode": "enforce", "data_residency": True})
     finding = SimpleNamespace(category="pii.financial")
     assert router.plan(policy=policy, protocol="openai.chat", body={}, findings=[finding]) is None
     assert "needs the local tier" in caplog.text
