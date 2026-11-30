@@ -1,5 +1,8 @@
-# Business-case inputs. Every number is either a public list price (with its source) or an
-# assumption (marked). Change an assumption and rerun: python3 scripts/business_case.py
+# Business-case inputs: a sensitivity scenario, not a measurement.
+# Every number is either a public list price (with its source) or an assumption (marked).
+# The share of requests the cheapest OTP model can handle is NOT known yet: it is to be measured on
+# OTP's models and data. The pilot ran on other models (Amazon Bedrock) and is not used here.
+# Change an assumption and rerun: python3 scripts/business_case.py
 prices:
   source: >-
     Azure Retail Prices API (prices.azure.com), service "Foundry Models", Standard, Data Zone (EU),
@@ -11,32 +14,24 @@ prices:
     gpt-5.6-sol:   {input: 3.9499, output: 19.7495, meter: "5.6 sol ShortCo Inp|Opt Std DZ",   effective: 2026-09-01}
     gpt-6.1-sol:   {input: 2.1545, output: 10.7725, meter: "6.1-sol ShortCo Inp|Opt Std DZ",   effective: 2026-10-01}
 
-# Which models may serve each difficulty class (assumption until OTP confirms). The registry picks
-# the cheapest of them, as the product does.
-serves:
-  small: [gpt-5.6-luna, gpt-5.6-terra, gpt-5.6-sol, gpt-6.1-sol]
-  medium: [gpt-5.6-terra, gpt-5.6-sol, gpt-6.1-sol]
-  large: [gpt-5.6-sol, gpt-6.1-sol]
+# The cheapest OTP model (Azure, list price) that would take the requests it can handle.
+cheapest: gpt-5.6-luna
 
-# Baselines: always the strongest model. Two candidates for "strongest", both shown.
+# Baselines: every request to the strongest model. Two candidates for "strongest", both shown.
+# Requests the cheapest model cannot handle stay on the baseline model.
 baselines: [gpt-6.1-sol, gpt-5.6-sol]
 
+# Assumption, to be measured on OTP's models: share of requests the cheapest model handles as well as
+# the strongest one, after routing.
+cheapest_share: [0.50, 0.65, 0.75]
+
 # Assumptions about use.
+# Request size barely changes the saved share: Luna's price ratio to the baselines is similar for
+# input and output tokens. It changes the euro amounts proportionally.
 tokens_per_request:            # assumption: an IDE request with code context
   typical: {input: 4000, output: 800}
-  light: {input: 2000, output: 400}
-  heavy: {input: 8000, output: 1500}
 requests_per_developer_per_day: 20      # assumption: chat and completion-style use
 # Sensitivity: agentic coding tools send many model requests per task (assumption, to check with OTP's logs).
 usage_scenarios: {chat assistant: 20, mixed: 100, agentic: 300}
 working_days_per_month: 21              # assumption
 developers: [100, 500, 1000]            # scenarios
-
-# Share of requests by difficulty class.
-mixes:
-  bank_tickets_pilot: {small: 0.50, medium: 0.35, large: 0.15, note: "20 bank tickets in the pilot, preliminary"}
-  all_pilot_tasks: {small: 0.64, medium: 0.21, large: 0.15, note: "97 pilot tasks, preliminary"}
-
-# How much of the ideal saving the router achieves (assumption): 1.0 = every request routed to its
-# class; 0.5 = half of that saving.
-router_effectiveness: [1.0, 0.5]
