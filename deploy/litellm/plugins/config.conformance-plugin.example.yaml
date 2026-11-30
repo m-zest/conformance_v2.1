@@ -1,0 +1,48 @@
+# Example: the Conformance router inside an existing LiteLLM proxy (1.94 or later; tested against the
+# 1.109.1 source). NOT RUN LIVE: the Azure deployments below are placeholders until an Azure AI Foundry
+# resource exists. Only the `conformance-router` entry is ours; the tier deployments are whatever the
+# bank already has in its LiteLLM config.
+#
+# Files, all in the same folder as this config (LiteLLM resolves the plugin next to the config file):
+#   conformance_router.py   the plugin (standard library only)
+#   router.json             a trained router, copied from eval/reports/latest-router-<run>/router.json
+#
+# Clients call model "conformance-router". LiteLLM's complexity router asks our plugin for the tier and
+# sends the request to that tier's deployment. If the plugin fails, times out or declines, the request
+# goes to default_model (the strongest tier), never to a cheaper one.
+#
+# Licence note: in LiteLLM 1.109.1, classifier_type "custom" with the built-in tier names is not one of
+# the licence-metered auto-router capabilities (those are heuristic_v2, capability, llm_v2, and
+# operator-defined tier_definitions or classifier prompts).
+
+model_list:
+  - model_name: conformance-router
+    litellm_params:
+      model: auto_router/complexity_router
+      complexity_router_config:
+        classifier_type: custom
+        classifier_plugin: conformance_router.router
+        classifier_plugin_timeout_ms: 200
+        classifier_fallback: default_model
+        default_model: tier-large
+        tiers:
+          SIMPLE: tier-small
+          MEDIUM: tier-medium
+          COMPLEX: tier-large
+          REASONING: tier-large
+
+  # Placeholders: replace with the bank's deployments (Azure AI Foundry or local models).
+  - model_name: tier-small
+    litellm_params:
+      model: azure/gpt-5.6-luna
+      api_base: os.environ/AZURE_API_BASE
+      api_key: os.environ/AZURE_API_KEY
+  - model_name: tier-medium
+    litellm_params:
+      model: openai/local-180b
+      api_base: os.environ/LOCAL_MODELS_API_BASE
+  - model_name: tier-large
+    litellm_params:
+      model: azure/gpt-6.1-sol
+      api_base: os.environ/AZURE_API_BASE
+      api_key: os.environ/AZURE_API_KEY
