@@ -31,7 +31,7 @@ deployments:
 
   # A Global deployment can run anywhere: the world average, labelled.
   - name: Azure AI Foundry, Global
-    match: {models: ["*-global"]}
+    match: {tools: ["global-assistant"]}
     provider: azure
     deployment_type: global
 

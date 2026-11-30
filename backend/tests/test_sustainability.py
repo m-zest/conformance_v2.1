@@ -25,7 +25,7 @@ def make_profile(**overrides) -> profile_mod.Profile:
              "region": "swedencentral", "deployment_type": "regional"},
             {"name": "Azure EU", "match": {"models": ["gpt-5*"]}, "provider": "azure", "region": "swedencentral",
              "deployment_type": "data_zone_eu"},
-            {"name": "Azure global", "match": {"models": ["*-global"]}, "provider": "azure",
+            {"name": "Azure global", "match": {"tools": ["global-app"]}, "provider": "azure",
              "deployment_type": "global"},
             {"name": "Local GPU", "match": {"models": ["*:*b"]}, "provider": "local", "hardware": "gpu"},
             {"name": "Local CPU", "match": {"tools": ["batch"]}, "provider": "local", "hardware": "cpu"},
@@ -46,8 +46,7 @@ def make_profile(**overrides) -> profile_mod.Profile:
 
 def test_bundled_factors_have_source_and_year_for_every_country() -> None:
     factors = reference.grid_factors()
-    europe = ("AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK "
-              "SVN ESP SWE ISL NOR GBR CHE").split()
+    europe = ["AUT", "BEL", "BGR", "HRV", "CYP", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "IRL", "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE", "ISL", "NOR", "GBR", "CHE"]
     for zone in [*europe, "EU27", "WORLD"]:
         f = factors[zone]
         assert f.gco2e_per_kwh > 0 and f.year >= 2024 and f.source and f.source_url.startswith("https://")
@@ -78,7 +77,7 @@ def test_normalise_model(name, expected) -> None:
     ("eu.anthropic.claude-sonnet-4-6", "openai.chat", "", "EU27", "inference_profile"),
     ("gpt-4.1-mini", "openai.chat", "", "SWE", "region"),
     ("gpt-5-mini", "openai.chat", "", "EU27", "deployment_type"),
-    ("gpt-4o-global", "openai.chat", "", "WORLD", "deployment_type"),
+    ("gpt-4o", "openai.chat", "global-app", "WORLD", "deployment_type"),
     ("claude-sonnet-4-6", "anthropic.messages", "", "USA", "provider_default"),
     ("gpt-4o", "openai.chat", "", "USA", "provider_default"),
 ])
@@ -128,3 +127,180 @@ def test_shipped_profiles_load(name) -> None:
     assert p.deployments
     raw = yaml.safe_load((ROOT / "profiles" / name).read_text())
     assert raw["version"] == 1
+
+
+# ---- calculation paths ------------------------------------------------------------------------------------
+
+from datetime import UTC, datetime, timedelta
+
+import httpx
+
+from app.sustainability import grid as grid_mod
+from app.sustainability import impacts
+from app.sustainability.impacts import Measurement, RequestFacts
+from app.sustainability.sampler import Interval, MeasuredQueue, PowerSampler, energy_shares
+
+
+def facts(model: str, protocol: str = "openai.chat", tool: str = "assistant", **kw) -> RequestFacts:
+    base = {"request_id": "r1", "model": model, "protocol": protocol, "tool": tool, "source": "gateway",
+            "action": "allowed", "output_tokens": 500, "input_tokens": 1000, "latency_s": 8.0}
+    base.update(kw)
+    return RequestFacts(**base)
+
+
+def run(model: str, protocol: str = "openai.chat", tool: str = "assistant", profile=None, measurement=None, **kw):
+    p = profile or make_profile()
+    placed = p.place(model, protocol, tool)
+    g = grid_mod.yearly(placed.zone) if placed.zone else None
+    return impacts.compute(facts(model, protocol, tool, **kw), placed, p, g, measurement)
+
+
+def test_estimated_with_ecologits_is_a_range_and_zone_changes_co2_not_energy() -> None:
+    de = run("anthropic.claude-sonnet-4-6", "anthropic.messages")
+    eu = run("eu.anthropic.claude-sonnet-4-6", "anthropic.messages")
+    assert de.method == "estimated" and de.method_detail.startswith("EcoLogits ")
+    assert de.model_key == "anthropic/claude-sonnet-4-6" and "model-arch-not-released" in de.warnings
+    assert 0 < de.energy_kwh_min < de.energy_kwh_max < 0.01
+    assert de.gwp_kg_min <= de.gwp_kg_max and de.gwp_kg_min > 0
+    assert (de.energy_kwh_min, de.energy_kwh_max) == (eu.energy_kwh_min, eu.energy_kwh_max)
+    assert de.grid_gco2e_per_kwh == reference.grid_factors()["DEU"].gco2e_per_kwh and de.grid_year == 2025
+    assert eu.grid_gco2e_per_kwh == reference.grid_factors()["EU27"].gco2e_per_kwh
+    expected_usage = de.energy_kwh_max * de.grid_gco2e_per_kwh / 1000
+    assert de.gwp_usage_kg_max == pytest.approx(expected_usage)
+    assert de.gwp_kg_max == pytest.approx(de.gwp_usage_kg_max + de.gwp_embodied_kg_max)
+    assert de.water_l_max > 0 and de.ecologits_version
+
+
+def test_estimated_from_published_size_links_the_model_card() -> None:
+    r = run("bedrock/qwen.qwen3-coder-30b-a3b-v1:0")
+    assert r.method == "estimated" and "model card" in r.method_detail
+    assert r.size_source == "https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct"
+    big = run("bedrock/qwen.qwen3-235b-a22b-2507-v1:0")
+    assert big.energy_kwh_max > r.energy_kwh_max   # 22B active parameters against 3.3B
+
+
+def test_company_provided_energy() -> None:
+    r = run("internal-summariser", output_tokens=2000)
+    assert r.method == "company_provided" and "own benchmark" in r.method_detail
+    assert r.energy_kwh_min == r.energy_kwh_max == pytest.approx(2.0 * 2000 / 1000 / 1000)
+    assert "embodied-not-included" in r.warnings
+
+
+def test_company_provided_grid_factor() -> None:
+    p = make_profile(grid={"hourly": "off", "company_factors": {"DEU": {"gco2e_per_kwh": 120, "source": "supplier",
+                                                                          "year": 2025}}})
+    placed = p.place("anthropic.claude-sonnet-4-6")
+    import asyncio
+    g = asyncio.run(grid_mod.factor(placed.zone, datetime.now(UTC), p, None))
+    assert (g.basis, g.gco2e_per_kwh, g.source) == ("company_provided", 120, "supplier")
+
+
+def test_measured_local_gpu() -> None:
+    p = make_profile(installation={"country": "NLD"})
+    r = run("qwen2.5-coder:1.5b", profile=p, measurement=Measurement(energy_kwh=0.002, detail="NVML, test GPU"))
+    assert r.method == "measured" and r.energy_kwh_min == r.energy_kwh_max == 0.002
+    assert r.gwp_kg_max == pytest.approx(0.002 * reference.grid_factors()["NLD"].gco2e_per_kwh / 1000)
+
+
+def test_local_gpu_without_a_reading_is_estimated_and_labelled() -> None:
+    r = run("qwen2.5-coder:1.5b")
+    assert r.method == "estimated" and "local-estimated-without-power-reading" in r.warnings
+    assert "country-not-configured" in r.warnings and r.zone == "EU27"
+
+
+def test_cpu_only_local_inference() -> None:
+    p = make_profile(installation={"country": "NLD", "cpu_server_watts": 360})
+    r = run("anything", tool="batch", profile=p, latency_s=10.0)
+    assert r.method == "estimated" and "360 W" in r.method_detail
+    assert r.energy_kwh_max == pytest.approx(360 * 10 / 3_600_000)
+    missing = run("anything", tool="batch")
+    assert missing.method == "not_estimable" and "cpu_server_watts" in missing.reason
+
+
+@pytest.mark.parametrize("kw,reason", [
+    ({"model": "mystery-model-9"}, "not in EcoLogits"),
+    ({"model": "gpt-4o", "source": "m365"}, "Observed tool"),
+    ({"model": "gpt-4o", "output_tokens": 0}, "No output tokens"),
+])
+def test_not_estimable(kw, reason) -> None:
+    model = kw.pop("model")
+    r = run(model, **kw)
+    assert r.method == "not_estimable" and reason in r.reason
+    assert r.energy_kwh_min is None and r.gwp_kg_min is None
+
+
+def test_blocked_request_has_no_impact_row() -> None:
+    assert run("gpt-4o", action="blocked") is None
+
+
+def test_unplaced_request_is_not_estimable() -> None:
+    r = run("gpt-4o", profile=make_profile(deployments=[]))
+    assert r.method == "not_estimable" and "No deployment" in r.reason
+
+
+@pytest.mark.parametrize("model,tool,zone", [("gpt-4.1-mini", "", "SWE"), ("gpt-5-mini", "", "EU27"),
+                                             ("gpt-4o", "global-app", "WORLD")])
+def test_azure_deployment_types_use_their_factor(model, tool, zone) -> None:
+    r = run(model, tool=tool)
+    assert r.zone == zone and r.grid_gco2e_per_kwh == reference.grid_factors()[zone].gco2e_per_kwh
+
+
+def test_missing_yearly_factor_falls_back_to_eu_average_labelled() -> None:
+    g = grid_mod.yearly("LIE")
+    assert g.gco2e_per_kwh == reference.grid_factors()["EU27"].gco2e_per_kwh and "No yearly factor" in g.note
+
+
+async def test_hourly_grid_and_fallback() -> None:
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        if request.url.params["zone"] == "DE":
+            return httpx.Response(200, json={"zone": "DE", "carbonIntensity": 287})
+        return httpx.Response(500)
+
+    hourly = grid_mod.HourlyGrid("test-key", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    p = make_profile(grid={"hourly": "auto", "company_factors": {}})
+    when = datetime.now(UTC) - timedelta(days=1)
+    g = await grid_mod.factor("DEU", when, p, hourly)
+    assert (g.basis, g.gco2e_per_kwh) == ("hourly", 287) and g.time
+    await grid_mod.factor("DEU", when, p, hourly)
+    assert len(calls) == 1                                   # cached per zone and hour
+    assert calls[0].headers["auth-token"] == "test-key"
+    fallback = await grid_mod.factor("SWE", when, p, hourly)
+    assert fallback.basis == "yearly" and "hourly value unavailable" in fallback.note
+    eu = await grid_mod.factor("EU27", when, p, hourly)
+    assert eu.basis == "yearly"                               # averages are never looked up hourly
+
+
+def test_energy_shares_split_overlaps_by_tokens() -> None:
+    t = datetime(2026, 1, 1, tzinfo=UTC)
+    samples = [(t.timestamp() + k * 0.1, 200.0) for k in range(101)]
+    a = Interval("a", t, t + timedelta(seconds=10), 100)
+    b = Interval("b", t + timedelta(seconds=5), t + timedelta(seconds=10), 300)
+    assert energy_shares(samples, [a]) == {"a": pytest.approx(2000)}
+    shares = energy_shares(samples, [a, b])
+    assert shares["a"] == pytest.approx(1250) and shares["b"] == pytest.approx(750)
+    idle = Interval("c", t + timedelta(seconds=20), t + timedelta(seconds=21), 10)
+    assert energy_shares(samples, [idle])["c"] == 0
+
+
+def test_measured_queue_waits_for_overlaps() -> None:
+    q = MeasuredQueue(delay=timedelta(seconds=60))
+    t = datetime(2026, 1, 1, tzinfo=UTC)
+    first = Interval("a", t, t + timedelta(seconds=5), 10)
+    q.add(first)
+    assert q.due(t + timedelta(seconds=30)) == []
+    q.add(Interval("b", t + timedelta(seconds=2), t + timedelta(seconds=40), 10))
+    assert q.due(t + timedelta(seconds=70)) == [first]
+    assert {i.request_id for i in q.overlapping(first)} == {"a", "b"}
+
+
+async def test_power_sampler_client() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/samples"
+        return httpx.Response(200, json={"device": "Test GPU", "samples": [[2.0, 100], [1.0, 90]]})
+
+    sampler = PowerSampler("http://sampler/", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    points, device = await sampler.samples(datetime.now(UTC), datetime.now(UTC))
+    assert points == [(1.0, 90.0), (2.0, 100.0)] and device == "Test GPU"

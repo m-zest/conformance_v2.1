@@ -36,7 +36,7 @@ class OpenModel:
 def _read(name: str) -> dict[str, Any]:
     data = yaml.safe_load((DATA / name).read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise ValueError(f"{name} must be a mapping")
+        raise TypeError(f"{name} must be a mapping")
     return data
 
 

@@ -79,6 +79,7 @@ class Profile:
     power_sampler_url: str | None
     hourly: str
     company_factors: dict[str, dict[str, Any]]
+    electricitymaps_zones: dict[str, str]
     deployments: list[dict[str, Any]]
     regions: dict[str, dict[str, Any]]
     models: tuple[OpenModel, ...]
@@ -107,7 +108,7 @@ class Profile:
         if dep is None:
             return Placement(deployment="", provider="unknown", zone=None, zone_basis="unknown",
                              zone_note="No deployment in the profile matches this model")
-        name, bedrock_prefix = normalise_model(model)
+        _, bedrock_prefix = normalise_model(model)
         provider = str(dep["provider"])
         table = self.region_table(provider)
         base = {"deployment": str(dep.get("name") or provider), "provider": provider,
@@ -219,7 +220,9 @@ def validate(raw: dict[str, Any], path: str) -> Profile:
     models = (*reference.open_models(), *(reference.open_model_entry(m) for m in raw.get("models") or []))
     return Profile(path=path, country=country, cpu_server_watts=float(watts) if watts else None,
                    power_sampler_url=inst.get("power_sampler_url") or None, hourly=str(grid.get("hourly", "auto")),
-                   company_factors=company, deployments=deployments, regions=regions, models=tuple(models),
+                   company_factors=company,
+                   electricitymaps_zones={str(k).upper(): str(v) for k, v in (grid.get("electricitymaps_zones") or {}).items()},
+                   deployments=deployments, regions=regions, models=tuple(models),
                    problems=sorted(set(problems)))
 
 
