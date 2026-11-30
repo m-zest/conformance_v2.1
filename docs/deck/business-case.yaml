@@ -1,0 +1,42 @@
+# Business-case inputs. Every number is either a public list price (with its source) or an
+# assumption (marked). Change an assumption and rerun: python3 scripts/business_case.py
+prices:
+  source: >-
+    Azure Retail Prices API (prices.azure.com), service "Foundry Models", Standard, Data Zone (EU),
+    short context, retail list price in EUR per 1M tokens, region Sweden Central; retrieved 2026-11-30.
+    Negotiated prices at OTP can differ.
+  models:
+    gpt-5.6-luna:  {input: 0.1975, output: 1.1850,  meter: "5.6 luna ShortCo Inp|Opt Std DZ",  effective: 2026-08-01}
+    gpt-5.6-terra: {input: 1.9750, output: 11.8497, meter: "5.6 terra ShortCo Inp|Opt Std DZ", effective: 2026-08-01}
+    gpt-5.6-sol:   {input: 3.9499, output: 19.7495, meter: "5.6 sol ShortCo Inp|Opt Std DZ",   effective: 2026-09-01}
+    gpt-6.1-sol:   {input: 2.1545, output: 10.7725, meter: "6.1-sol ShortCo Inp|Opt Std DZ",   effective: 2026-10-01}
+
+# Which models may serve each difficulty class (assumption until OTP confirms). The registry picks
+# the cheapest of them, as the product does.
+serves:
+  small: [gpt-5.6-luna, gpt-5.6-terra, gpt-5.6-sol, gpt-6.1-sol]
+  medium: [gpt-5.6-terra, gpt-5.6-sol, gpt-6.1-sol]
+  large: [gpt-5.6-sol, gpt-6.1-sol]
+
+# Baselines: always the strongest model. Two candidates for "strongest", both shown.
+baselines: [gpt-6.1-sol, gpt-5.6-sol]
+
+# Assumptions about use.
+tokens_per_request:            # assumption: an IDE request with code context
+  typical: {input: 4000, output: 800}
+  light: {input: 2000, output: 400}
+  heavy: {input: 8000, output: 1500}
+requests_per_developer_per_day: 20      # assumption: chat and completion-style use
+# Sensitivity: agentic coding tools send many model requests per task (assumption, to check with OTP's logs).
+usage_scenarios: {chat assistant: 20, mixed: 100, agentic: 300}
+working_days_per_month: 21              # assumption
+developers: [100, 500, 1000]            # scenarios
+
+# Share of requests by difficulty class.
+mixes:
+  bank_tickets_pilot: {small: 0.50, medium: 0.35, large: 0.15, note: "20 bank tickets in the pilot, preliminary"}
+  all_pilot_tasks: {small: 0.64, medium: 0.21, large: 0.15, note: "97 pilot tasks, preliminary"}
+
+# How much of the ideal saving the router achieves (assumption): 1.0 = every request routed to its
+# class; 0.5 = half of that saving.
+router_effectiveness: [1.0, 0.5]
