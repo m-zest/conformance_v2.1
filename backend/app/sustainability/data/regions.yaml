@@ -104,6 +104,12 @@ google:
   label: Google Gemini API
   provider_default: true
 
+# Any other provider (for example an OpenAI-compatible API such as Groq or Together). The deployment must
+# state `country`: an ISO 3166-1 alpha-3 code, or EU27 / WORLD when the provider does not say where it runs.
+other:
+  label: Other provider
+  requires_country: true
+
 local:
   label: Local / on-premises
   installation_country: true   # uses installation.country from the profile

@@ -61,8 +61,8 @@ class Placement:
     deployment: str
     provider: str
     zone: str | None                # ISO 3166-1 alpha-3, EU27 or WORLD; None when it cannot be decided
-    zone_basis: str                 # region | inference_profile | deployment_type | provider_default |
-                                    # installation | installation_not_set | unknown
+    zone_basis: str                 # configured | region | inference_profile | deployment_type |
+                                    # provider_default | installation | installation_not_set | unknown
     zone_note: str
     region: str | None = None
     hardware: str | None = None
@@ -117,6 +117,13 @@ class Profile:
                 "ecologits_provider": ECOLOGITS_PROVIDER.get(provider)}
         label = table.get("label", provider)
 
+        if dep.get("country"):   # stated in the profile for this deployment
+            zone = str(dep["country"]).upper()
+            return Placement(**base, zone=zone, zone_basis="configured",
+                             zone_note=f"{base['deployment']}: {_zone_label(zone)}, set in the profile")
+        if table.get("requires_country"):
+            return Placement(**base, zone=None, zone_basis="unknown",
+                             zone_note=f"{base['deployment']}: no country set in the profile", warnings=("region-unknown",))
         if table.get("installation_country"):
             if self.country:
                 return Placement(**base, zone=self.country, zone_basis="installation",
@@ -207,6 +214,12 @@ def validate(raw: dict[str, Any], path: str) -> Profile:
         table = regions[provider]
         if table.get("regions") and dep.get("region") and dep["region"] not in table["regions"]:
             problems.append(f"{where}: region {dep['region']} is not in the region table; add it under regions:.")
+        if dep.get("country") is not None:
+            country_value = str(dep["country"]).upper()
+            if not (ISO3.match(country_value) or country_value in (EU_AVERAGE, WORLD)):
+                raise ProfileError(f"{where}: country must be an ISO 3166-1 alpha-3 code, EU27 or WORLD")
+        if table.get("requires_country") and not dep.get("country"):
+            problems.append(f"{where}: provider 'other' needs a country (ISO code, EU27 or WORLD).")
         if provider == "azure" and str(dep.get("deployment_type") or "regional") not in AZURE_TYPES:
             raise ProfileError(f"{where}: deployment_type must be one of {', '.join(AZURE_TYPES)}")
         if dep.get("hardware") is not None and dep["hardware"] not in HARDWARE:

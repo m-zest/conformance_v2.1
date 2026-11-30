@@ -521,3 +521,20 @@ def test_a_broken_installation_switches_figures_off_instead_of_failing(monkeypat
     finally:
         reference.grid_factors.cache_clear()
         profile_mod.active.cache_clear()
+
+
+def test_other_provider_uses_the_country_set_in_the_profile() -> None:
+    p = make_profile(deployments=[
+        {"name": "Groq", "match": {"models": ["openai/gpt-oss*"]}, "provider": "other", "country": "WORLD"},
+        {"name": "Hosted EU", "match": {"models": ["eu-model"]}, "provider": "other", "country": "fin"},
+        {"name": "Unset", "match": {"models": ["mystery"]}, "provider": "other"},
+    ])
+    groq = p.place("openai/gpt-oss-20b")
+    assert (groq.zone, groq.zone_basis) == ("WORLD", "configured") and "world average" in groq.zone_note
+    assert p.place("eu-model").zone == "FIN"
+    assert p.place("mystery").zone is None and any("needs a country" in x for x in p.problems)
+    r = run("openai/gpt-oss-20b", profile=p)
+    assert r.method == "estimated" and r.size_source == "https://huggingface.co/openai/gpt-oss-20b"
+    assert r.grid_gco2e_per_kwh == reference.grid_factors()["WORLD"].gco2e_per_kwh
+    with pytest.raises(ProfileError, match="country"):
+        make_profile(deployments=[{"name": "x", "provider": "other", "country": "Narnia"}])

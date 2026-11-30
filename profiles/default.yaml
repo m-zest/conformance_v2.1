@@ -33,7 +33,8 @@ grid:
 # the gateway received) and `tools` (application slugs). An empty match fits every request.
 #
 # Each deployment names a `provider` from data/regions.yaml (aws_bedrock, azure, google_vertex,
-# openai, anthropic, mistral, google, local) and, where the provider has regions, a `region`.
+# openai, anthropic, mistral, google, local, other) and, where the provider has regions, a `region`.
+# Any deployment can state `country` (ISO alpha-3, EU27 or WORLD) instead; `other` requires it.
 # Azure also takes `deployment_type`: regional (default), data_zone_eu, data_zone_us or global.
 # Optional `company_energy` replaces the estimate with your own measured energy, labelled
 # "Company-provided":  company_energy: {wh_per_1k_output_tokens: 1.8, source: "..."}

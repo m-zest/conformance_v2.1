@@ -40,6 +40,7 @@ The profile maps each request to a provider and region, and so to a country:
 | Google Vertex AI | The region; the `eu` multi-region uses the EU-27 average |
 | OpenAI, Anthropic, Mistral and Google Gemini APIs | EcoLogits' provider default (for example the United States for OpenAI and Anthropic, Sweden for Mistral), labelled as a default |
 | Local / on-premises | `installation.country` from the profile. Not set: the EU-27 average, with a warning in Settings and on the Sustainability page |
+| Any other provider (`other`), for example Groq or another OpenAI-compatible API | The `country` set on the deployment: an ISO code, `EU27`, or `WORLD` when the provider does not say where it runs. Any deployment can set `country` to override its provider's default |
 
 The region table is `backend/app/sustainability/data/regions.yaml`; a profile can add regions.
 
@@ -56,7 +57,7 @@ Two profiles are included:
 - `profiles/default.yaml`: generic defaults. Bedrock in `eu-central-1`, local models recognised by name (`ollama/...`, `name:7b`), Anthropic and OpenAI APIs by protocol. Set `installation.country`.
 - `profiles/example-azure-onprem.yaml`: an example with Azure regional, Data Zone EU and Global deployments, GPU and CPU servers on premises, a company-provided emission factor and a company-provided energy figure. Every value in it is an example.
 
-A profile has `installation` (country, CPU server power, power sampler URL), `grid` (hourly on or off, company factors, Electricity Maps zone codes for countries split into several zones), `deployments` (first match wins; match by model name patterns, API protocol or tool), and optional extra `regions` and open-weight `models`. The gateway checks the profile at start; errors are shown in Settings and on the Sustainability page, and no figures are calculated until it loads.
+For an installation-specific profile, create `profiles/local.yaml` (ignored by git) and set `SUSTAINABILITY_PROFILE=/srv/profiles/local.yaml`. A profile has `installation` (country, CPU server power, power sampler URL), `grid` (hourly on or off, company factors, Electricity Maps zone codes for countries split into several zones), `deployments` (first match wins; match by model name patterns, API protocol or tool), and optional extra `regions` and open-weight `models`. The gateway checks the profile at start; errors are shown in Settings and on the Sustainability page, and no figures are calculated until it loads.
 
 ### Measured energy on a GPU
 
