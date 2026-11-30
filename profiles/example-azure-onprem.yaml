@@ -1,0 +1,68 @@
+# Example profile: Azure OpenAI / Azure AI Foundry plus models on your own servers.
+# Copy it, change the regions, model names and country to your installation, and point
+# SUSTAINABILITY_PROFILE at your copy. Every value here is an example.
+
+version: 1
+
+installation:
+  country: NLD                     # where your own servers run (example)
+  cpu_server_watts: 350            # measured average draw of your CPU inference server (example)
+  power_sampler_url: http://power-sampler:9100
+
+grid:
+  hourly: auto
+  company_factors:
+    NLD: {gco2e_per_kwh: 268, source: "Example: electricity supplier's location-based disclosure", year: 2025}
+
+deployments:
+  # A regional Azure deployment: the region's country.
+  - name: Azure OpenAI, Sweden Central (regional)
+    match: {models: ["gpt-4.1*", "gpt-4o*"]}
+    provider: azure
+    region: swedencentral
+    deployment_type: regional
+
+  # A Data Zone EU deployment can run anywhere in the EU: the EU-27 average, labelled.
+  - name: Azure AI Foundry, Data Zone EU
+    match: {models: ["gpt-5*", "o4*"]}
+    provider: azure
+    region: swedencentral
+    deployment_type: data_zone_eu
+
+  # A Global deployment can run anywhere: the world average, labelled.
+  - name: Azure AI Foundry, Global
+    match: {models: ["*-global"]}
+    provider: azure
+    deployment_type: global
+
+  # Models on your own GPU servers: measured by the power sampler.
+  - name: On-premises GPU (Ollama)
+    match: {models: ["qwen2.5-coder*", "llama3*", "ollama/*"]}
+    provider: local
+    hardware: gpu
+
+  # A model on a CPU-only server: duration x cpu_server_watts.
+  - name: On-premises CPU
+    match: {tools: ["batch-summaries"]}
+    provider: local
+    hardware: cpu
+
+  # A model whose energy per token you measured yourself.
+  - name: Internal model with measured energy
+    match: {models: ["internal-*"]}
+    provider: local
+    company_energy: {wh_per_1k_output_tokens: 2.4, source: "Example: internal measurement, 2025 benchmark"}
+
+  - name: Anthropic API
+    match: {protocol: anthropic}
+    provider: anthropic
+
+  - name: OpenAI API
+    match: {protocol: openai}
+    provider: openai
+
+regions:
+  azure:
+    swedensouth: SWE
+
+models: []

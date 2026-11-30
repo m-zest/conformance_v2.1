@@ -1,0 +1,61 @@
+# Conformance sustainability profile: generic defaults.
+#
+# A profile tells Conformance where the models behind each request run, so that energy use can be
+# turned into location-based CO2e with the right grid factor. Select a profile with
+# SUSTAINABILITY_PROFILE=/path/to/profile.yaml (default: this file). See docs/SUSTAINABILITY.md.
+#
+# Figures are location-based: the average emission factor of the grid where the model runs.
+# Market-based figures (green-energy contracts, certificates) are not included.
+
+version: 1
+
+installation:
+  # ISO 3166-1 alpha-3 code of the country where your own servers run (local and on-premises
+  # models). Not set: the console shows a warning and the EU-27 average is used, labelled.
+  country: null
+  # Average power draw in watts of a server that runs local models on CPUs only. Used for the
+  # CPU-only estimate (measured duration x this power). Not set: CPU-only requests are not estimable.
+  cpu_server_watts: null
+  # URL of the GPU power sampler (see docs/SUSTAINABILITY.md). Not set: no measured figures.
+  power_sampler_url: null
+
+grid:
+  # Hourly grid intensity from Electricity Maps when ELECTRICITYMAPS_API_KEY is set; otherwise
+  # the yearly factors bundled with Conformance (data/grid_factors.yaml).
+  hourly: auto
+  # Your own emission factors, which replace the bundled ones for a country. Labelled
+  # "Company-provided". Example:
+  #   DEU: {gco2e_per_kwh: 310, source: "Supplier disclosure 2025", year: 2025}
+  company_factors: {}
+
+# Where each model runs. The first deployment whose `match` fits a request is used. A match can
+# test `models` (glob patterns on the model name), `protocol` (openai or anthropic, the API style
+# the gateway received) and `tools` (application slugs). An empty match fits every request.
+#
+# Each deployment names a `provider` from data/regions.yaml (aws_bedrock, azure, google_vertex,
+# openai, anthropic, mistral, google, local) and, where the provider has regions, a `region`.
+# Azure also takes `deployment_type`: regional (default), data_zone_eu, data_zone_us or global.
+# Optional `company_energy` replaces the estimate with your own measured energy, labelled
+# "Company-provided":  company_energy: {wh_per_1k_output_tokens: 1.8, source: "..."}
+deployments:
+  - name: Amazon Bedrock
+    match: {models: ["bedrock/*", "eu.*", "us.*", "global.*", "anthropic.*", "amazon.*", "meta.*", "mistral.*", "qwen.*", "openai.gpt-oss*"]}
+    provider: aws_bedrock
+    region: eu-central-1
+
+  - name: Local models (Ollama)
+    match: {models: ["ollama/*", "ollama_chat/*", "local/*", "*:latest", "*:*b", "*:*b-*"]}
+    provider: local
+    hardware: gpu          # gpu (measured with the power sampler) or cpu (estimated)
+
+  - name: Anthropic API
+    match: {protocol: anthropic}
+    provider: anthropic
+
+  - name: OpenAI API
+    match: {protocol: openai}
+    provider: openai
+
+# Extra regions (provider -> region -> ISO alpha-3) and open-weight model sizes can be added here:
+regions: {}
+models: []
