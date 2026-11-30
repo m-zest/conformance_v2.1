@@ -191,49 +191,51 @@ class Recorder:
             rec.span_extra.update(span_attributes(impact))
 
         new_alerts: list[dict] = []
-        async with self._lock, SessionLocal() as session, session.begin():
-            await self._mark_new(session, rec, all_findings)
-            row = RequestLog(
-                id=rec.id, ts=rec.ts, source=rec.source, external_id=rec.external_id, user_id=rec.user_id,
-                app_id=rec.app_id, protocol=rec.protocol, provider=rec.provider, model=rec.model or "",
-                host_app=rec.host_app, stream=rec.stream, mode=rec.policy.mode, action=rec.action,
-                would_action=rec.would_action,
-                severity=max((f.severity for f in all_findings), default=0),
-                finding_count=len(all_findings),
-                new_finding_count=sum(1 for f in all_findings if f.is_new),
-                categories=",".join(sorted({f.category for f in all_findings}))[:255],
-                input_tokens=input_tokens, output_tokens=output_tokens, usage_estimated=usage_estimated,
-                cost_usd=estimate_cost(rec.model, input_tokens, output_tokens),
-                latency_ms=round(rec.latency_ms, 1), overhead_ms=round(rec.overhead_ms, 2),
-                upstream_ms=round(rec.upstream_ms, 1), upstream_status=rec.upstream_status,
-                prompt_chars=prompt_chars, prompt_text=prompt_text, response_text=response_text,
-                prompt_sha256=rec.forwarded_sha256,
-                response_sha256=hashlib.sha256(rec.response_text.encode()).hexdigest() if rec.response_text else "",
-                policy_id=rec.policy.id, policy_version=rec.policy.version, token_jti=rec.token_jti,
-                error=rec.error)
-            telemetry.finish(rec, row, rec.app_slug or rec.app_name)
-            session.add(row)
-            await session.flush()   # the request row must exist before its findings and impact
-            if impact is not None:
-                session.add(to_row(rec.id, rec.ts, impact))
-            rows = [Finding(request_id=rec.id, ts=rec.ts, user_id=rec.user_id, app_id=rec.app_id,
-                            direction=f.direction, detector=f.detector, category=f.category,
-                            entity_type=f.entity_type, severity=f.severity, confidence=f.confidence,
-                            action=f.action, preview=f.preview[:80], fingerprint=f.fingerprint,
-                            is_new=f.is_new) for f in all_findings]
-            session.add_all(rows)
-            await session.flush()
-            await ledger.append(session, "request", row.id, ledger.request_payload(row), rec.ts)
-            if rows:
-                if self._rules is None:
-                    self._rules = list((await session.execute(
-                        select(AlertRule).order_by(AlertRule.position))).scalars())
-                created = await alert_engine.evaluate(session, row, rows, user_label=rec.user_label,
-                                                      app_name=rec.app_name, rules=self._rules)
-                new_alerts = [alert_engine.alert_public(a, rec.user_label, rec.app_name) for a in created]
-            if rec.user_id:
-                await session.execute(update(User).where(User.id == rec.user_id, User.last_seen < rec.ts)
-                                      .values(last_seen=rec.ts))
+        async with self._lock:
+            async with SessionLocal() as session:
+                async with session.begin():
+                    await self._mark_new(session, rec, all_findings)
+                    row = RequestLog(
+                        id=rec.id, ts=rec.ts, source=rec.source, external_id=rec.external_id, user_id=rec.user_id,
+                        app_id=rec.app_id, protocol=rec.protocol, provider=rec.provider, model=rec.model or "",
+                        host_app=rec.host_app, stream=rec.stream, mode=rec.policy.mode, action=rec.action,
+                        would_action=rec.would_action,
+                        severity=max((f.severity for f in all_findings), default=0),
+                        finding_count=len(all_findings),
+                        new_finding_count=sum(1 for f in all_findings if f.is_new),
+                        categories=",".join(sorted({f.category for f in all_findings}))[:255],
+                        input_tokens=input_tokens, output_tokens=output_tokens, usage_estimated=usage_estimated,
+                        cost_usd=estimate_cost(rec.model, input_tokens, output_tokens),
+                        latency_ms=round(rec.latency_ms, 1), overhead_ms=round(rec.overhead_ms, 2),
+                        upstream_ms=round(rec.upstream_ms, 1), upstream_status=rec.upstream_status,
+                        prompt_chars=prompt_chars, prompt_text=prompt_text, response_text=response_text,
+                        prompt_sha256=rec.forwarded_sha256,
+                        response_sha256=hashlib.sha256(rec.response_text.encode()).hexdigest() if rec.response_text else "",
+                        policy_id=rec.policy.id, policy_version=rec.policy.version, token_jti=rec.token_jti,
+                        error=rec.error)
+                    telemetry.finish(rec, row, rec.app_slug or rec.app_name)
+                    session.add(row)
+                    await session.flush()   # the request row must exist before its findings and impact
+                    if impact is not None:
+                        session.add(to_row(rec.id, rec.ts, impact))
+                    rows = [Finding(request_id=rec.id, ts=rec.ts, user_id=rec.user_id, app_id=rec.app_id,
+                                    direction=f.direction, detector=f.detector, category=f.category,
+                                    entity_type=f.entity_type, severity=f.severity, confidence=f.confidence,
+                                    action=f.action, preview=f.preview[:80], fingerprint=f.fingerprint,
+                                    is_new=f.is_new) for f in all_findings]
+                    session.add_all(rows)
+                    await session.flush()
+                    await ledger.append(session, "request", row.id, ledger.request_payload(row), rec.ts)
+                    if rows:
+                        if self._rules is None:
+                            self._rules = list((await session.execute(
+                                select(AlertRule).order_by(AlertRule.position))).scalars())
+                        created = await alert_engine.evaluate(session, row, rows, user_label=rec.user_label,
+                                                              app_name=rec.app_name, rules=self._rules)
+                        new_alerts = [alert_engine.alert_public(a, rec.user_label, rec.app_name) for a in created]
+                    if rec.user_id:
+                        await session.execute(update(User).where(User.id == rec.user_id, User.last_seen < rec.ts)
+                                              .values(last_seen=rec.ts))
         if notify and new_alerts:
             asyncio.create_task(notifications.dispatch(new_alerts))
         return rec.id
