@@ -474,7 +474,7 @@ async def test_method_page_lists_sources(admin):
 
 async def test_status_warns_when_country_is_not_set(admin):
     data = (await admin.get("/api/sustainability/status")).json()
-    assert data["country_configured"] is False
+    assert data["country_configured"] is False and data["country_needed"] is True   # default profile has local models
     assert any("country is not configured" in p for p in data["problems"])
 
 

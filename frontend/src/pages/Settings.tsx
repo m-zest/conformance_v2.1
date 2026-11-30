@@ -51,7 +51,7 @@ function SustainabilitySettings({ isAdmin }: { isAdmin: boolean }) {
       actions={isAdmin && <button className="btn sm" onClick={recompute} disabled={busy || !!s.profile_error}>{busy ? "Recalculating" : "Recalculate history"}</button>}>
       <div className="stack-sm">
         {s.profile_error && <Note tone="warn">The profile could not be loaded: {s.profile_error}</Note>}
-        {!s.profile_error && !s.country_configured && (
+        {!s.profile_error && s.country_needed && !s.country_configured && (
           <Note tone="warn">Data-centre country not configured. Set <span className="mono">installation.country</span> in the
             profile (an ISO code such as DEU); until then local and on-premises models use the EU-27 average, labelled.</Note>
         )}

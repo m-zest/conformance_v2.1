@@ -22,7 +22,7 @@ function SustainabilityCard({ range }: { range: string }) {
   const item = (label: string, value: string, strong = false) => (
     <div className="esg-item"><div className="esg-label">{label}</div><div className={`num ${strong ? "esg-strong" : ""}`}>{value}</div></div>
   );
-  const warn = data.status?.enabled && !data.status?.profile_error && !data.status?.country_configured;
+  const warn = data.status?.enabled && !data.status?.profile_error && data.status?.country_needed && !data.status?.country_configured;
   return (
     <Card title="Energy and emissions" sub={`Location-based CO₂e of the AI traffic through the gateway${warn ? ". Data-centre country not configured: local models use the EU-27 average" : ""}`} actions={link}>
       {t.requests === 0 ? <Empty title="No figures in this period" /> : (

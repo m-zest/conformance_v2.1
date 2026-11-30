@@ -28,7 +28,7 @@ export function SetupWarnings({ status }: { status: any }) {
   return (
     <>
       {!status.enabled && <Note tone="warn" icon={<TriangleAlert size={15} />}>Sustainability figures are switched off (SUSTAINABILITY_ENABLED=false).</Note>}
-      {status.enabled && !status.country_configured && (
+      {status.enabled && status.country_needed && !status.country_configured && (
         <Note tone="warn" icon={<MapPin size={15} />}>
           Data-centre country not configured. Local and on-premises models use the EU-27 average until
           <span className="mono"> installation.country </span>is set in the profile. <Link to="/settings">Settings</Link>

@@ -61,7 +61,10 @@ def _status() -> dict[str, Any]:
         return {"enabled": settings.sustainability_enabled, "profile_error": str(prof), "problems": []}
     return {
         "enabled": settings.sustainability_enabled, "profile": prof.path, "profile_error": None,
-        "country": prof.country, "country_configured": bool(prof.country), "problems": prof.problems,
+        "country": prof.country, "country_configured": bool(prof.country),
+        # The country only matters when the profile has local or on-premises deployments.
+        "country_needed": any(d.get("provider") == "local" for d in prof.deployments),
+        "problems": prof.problems,
         "hourly_grid": sustainability.hourly is not None, "power_sampler": sustainability.sampler is not None,
         "cpu_server_watts": prof.cpu_server_watts, "company_factors": sorted(prof.company_factors),
         "ecologits_version": ecologits_version(), "basis": BASIS,
