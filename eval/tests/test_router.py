@@ -101,3 +101,14 @@ def test_routing_outcome_uses_measured_pass_and_cost() -> None:
     perfect = study.routing(data, [e.label for e in data])
     assert perfect["pass_rate"] == 1.0
     assert perfect["cost_per_1000"] == pytest.approx(1000 * (0.1 + 0.5 + 3.0) * 2 / 6)
+
+
+def test_router_reports_are_not_taken_for_labelling_runs(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from conformance_eval.cli import labelling_runs
+
+    for name in ("20261129T205646Z-pilot", "20261130T210105Z-router-pilot", "latest-pilot", "20261201T000000Z-full"):
+        (tmp_path / name).mkdir()
+    config = SimpleNamespace(reports_dir=tmp_path)
+    assert [p.name for p in labelling_runs(config, "pilot")] == ["20261129T205646Z-pilot"]  # type: ignore[arg-type]

@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import re
 import shutil
 import sys
 import time
@@ -325,7 +326,7 @@ async def check_models(config: EvalConfig) -> int:
 async def inspect_run(config: EvalConfig, run: str, group: str | None, local: bool) -> None:
     if run in ("pilot", "quick"):
         config = config.for_pilot()
-    runs = sorted(p for p in config.reports_dir.glob(f"*-{run}") if p.is_dir() and not p.name.startswith("latest"))
+    runs = labelling_runs(config, run)
     if not runs:
         raise SystemExit(f"No {run} report yet. Run the {run} first.")
     sandbox = make_sandbox(config, local)
@@ -344,12 +345,18 @@ async def inspect_run(config: EvalConfig, run: str, group: str | None, local: bo
         shutil.copy2(path, latest / path.name)
 
 
+def labelling_runs(config: EvalConfig, run: str) -> list[Path]:
+    """Report folders of labelling runs (YYYYMMDDTHHMMSSZ-<run>), oldest first; router reports excluded."""
+    pattern = re.compile(rf"^\d{{8}}T\d{{6}}Z-{re.escape(run)}$")
+    return sorted(p for p in config.reports_dir.iterdir() if p.is_dir() and pattern.match(p.name))
+
+
 def router_study(config: EvalConfig, run: str) -> None:
     from .router import study
 
     if run in ("pilot", "quick"):
         config = config.for_pilot()
-    runs = sorted(p for p in config.reports_dir.glob(f"*-{run}") if p.is_dir() and not p.name.startswith("latest"))
+    runs = labelling_runs(config, run)
     if not runs:
         raise SystemExit(f"No {run} report yet. Run the {run} first.")
     out("Tasks:")
