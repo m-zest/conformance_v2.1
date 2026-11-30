@@ -411,3 +411,81 @@ async def test_measured_replaces_the_estimate(client, monkeypatch):
     row = await _impact(rid)
     assert row.method == "measured" and "Test GPU" in row.method_detail and row.energy_kwh_min > 0
     assert row.zone == "NLD" and row.gwp_kg_min == pytest.approx(row.energy_kwh_min * row.grid_gco2e_per_kwh / 1000)
+
+
+# ---- API ---------------------------------------------------------------------------------------------------
+
+async def _all_impacts():
+    from app.db import SessionLocal
+    from app.models import RequestImpact
+
+    async with SessionLocal() as session:
+        return (await session.execute(select(RequestImpact))).scalars().all()
+
+
+async def test_summary_totals_equal_the_stored_rows(admin):
+    await settle()
+    data = (await admin.get("/api/sustainability/summary", params={"range": "90d"})).json()
+    rows = await _all_impacts()
+    estimable = [r for r in rows if r.method != "not_estimable"]
+    assert data["totals"]["requests"] == len(rows)
+    assert data["totals"]["co2e_kg"]["max"] == pytest.approx(sum(r.gwp_kg_max for r in estimable))
+    assert data["totals"]["energy_kwh"]["min"] == pytest.approx(sum(r.energy_kwh_min for r in estimable))
+    assert sum(data["totals"]["methods"].values()) == len(rows)
+    assert data["coverage"]["requests_with_figures"] == len(estimable)
+    assert data["status"]["basis"].startswith("Location-based") and "not included" in data["status"]["basis"]
+    assert sum(g["requests"] for g in data["gaps"]) == data["totals"]["methods"]["not_estimable"]
+    assert sum(p["co2e_kg_max"] for p in data["series"]) == pytest.approx(data["totals"]["co2e_kg"]["max"])
+    assert all(f["source"] and f["year"] for z in data["zones"] for f in z["factors"] if f["basis"] == "yearly")
+
+
+@pytest.mark.parametrize("by", ["tool", "team", "model", "use_case"])
+async def test_breakdowns_add_up(admin, by):
+    total = (await admin.get("/api/sustainability/summary", params={"range": "90d"})).json()["totals"]
+    data = (await admin.get("/api/sustainability/breakdown", params={"by": by, "range": "90d"})).json()
+    assert sum(i["requests"] for i in data["items"]) == total["requests"]
+    assert sum(i["co2e_kg"]["max"] for i in data["items"]) == pytest.approx(total["co2e_kg"]["max"])
+    assert all(i["label"] for i in data["items"])
+
+
+async def test_export_is_traceable(admin):
+    csv_resp = await admin.get("/api/sustainability/export", params={"format": "csv", "range": "90d"})
+    assert csv_resp.status_code == 200 and "attachment" in csv_resp.headers["content-disposition"]
+    import csv as csv_mod
+    import io
+
+    rows = list(csv_mod.DictReader(io.StringIO(csv_resp.text)))
+    estimated = [r for r in rows if r["method"] == "estimated"]
+    assert estimated and all(r["ecologits_version"] and r["grid_source"] and r["grid_year"] and r["zone"]
+                             and r["co2e_basis"] == "location-based" for r in estimated)
+    sized = [r for r in rows if r["size_source"]]
+    assert all(r["size_source"].startswith("https://") for r in sized)
+    assert all(r["reason"] for r in rows if r["method"] == "not_estimable")
+    data = (await admin.get("/api/sustainability/export", params={"format": "json", "range": "90d"})).json()
+    assert len(data["requests"]) == len(rows) and data["basis"].startswith("Location-based")
+
+
+async def test_method_page_lists_sources(admin):
+    data = (await admin.get("/api/sustainability/method")).json()
+    assert data["grid_factors"]["source_url"].startswith("https://") and len(data["grid_factors"]["items"]) >= 33
+    assert all(m["source"].startswith("https://") for m in data["open_models"])
+    assert data["provider_defaults"]["openai"]["location"] == "USA" and data["deployments"]
+
+
+async def test_status_warns_when_country_is_not_set(admin):
+    data = (await admin.get("/api/sustainability/status")).json()
+    assert data["country_configured"] is False
+    assert any("country is not configured" in p for p in data["problems"])
+
+
+async def test_recompute_endpoint_is_admin_only_and_audited(admin):
+    resp = await admin.post("/api/sustainability/recompute")
+    assert resp.status_code == 200 and resp.json()["requests"] > 0
+    entries = (await admin.get("/api/audit/admin-log")).json()
+    assert any(e["action"] == "sustainability.recompute" and e["actor"] == "admin@meridian.example" for e in entries)
+
+
+async def test_activity_detail_includes_the_impact(admin):
+    rid = await _last_request_id("gpt-4o")
+    detail = (await admin.get(f"/api/activity/{rid}")).json()
+    assert detail["impact"]["method"] == "estimated" and detail["impact"]["co2e_basis"] == "location-based"

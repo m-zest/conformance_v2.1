@@ -14,6 +14,7 @@ from ..detection.model import CATEGORIES, SEVERITY, SEVERITY_NAMES, entity_label
 from ..models import Admin, Alert, AlertEvent, Application, Connector, Finding, LedgerEntry, RequestLog, User
 from ..security import analyst_or_admin, any_role, audit
 from ..telemetry import telemetry
+from .sustainability import impact_for_request
 from .common import (RISK_WEIGHTS, alert_row, app_brief, finding_row, iso, name_maps, request_row, risk_score,
                      user_brief, window)
 
@@ -236,6 +237,7 @@ async def activity_detail(request_id: str, _: Admin = Depends(any_role),
         "ledger": {"seq": entry.seq, "entry_hash": entry.entry_hash, "prev_hash": entry.prev_hash,
                    "signed": bool(entry.signature)} if entry else None,
         "alerts": [alert_row(a, users, apps) for a in related],
+        "impact": await impact_for_request(session, r.id),
     }
 
 
