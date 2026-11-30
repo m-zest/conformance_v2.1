@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  Built by team <strong>ParityAI</strong> for the <strong>OTP Hackathon</strong> (Topic 1: Conformance Router).
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="docs/LIVE.md">Live installation</a> ·
