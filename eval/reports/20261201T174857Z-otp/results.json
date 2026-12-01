@@ -1,0 +1,636 @@
+{
+ "generated_at": "20261201T174857Z",
+ "data": "tasks.csv",
+ "router": "reports/latest-router-scope/router.json",
+ "tau": 0.7,
+ "n": 46,
+ "labels": {
+  "medium": 28,
+  "light": 18
+ },
+ "most_likely_class": {
+  "n": 46,
+  "accuracy": 0.41304347826086957,
+  "accuracy_ci": [
+   0.2826086956521739,
+   0.5652173913043478
+  ],
+  "macro_f1": 0.23189964157706092,
+  "macro_f1_ci": [
+   0.1619047619047619,
+   0.4559139784946237
+  ],
+  "per_class": {
+   "light": {
+    "support": 18,
+    "predicted": 42,
+    "precision": 0.40476190476190477,
+    "recall": 0.9444444444444444
+   },
+   "medium": {
+    "support": 28,
+    "predicted": 3,
+    "precision": 0.6666666666666666,
+    "recall": 0.07142857142857142
+   },
+   "heavy": {
+    "support": 0,
+    "predicted": 1,
+    "precision": 0.0,
+    "recall": null
+   }
+  },
+  "confusion": [
+   [
+    17,
+    1,
+    0
+   ],
+   [
+    25,
+    2,
+    1
+   ],
+   [
+    0,
+    0,
+    0
+   ]
+  ]
+ },
+ "with_tau": {
+  "n": 46,
+  "accuracy": 0.6521739130434783,
+  "accuracy_ci": [
+   0.5217391304347826,
+   0.782608695652174
+  ],
+  "macro_f1": 0.3523809523809524,
+  "macro_f1_ci": [
+   0.2577777777777778,
+   0.6606304493628437
+  ],
+  "per_class": {
+   "light": {
+    "support": 18,
+    "predicted": 3,
+    "precision": 1.0,
+    "recall": 0.16666666666666666
+   },
+   "medium": {
+    "support": 28,
+    "predicted": 42,
+    "precision": 0.6428571428571429,
+    "recall": 0.9642857142857143
+   },
+   "heavy": {
+    "support": 0,
+    "predicted": 1,
+    "precision": 0.0,
+    "recall": null
+   }
+  },
+  "confusion": [
+   [
+    3,
+    15,
+    0
+   ],
+   [
+    0,
+    27,
+    1
+   ],
+   [
+    0,
+    0,
+    0
+   ]
+  ]
+ },
+ "macro_auc": 0.7301587301587301,
+ "by_level": {
+  "light": {
+   "n": 18,
+   "routed": {
+    "medium": 15,
+    "light": 3
+   }
+  },
+  "medium": {
+   "n": 28,
+   "routed": {
+    "medium": 27,
+    "heavy": 1
+   }
+  },
+  "heavy": {
+   "n": 0,
+   "routed": {}
+  }
+ },
+ "scenarios": {
+  "with local models": {
+   "routes": {
+    "light": "otp-local-180b",
+    "medium": "otp-local-180b",
+    "heavy": "otp-local-320b"
+   },
+   "currency": "EUR",
+   "prices": {
+    "otp-local-320b": {
+     "input_per_mtok": 0.3,
+     "output_per_mtok": 1.0,
+     "price_source": "ASSUMPTION: priced as Llama 4 Maverick on Azure AI Foundry, Data Zone EU list price"
+    },
+    "otp-local-180b": {
+     "input_per_mtok": 0.2,
+     "output_per_mtok": 0.6,
+     "price_source": "ASSUMPTION: priced as gpt-oss-120b on Azure AI Foundry, Data Zone EU list price"
+    }
+   }
+  },
+  "cloud-only": {
+   "routes": {
+    "light": "otp-gpt-5.6-luna",
+    "medium": "otp-gpt-6.1",
+    "heavy": "otp-gpt-6.1"
+   },
+   "currency": "EUR",
+   "prices": {
+    "otp-gpt-5.6-luna": {
+     "input_per_mtok": 0.1975,
+     "output_per_mtok": 1.185,
+     "price_source": "Azure AI Foundry list price, Data Zone EU (5.6 luna ShortCo Inp|Opt Std DZ, effective 2026-08-01)"
+    },
+    "otp-gpt-6.1": {
+     "input_per_mtok": 2.1545,
+     "output_per_mtok": 10.7725,
+     "price_source": "Azure AI Foundry list price, Data Zone EU (6.1-sol ShortCo Inp|Opt Std DZ, effective 2026-10-01)"
+    }
+   }
+  }
+ },
+ "per_task": [
+  {
+   "id": "annuity-schedule@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4944,
+    0.3515,
+    0.1541
+   ]
+  },
+  {
+   "id": "async-batch@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4952,
+    0.3518,
+    0.1529
+   ]
+  },
+  {
+   "id": "audit-chain@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5738,
+    0.3068,
+    0.1193
+   ]
+  },
+  {
+   "id": "bic-validate@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5641,
+    0.2916,
+    0.1443
+   ]
+  },
+  {
+   "id": "business-days@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5773,
+    0.3392,
+    0.0835
+   ]
+  },
+  {
+   "id": "day-count-interest@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4624,
+    0.399,
+    0.1385
+   ]
+  },
+  {
+   "id": "deadlock-transfers@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5171,
+    0.3382,
+    0.1447
+   ]
+  },
+  {
+   "id": "fee-rules@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4958,
+    0.3688,
+    0.1355
+   ]
+  },
+  {
+   "id": "fix-float-money@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4399,
+    0.4277,
+    0.1324
+   ]
+  },
+  {
+   "id": "fix-none-balance@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.4507,
+    0.4649,
+    0.0844
+   ]
+  },
+  {
+   "id": "fix-pagination@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5376,
+    0.3478,
+    0.1146
+   ]
+  },
+  {
+   "id": "fx-arbitrage@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4541,
+    0.3802,
+    0.1657
+   ]
+  },
+  {
+   "id": "hu-account-format@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.6522,
+    0.2459,
+    0.102
+   ]
+  },
+  {
+   "id": "hu-iban-build@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5781,
+    0.3118,
+    0.1101
+   ]
+  },
+  {
+   "id": "hu-iban-validate@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5341,
+    0.2984,
+    0.1674
+   ]
+  },
+  {
+   "id": "hu-phone-normalize@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5842,
+    0.3084,
+    0.1074
+   ]
+  },
+  {
+   "id": "huf-cash-rounding@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5795,
+    0.294,
+    0.1265
+   ]
+  },
+  {
+   "id": "idempotent-payments@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4338,
+    0.4046,
+    0.1616
+   ]
+  },
+  {
+   "id": "lru-ttl-cache@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4813,
+    0.3831,
+    0.1356
+   ]
+  },
+  {
+   "id": "luhn-check@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.694,
+    0.1944,
+    0.1116
+   ]
+  },
+  {
+   "id": "mask-card@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.6121,
+    0.2731,
+    0.1148
+   ]
+  },
+  {
+   "id": "mask-pii-logs@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5645,
+    0.2819,
+    0.1536
+   ]
+  },
+  {
+   "id": "max-hold@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5625,
+    0.291,
+    0.1465
+   ]
+  },
+  {
+   "id": "netting@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5981,
+    0.2527,
+    0.1493
+   ]
+  },
+  {
+   "id": "parse-huf-amount@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5117,
+    0.3586,
+    0.1297
+   ]
+  },
+  {
+   "id": "password-hash@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5818,
+    0.2326,
+    0.1856
+   ]
+  },
+  {
+   "id": "path-traversal@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.497,
+    0.372,
+    0.131
+   ]
+  },
+  {
+   "id": "payment-validate@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.3495,
+    0.5295,
+    0.121
+   ]
+  },
+  {
+   "id": "reconcile@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5565,
+    0.2613,
+    0.1822
+   ]
+  },
+  {
+   "id": "refactor-fee-rules@en",
+   "label": "medium",
+   "routed": "heavy",
+   "p": [
+    0.3781,
+    0.2035,
+    0.4184
+   ]
+  },
+  {
+   "id": "retry-backoff@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.432,
+    0.4593,
+    0.1087
+   ]
+  },
+  {
+   "id": "safe-settings-load@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.4779,
+    0.3725,
+    0.1496
+   ]
+  },
+  {
+   "id": "secure-token@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5002,
+    0.3307,
+    0.1691
+   ]
+  },
+  {
+   "id": "sql-currency-migration@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5121,
+    0.3375,
+    0.1504
+   ]
+  },
+  {
+   "id": "sql-dormant-accounts@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5978,
+    0.2569,
+    0.1453
+   ]
+  },
+  {
+   "id": "sql-duplicate-payments@en",
+   "label": "light",
+   "routed": "light",
+   "p": [
+    0.7412,
+    0.0993,
+    0.1595
+   ]
+  },
+  {
+   "id": "sql-injection-fix@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5976,
+    0.2549,
+    0.1475
+   ]
+  },
+  {
+   "id": "sql-monthly-totals@en",
+   "label": "light",
+   "routed": "light",
+   "p": [
+    0.7536,
+    0.0937,
+    0.1527
+   ]
+  },
+  {
+   "id": "sql-running-balance@en",
+   "label": "light",
+   "routed": "light",
+   "p": [
+    0.7277,
+    0.1062,
+    0.1661
+   ]
+  },
+  {
+   "id": "sql-top-spenders@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.6798,
+    0.1462,
+    0.174
+   ]
+  },
+  {
+   "id": "statement-csv@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.54,
+    0.3276,
+    0.1324
+   ]
+  },
+  {
+   "id": "taj-validate@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5834,
+    0.2851,
+    0.1315
+   ]
+  },
+  {
+   "id": "tax-id-validate@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5476,
+    0.3001,
+    0.1523
+   ]
+  },
+  {
+   "id": "token-bucket@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5358,
+    0.3353,
+    0.1289
+   ]
+  },
+  {
+   "id": "transfer-race@en",
+   "label": "light",
+   "routed": "medium",
+   "p": [
+    0.5169,
+    0.3372,
+    0.1459
+   ]
+  },
+  {
+   "id": "velocity-check@en",
+   "label": "medium",
+   "routed": "medium",
+   "p": [
+    0.5677,
+    0.2909,
+    0.1414
+   ]
+  }
+ ]
+}

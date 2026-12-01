@@ -12,6 +12,7 @@ Source: Azure Retail Prices API (prices.azure.com), service "Foundry Models", St
 | gpt-5.6-terra | 1.9750 | 11.8497 | 5.6 terra ShortCo Inp|Opt Std DZ | 2026-08-01 |
 | gpt-5.6-sol | 3.9499 | 19.7495 | 5.6 sol ShortCo Inp|Opt Std DZ | 2026-09-01 |
 | gpt-6.1-sol | 2.1545 | 10.7725 | 6.1-sol ShortCo Inp|Opt Std DZ | 2026-10-01 |
+| local-180b | 0.2000 | 0.6000 | ASSUMPTION: as gpt-oss-120B Inp|Outp DZone | 2026-01-01 |
 
 ## Assumptions
 
@@ -30,6 +31,7 @@ Source: Azure Retail Prices API (prices.azure.com), service "Foundry Models", St
 | gpt-5.6-terra | 0.01738 |
 | gpt-5.6-sol | 0.03160 |
 | gpt-6.1-sol | 0.01724 |
+| local-180b | 0.00128 |
 
 ## Baseline: always gpt-6.1-sol
 
@@ -70,3 +72,12 @@ gpt-5.6-luna costs 6% of gpt-5.6-sol per request.
 | chat assistant | 20 | 86,869 | 39,055 | 50,771 | 58,582 |
 | mixed | 100 | 434,347 | 195,275 | 253,857 | 292,912 |
 | agentic | 300 | 1,303,042 | 585,824 | 761,572 | 878,737 |
+
+## Scenarios: cloud-only and with local models (baseline gpt-6.1-sol, typical tokens)
+
+Which model takes the requests the cheapest class handles. Local model prices are an assumption (see business-case.yaml).
+
+| Scenario | Model for that share | Cost per request vs baseline | Saved at 50% | Saved at 65% | Saved at 75% | EUR/year saved at 50%, 1,000 developers, 20 a day | EUR/year saved at 65%, 1,000 developers, 20 a day | EUR/year saved at 75%, 1,000 developers, 20 a day |
+|---|---|---|---|---|---|---|---|---|
+| cloud-only | gpt-5.6-luna | 10% | 45% | 58% | 67% | 39,055 | 50,771 | 58,582 |
+| with local models | local-180b | 7% | 46% | 60% | 69% | 40,209 | 52,272 | 60,314 |

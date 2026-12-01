@@ -105,6 +105,33 @@ def main() -> None:
         always = 1000 * per_day * c["working_days_per_month"] * 12 * base_cost
         cells = " | ".join(f"{always * saved_share(prices, cheapest, base, s, tokens):,.0f}" for s in shares)
         lines.append(f"| {label} | {per_day} | {always:,.0f} | {cells} |")
+    scenarios = c.get("scenarios") or {}
+    if scenarios:
+        lines += [
+            "",
+            f"## Scenarios: cloud-only and with local models (baseline {base}, typical tokens)",
+            "",
+            "Which model takes the requests the cheapest class handles. Local model prices are an assumption "
+            "(see business-case.yaml).",
+            "",
+            "| Scenario | Model for that share | Cost per request vs baseline | "
+            + " | ".join(f"Saved at {s:.0%}" for s in shares)
+            + " | "
+            + " | ".join(f"EUR/year saved at {s:.0%}, 1,000 developers, 20 a day" for s in shares)
+            + " |",
+            "|---|---|---|" + "---|" * (2 * len(shares)),
+        ]
+        always = 1000 * c["requests_per_developer_per_day"] * c["working_days_per_month"] * 12 * base_cost
+        for name, model in scenarios.items():
+            ratio = cost_per_request(prices[model], tokens) / base_cost
+            saved = [saved_share(prices, model, base, s, tokens) for s in shares]
+            lines.append(
+                f"| {name} | {model} | {ratio:.0%} | "
+                + " | ".join(f"{x:.0%}" for x in saved)
+                + " | "
+                + " | ".join(f"{always * x:,.0f}" for x in saved)
+                + " |"
+            )
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {OUT}")
 

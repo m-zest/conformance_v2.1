@@ -134,7 +134,7 @@ def tasks(m: Mapping) -> list[OtpTask]:
 @dataclass(frozen=True)
 class RegistryRoutes:
     """Which model each class goes to, read from a registry file (deploy/registry/). The same rule as
-    the gateway's registry: the cheapest available model whose `serves` class is at least the class,
+    the gateway's registry: the cheapest available model allowed for the class by `serves`,
     priced at the file's reference tokens."""
 
     routes: dict[str, str]
@@ -191,7 +191,7 @@ def run(
     root: Path,
     router_path: Path,
     out_root: Path,
-    registry: Any | None = None,
+    registries: dict[str, RegistryRoutes] | None = None,
     tau: float | None = None,
     seed: int = 7,
 ) -> Path:
@@ -221,8 +221,14 @@ def run(
             }
             for level in CLASSES
         },
-        "routes": registry.public()["routes"] if registry is not None else None,
-        "currency": getattr(registry, "currency", None),
+        "scenarios": {
+            name: {
+                "routes": r.routes,
+                "currency": r.currency,
+                "prices": {a: r.prices[a] for a in set(r.routes.values())},
+            }
+            for name, r in (registries or {}).items()
+        },
         "per_task": [
             {"id": t.id, "label": t.label, "routed": d, "p": [round(x, 4) for x in p]}
             for t, d, p in zip(items, decided, probs, strict=True)
@@ -279,11 +285,22 @@ def markdown(r: dict[str, Any]) -> str:
     for k in CLASSES:
         b = r["by_level"][k]
         lines.append(f"| {k} | {b['n']} | " + " | ".join(str(b["routed"].get(c, 0)) for c in CLASSES) + " |")
-    if r["routes"]:
+    if r["scenarios"]:
         lines += [
             "",
-            f"Models from the registry ({r['currency']}): "
-            + ", ".join(f"{k} to `{v}`" for k, v in r["routes"].items())
-            + ".",
+            "## Which model takes each class",
+            "",
+            "From the model registry (`serves` decides which model may take which class; OTP sets it). Prices are "
+            "public Azure AI Foundry list prices per 1M tokens; reasoning tokens are billed as output.",
+            "",
+            "| Scenario | Class | Model | Input price | Output price | Price source |",
+            "|---|---|---|---|---|---|",
         ]
+        for name, sc in r["scenarios"].items():
+            for cls, alias in sc["routes"].items():
+                pr = sc["prices"][alias]
+                lines.append(
+                    f"| {name} | {cls} | `{alias}` | {pr['input_per_mtok']} {sc['currency']} | "
+                    f"{pr['output_per_mtok']} {sc['currency']} | {str(pr['price_source']).replace('|', '/')} |"
+                )
     return "\n".join([*lines, ""])

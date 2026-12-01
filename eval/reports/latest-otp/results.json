@@ -1,5 +1,5 @@
 {
- "generated_at": "20261201T165227Z",
+ "generated_at": "20261201T174857Z",
  "data": "tasks.csv",
  "router": "reports/latest-router-scope/router.json",
  "tau": 0.7,
@@ -10,46 +10,46 @@
  },
  "most_likely_class": {
   "n": 46,
-  "accuracy": 0.7608695652173914,
+  "accuracy": 0.41304347826086957,
   "accuracy_ci": [
-   0.6304347826086957,
-   0.8695652173913043
+   0.2826086956521739,
+   0.5652173913043478
   ],
-  "macro_f1": 0.7230432402846196,
+  "macro_f1": 0.23189964157706092,
   "macro_f1_ci": [
-   0.5688536409516942,
-   0.85625
+   0.1619047619047619,
+   0.4559139784946237
   ],
   "per_class": {
    "light": {
     "support": 18,
-    "predicted": 11,
-    "precision": 0.8181818181818182,
-    "recall": 0.5
+    "predicted": 42,
+    "precision": 0.40476190476190477,
+    "recall": 0.9444444444444444
    },
    "medium": {
     "support": 28,
-    "predicted": 35,
-    "precision": 0.7428571428571429,
-    "recall": 0.9285714285714286
+    "predicted": 3,
+    "precision": 0.6666666666666666,
+    "recall": 0.07142857142857142
    },
    "heavy": {
     "support": 0,
-    "predicted": 0,
-    "precision": null,
+    "predicted": 1,
+    "precision": 0.0,
     "recall": null
    }
   },
   "confusion": [
    [
-    9,
-    9,
+    17,
+    1,
     0
    ],
    [
+    25,
     2,
-    26,
-    0
+    1
    ],
    [
     0,
@@ -60,46 +60,46 @@
  },
  "with_tau": {
   "n": 46,
-  "accuracy": 0.7608695652173914,
+  "accuracy": 0.6521739130434783,
   "accuracy_ci": [
-   0.6304347826086957,
-   0.8913043478260869
+   0.5217391304347826,
+   0.782608695652174
   ],
-  "macro_f1": 0.697910447761194,
+  "macro_f1": 0.3523809523809524,
   "macro_f1_ci": [
-   0.5372233400402414,
-   0.8457411133467472
+   0.2577777777777778,
+   0.6606304493628437
   ],
   "per_class": {
    "light": {
     "support": 18,
-    "predicted": 7,
+    "predicted": 3,
     "precision": 1.0,
-    "recall": 0.3888888888888889
+    "recall": 0.16666666666666666
    },
    "medium": {
     "support": 28,
-    "predicted": 39,
-    "precision": 0.717948717948718,
-    "recall": 1.0
+    "predicted": 42,
+    "precision": 0.6428571428571429,
+    "recall": 0.9642857142857143
    },
    "heavy": {
     "support": 0,
-    "predicted": 0,
-    "precision": null,
+    "predicted": 1,
+    "precision": 0.0,
     "recall": null
    }
   },
   "confusion": [
    [
-    7,
-    11,
+    3,
+    15,
     0
    ],
    [
     0,
-    28,
-    0
+    27,
+    1
    ],
    [
     0,
@@ -108,19 +108,20 @@
    ]
   ]
  },
- "macro_auc": 0.8214285714285714,
+ "macro_auc": 0.7301587301587301,
  "by_level": {
   "light": {
    "n": 18,
    "routed": {
-    "medium": 11,
-    "light": 7
+    "medium": 15,
+    "light": 3
    }
   },
   "medium": {
    "n": 28,
    "routed": {
-    "medium": 28
+    "medium": 27,
+    "heavy": 1
    }
   },
   "heavy": {
@@ -128,21 +129,57 @@
    "routed": {}
   }
  },
- "routes": {
-  "light": "otp-local-180b",
-  "medium": "otp-local-180b",
-  "heavy": "otp-local-320b"
+ "scenarios": {
+  "with local models": {
+   "routes": {
+    "light": "otp-local-180b",
+    "medium": "otp-local-180b",
+    "heavy": "otp-local-320b"
+   },
+   "currency": "EUR",
+   "prices": {
+    "otp-local-320b": {
+     "input_per_mtok": 0.3,
+     "output_per_mtok": 1.0,
+     "price_source": "ASSUMPTION: priced as Llama 4 Maverick on Azure AI Foundry, Data Zone EU list price"
+    },
+    "otp-local-180b": {
+     "input_per_mtok": 0.2,
+     "output_per_mtok": 0.6,
+     "price_source": "ASSUMPTION: priced as gpt-oss-120b on Azure AI Foundry, Data Zone EU list price"
+    }
+   }
+  },
+  "cloud-only": {
+   "routes": {
+    "light": "otp-gpt-5.6-luna",
+    "medium": "otp-gpt-6.1",
+    "heavy": "otp-gpt-6.1"
+   },
+   "currency": "EUR",
+   "prices": {
+    "otp-gpt-5.6-luna": {
+     "input_per_mtok": 0.1975,
+     "output_per_mtok": 1.185,
+     "price_source": "Azure AI Foundry list price, Data Zone EU (5.6 luna ShortCo Inp|Opt Std DZ, effective 2026-08-01)"
+    },
+    "otp-gpt-6.1": {
+     "input_per_mtok": 2.1545,
+     "output_per_mtok": 10.7725,
+     "price_source": "Azure AI Foundry list price, Data Zone EU (6.1-sol ShortCo Inp|Opt Std DZ, effective 2026-10-01)"
+    }
+   }
+  }
  },
- "currency": "EUR",
  "per_task": [
   {
    "id": "annuity-schedule@en",
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.065,
-    0.935,
-    0.0
+    0.4944,
+    0.3515,
+    0.1541
    ]
   },
   {
@@ -150,9 +187,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.1237,
-    0.8763,
-    0.0
+    0.4952,
+    0.3518,
+    0.1529
    ]
   },
   {
@@ -160,9 +197,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0504,
-    0.9496,
-    0.0
+    0.5738,
+    0.3068,
+    0.1193
    ]
   },
   {
@@ -170,9 +207,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.4984,
-    0.5016,
-    0.0
+    0.5641,
+    0.2916,
+    0.1443
    ]
   },
   {
@@ -180,9 +217,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0738,
-    0.9262,
-    0.0
+    0.5773,
+    0.3392,
+    0.0835
    ]
   },
   {
@@ -190,9 +227,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.091,
-    0.909,
-    0.0
+    0.4624,
+    0.399,
+    0.1385
    ]
   },
   {
@@ -200,9 +237,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.0191,
-    0.9809,
-    0.0
+    0.5171,
+    0.3382,
+    0.1447
    ]
   },
   {
@@ -210,9 +247,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.1125,
-    0.8875,
-    0.0
+    0.4958,
+    0.3688,
+    0.1355
    ]
   },
   {
@@ -220,29 +257,29 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.6783,
-    0.3217,
-    0.0
+    0.4399,
+    0.4277,
+    0.1324
    ]
   },
   {
    "id": "fix-none-balance@en",
    "label": "light",
-   "routed": "light",
+   "routed": "medium",
    "p": [
-    0.7162,
-    0.2838,
-    0.0
+    0.4507,
+    0.4649,
+    0.0844
    ]
   },
   {
    "id": "fix-pagination@en",
    "label": "light",
-   "routed": "light",
+   "routed": "medium",
    "p": [
-    0.9065,
-    0.0935,
-    0.0
+    0.5376,
+    0.3478,
+    0.1146
    ]
   },
   {
@@ -250,9 +287,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.199,
-    0.801,
-    0.0
+    0.4541,
+    0.3802,
+    0.1657
    ]
   },
   {
@@ -260,9 +297,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.257,
-    0.743,
-    0.0
+    0.6522,
+    0.2459,
+    0.102
    ]
   },
   {
@@ -270,9 +307,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0937,
-    0.9063,
-    0.0
+    0.5781,
+    0.3118,
+    0.1101
    ]
   },
   {
@@ -280,9 +317,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0725,
-    0.9275,
-    0.0
+    0.5341,
+    0.2984,
+    0.1674
    ]
   },
   {
@@ -290,9 +327,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.1513,
-    0.8487,
-    0.0
+    0.5842,
+    0.3084,
+    0.1074
    ]
   },
   {
@@ -300,9 +337,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.2447,
-    0.7553,
-    0.0
+    0.5795,
+    0.294,
+    0.1265
    ]
   },
   {
@@ -310,9 +347,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0699,
-    0.9301,
-    0.0
+    0.4338,
+    0.4046,
+    0.1616
    ]
   },
   {
@@ -320,9 +357,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0834,
-    0.9166,
-    0.0
+    0.4813,
+    0.3831,
+    0.1356
    ]
   },
   {
@@ -330,9 +367,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.5122,
-    0.4878,
-    0.0
+    0.694,
+    0.1944,
+    0.1116
    ]
   },
   {
@@ -340,9 +377,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.2344,
-    0.7656,
-    0.0
+    0.6121,
+    0.2731,
+    0.1148
    ]
   },
   {
@@ -350,9 +387,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.1285,
-    0.8715,
-    0.0
+    0.5645,
+    0.2819,
+    0.1536
    ]
   },
   {
@@ -360,9 +397,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.1396,
-    0.8604,
-    0.0
+    0.5625,
+    0.291,
+    0.1465
    ]
   },
   {
@@ -370,9 +407,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.1624,
-    0.8376,
-    0.0
+    0.5981,
+    0.2527,
+    0.1493
    ]
   },
   {
@@ -380,9 +417,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.2038,
-    0.7962,
-    0.0
+    0.5117,
+    0.3586,
+    0.1297
    ]
   },
   {
@@ -390,19 +427,19 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.197,
-    0.803,
-    0.0
+    0.5818,
+    0.2326,
+    0.1856
    ]
   },
   {
    "id": "path-traversal@en",
    "label": "light",
-   "routed": "light",
+   "routed": "medium",
    "p": [
-    0.735,
-    0.265,
-    0.0
+    0.497,
+    0.372,
+    0.131
    ]
   },
   {
@@ -410,9 +447,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0422,
-    0.9578,
-    0.0
+    0.3495,
+    0.5295,
+    0.121
    ]
   },
   {
@@ -420,19 +457,19 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.1738,
-    0.8262,
-    0.0
+    0.5565,
+    0.2613,
+    0.1822
    ]
   },
   {
    "id": "refactor-fee-rules@en",
    "label": "medium",
-   "routed": "medium",
+   "routed": "heavy",
    "p": [
-    0.0099,
-    0.9901,
-    0.0
+    0.3781,
+    0.2035,
+    0.4184
    ]
   },
   {
@@ -440,9 +477,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0756,
-    0.9244,
-    0.0
+    0.432,
+    0.4593,
+    0.1087
    ]
   },
   {
@@ -450,9 +487,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.4067,
-    0.5933,
-    0.0
+    0.4779,
+    0.3725,
+    0.1496
    ]
   },
   {
@@ -460,9 +497,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0413,
-    0.9587,
-    0.0
+    0.5002,
+    0.3307,
+    0.1691
    ]
   },
   {
@@ -470,19 +507,19 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.1064,
-    0.8936,
-    0.0
+    0.5121,
+    0.3375,
+    0.1504
    ]
   },
   {
    "id": "sql-dormant-accounts@en",
    "label": "light",
-   "routed": "light",
+   "routed": "medium",
    "p": [
-    0.7041,
-    0.2959,
-    0.0
+    0.5978,
+    0.2569,
+    0.1453
    ]
   },
   {
@@ -490,19 +527,19 @@
    "label": "light",
    "routed": "light",
    "p": [
-    0.7482,
-    0.2518,
-    0.0
+    0.7412,
+    0.0993,
+    0.1595
    ]
   },
   {
    "id": "sql-injection-fix@en",
    "label": "light",
-   "routed": "light",
+   "routed": "medium",
    "p": [
-    0.9858,
-    0.0142,
-    0.0
+    0.5976,
+    0.2549,
+    0.1475
    ]
   },
   {
@@ -510,19 +547,19 @@
    "label": "light",
    "routed": "light",
    "p": [
-    0.8042,
-    0.1958,
-    0.0
+    0.7536,
+    0.0937,
+    0.1527
    ]
   },
   {
    "id": "sql-running-balance@en",
    "label": "light",
-   "routed": "medium",
+   "routed": "light",
    "p": [
-    0.684,
-    0.316,
-    0.0
+    0.7277,
+    0.1062,
+    0.1661
    ]
   },
   {
@@ -530,9 +567,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.6292,
-    0.3708,
-    0.0
+    0.6798,
+    0.1462,
+    0.174
    ]
   },
   {
@@ -540,9 +577,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0074,
-    0.9926,
-    0.0
+    0.54,
+    0.3276,
+    0.1324
    ]
   },
   {
@@ -550,9 +587,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.1891,
-    0.8109,
-    0.0
+    0.5834,
+    0.2851,
+    0.1315
    ]
   },
   {
@@ -560,9 +597,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.0069,
-    0.9931,
-    0.0
+    0.5476,
+    0.3001,
+    0.1523
    ]
   },
   {
@@ -570,9 +607,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.1025,
-    0.8975,
-    0.0
+    0.5358,
+    0.3353,
+    0.1289
    ]
   },
   {
@@ -580,9 +617,9 @@
    "label": "light",
    "routed": "medium",
    "p": [
-    0.0195,
-    0.9805,
-    0.0
+    0.5169,
+    0.3372,
+    0.1459
    ]
   },
   {
@@ -590,9 +627,9 @@
    "label": "medium",
    "routed": "medium",
    "p": [
-    0.1648,
-    0.8352,
-    0.0
+    0.5677,
+    0.2909,
+    0.1414
    ]
   }
  ]

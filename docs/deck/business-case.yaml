@@ -13,9 +13,20 @@ prices:
     gpt-5.6-terra: {input: 1.9750, output: 11.8497, meter: "5.6 terra ShortCo Inp|Opt Std DZ", effective: 2026-08-01}
     gpt-5.6-sol:   {input: 3.9499, output: 19.7495, meter: "5.6 sol ShortCo Inp|Opt Std DZ",   effective: 2026-09-01}
     gpt-6.1-sol:   {input: 2.1545, output: 10.7725, meter: "6.1-sol ShortCo Inp|Opt Std DZ",   effective: 2026-10-01}
+    local-180b:    {input: 0.20,   output: 0.60,    meter: "ASSUMPTION: as gpt-oss-120B Inp|Outp DZone", effective: 2026-01-01}
 
 # The cheapest OTP model (Azure, list price) that would take the requests it can handle.
 cheapest: gpt-5.6-luna
+
+# Scenarios compared at the end: which model takes the requests the cheapest class handles.
+#   cloud-only: Azure AI Foundry GPT models only (the main tables above).
+#   with local models: OTP's local 180B, which the OTP registry picks for light work at these prices.
+#     ASSUMPTION: local models are priced as the Azure AI Foundry model with the closest parameter
+#     count (180B as gpt-oss-120b, Data Zone EU list price, effective 2026-01-01). OTP's real cost of
+#     running its own models is not known.
+scenarios:
+  cloud-only: gpt-5.6-luna
+  with local models: local-180b
 
 # Baselines: every request to the strongest model. Two candidates for "strongest", both shown.
 # Requests the cheapest model cannot handle stay on the baseline model.

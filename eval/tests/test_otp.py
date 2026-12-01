@@ -51,8 +51,8 @@ def test_run_scores_routing_per_level(tmp_path: Path) -> None:
     rpath = tmp_path / "router.json"
     router.save(rpath)
     routes = otp.registry_routes(ROOT.parent / "deploy" / "registry" / "registry.otp.yaml")
-    out = otp.run(mapping, tmp_path, rpath, tmp_path / "reports", routes)
+    out = otp.run(mapping, tmp_path, rpath, tmp_path / "reports", {"with local models": routes})
     result = json.loads((out / "results.json").read_text())
     assert result["n"] == 20 and set(result["by_level"]) == {"light", "medium", "heavy"}
-    assert result["currency"] == "EUR" and set(result["routes"]) == {"light", "medium", "heavy"}
+    assert set(result["scenarios"]["with local models"]["routes"]) == {"light", "medium", "heavy"}
     assert (tmp_path / "reports" / "latest-otp" / "report.md").exists()

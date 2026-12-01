@@ -413,9 +413,11 @@ def judge_command(config: EvalConfig, group: str | None, yes: bool, direct: bool
 
 
 def otp_command(
-    config: EvalConfig, mapping: Path, router: Path | None, registry: Path | None, tau: float | None
+    config: EvalConfig, mapping: Path, router: Path | None, registries: list[Path] | None, tau: float | None
 ) -> None:
-    """Route OTP's tasks and score routing against OTP's light/medium/heavy labels. No model call."""
+    """Route OTP's tasks and score routing against OTP's light/medium/heavy labels. No model call.
+    Reports which model takes each class in every registry scenario (default: with local models and
+    cloud-only)."""
     import os
 
     from . import otp
@@ -425,13 +427,19 @@ def otp_command(
     router = router or config.reports_dir / "latest-router-scope" / "router.json"
     if not router.exists():
         raise SystemExit(f"No trained router at {router}. Run make eval-router first.")
-    registry_file = registry or Path(os.getenv("EVAL_REGISTRY_FILE", "/etc/conformance/registry/registry.otp.yaml"))
-    if not registry_file.exists():
-        fallback = root.parent / "deploy" / "registry" / "registry.otp.yaml"
-        registry_file = fallback if fallback.exists() else registry_file
-    routes = otp.registry_routes(registry_file) if registry_file.exists() else None
+    folder = Path(os.getenv("EVAL_REGISTRY_DIR", "/etc/conformance/registry"))
+    if not folder.exists():
+        folder = root.parent / "deploy" / "registry"
+    files = registries or [folder / "registry.otp.yaml", folder / "registry.otp.cloud.yaml"]
+    scenarios = {}
+    for f in files:
+        if f.exists():
+            name = {"registry.otp.yaml": "with local models", "registry.otp.cloud.yaml": "cloud-only"}.get(
+                f.name, f.stem
+            )
+            scenarios[name] = otp.registry_routes(f)
     try:
-        path = otp.run(mapping, root, router, config.reports_dir, routes, tau)
+        path = otp.run(mapping, root, router, config.reports_dir, scenarios, tau)
     except otp.OtpDataError as exc:
         raise SystemExit(f"OTP data: {exc}") from exc
     out(f"OTP report: {path.relative_to(config.root)}/report.md")
@@ -467,7 +475,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--group", help="for inspect: the candidate whose failures to show (default: the heavy step)")
     parser.add_argument("--mapping", type=Path, default=Path("config/otp.mapping.yaml"), help="for otp: the mapping")
     parser.add_argument("--router", type=Path, help="for otp: router.json (default: the latest scope router)")
-    parser.add_argument("--registry", type=Path, help="for otp: model registry (default: registry.otp.yaml)")
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        action="append",
+        help="for otp: a registry scenario (repeatable; default: both OTP ones)",
+    )
     parser.add_argument("--tau", type=float, help="for otp: override the router's tau")
     parser.add_argument(
         "--direct", action="store_true", help="for judge: call the model with the LiteLLM SDK, no proxy"
