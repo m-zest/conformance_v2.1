@@ -549,3 +549,13 @@ def test_gateway_bills_reasoning_tokens_as_output():
     assert billed_output_tokens({"completion_tokens": 900, "completion_tokens_details": {"reasoning_tokens": 700}}) == 900
     assert billed_output_tokens({"completion_tokens": 100, "completion_tokens_details": {"reasoning_tokens": 700}}) == 700
     assert billed_output_tokens({"prompt_tokens": 5}) is None
+
+
+def test_stored_policies_with_the_old_class_names_still_load():
+    from app.routing.policy import parse_routing
+
+    old = {"mode": "shadow", "tiers": {"small": "tier-small", "medium": "tier-medium", "large": "tier-large"},
+           "pinnable_models": ["tier-large"]}
+    policy = parse_routing(old)
+    assert policy.tiers["light"] == "tier-light" and policy.tiers["heavy"] == "tier-heavy"
+    assert policy.pinnable_models == ("tier-heavy",)

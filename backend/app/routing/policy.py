@@ -60,12 +60,31 @@ def _strings(block: Mapping[str, Any], key: str, default: tuple[str, ...]) -> tu
     return tuple(dict.fromkeys(v.strip() for v in value))
 
 
+# Class names before the rename to OTP's light/medium/heavy (December 2026). Stored policies that still
+# use them are read with the new names, so an upgrade does not break routing.
+_LEGACY_TIERS = {"small": "light", "large": "heavy"}
+_LEGACY_GROUPS = {"tier-small": "tier-light", "tier-large": "tier-heavy"}
+
+
+def _upgrade_legacy(block: Mapping[str, Any]) -> dict[str, Any]:
+    out = dict(block)
+    tiers = out.get("tiers")
+    if isinstance(tiers, Mapping):
+        out["tiers"] = {_LEGACY_TIERS.get(k, k): _LEGACY_GROUPS.get(v, v) if isinstance(v, str) else v
+                        for k, v in tiers.items()}
+    pins = out.get("pinnable_models")
+    if isinstance(pins, list):
+        out["pinnable_models"] = [_LEGACY_GROUPS.get(v, v) if isinstance(v, str) else v for v in pins]
+    return out
+
+
 def parse_routing(block: Any) -> RoutingPolicy:
     """Parse a stored or submitted routing block. None means routing off."""
     if block is None:
         return RoutingPolicy()
     if not isinstance(block, Mapping):
         raise RoutingPolicyError("the routing block must be an object")
+    block = _upgrade_legacy(block)
     unknown = set(block) - set(RoutingPolicy().to_dict())
     if unknown:
         raise RoutingPolicyError(f"unknown routing setting: {', '.join(sorted(unknown))}")
