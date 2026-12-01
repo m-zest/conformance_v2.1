@@ -27,5 +27,19 @@
     "pinned_at": "2026-11-29T16:33:13Z",
     "sha256": "af43697e8791c4c149bdfd6b489d8b5412507551ac20e28a439f650b8225db63",
     "url": "https://github.com/evalplus/mbppplus_release/releases/download/v0.2.0/MbppPlus.jsonl.gz"
+  },
+  "swebench_test": {
+    "bytes": 12097227,
+    "file": "swebench-test.parquet",
+    "pinned_at": "2026-12-01T17:35:50Z",
+    "sha256": "db4f70ef735b3162c74801ddcdf8d7bae8d704193788c6d844f898c20b571cbb",
+    "url": "https://huggingface.co/datasets/princeton-nlp/SWE-bench/resolve/main/data/test-00000-of-00001.parquet"
+  },
+  "swebench_verified": {
+    "bytes": 2096679,
+    "file": "swebench-verified.parquet",
+    "pinned_at": "2026-12-01T17:35:51Z",
+    "sha256": "a45b1fe4e2f0c8390b2b2938ac83e92ed5979000856808f3679c07812e9e6dcd",
+    "url": "https://huggingface.co/datasets/princeton-nlp/SWE-bench_Verified/resolve/main/data/test-00000-of-00001.parquet"
   }
 }

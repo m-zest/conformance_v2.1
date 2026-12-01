@@ -75,3 +75,15 @@ def test_unavailable_models_are_skipped():
 def test_invalid_registries_are_refused(raw, message):
     with pytest.raises(RegistryError, match=message):
         parse(raw)
+
+
+def test_serves_takes_a_class_or_an_exact_list():
+    registry = parse({"version": 1, "models": [
+        {"alias": "cheap", "serves": "light", "input_per_mtok": 0.1, "output_per_mtok": 0.1},
+        {"alias": "mid-only", "serves": ["medium"], "input_per_mtok": 0.5, "output_per_mtok": 0.5},
+        {"alias": "big", "serves": "heavy", "input_per_mtok": 2, "output_per_mtok": 2},
+    ]})
+    assert [registry.choose(c).model.alias for c in CLASSES] == ["cheap", "mid-only", "big"]
+    assert registry.public()["models"][1]["classes"] == ["medium"]
+    with pytest.raises(RegistryError):
+        parse({"version": 1, "models": [{"alias": "x", "serves": ["huge"]}]})

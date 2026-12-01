@@ -29,6 +29,36 @@ KEYWORDS: dict[str, tuple[str, ...]] = {
     "kw_algorithm": ("optimi", "complexity", "efficient", "graph", "shortest", "dynamic programming", "o(n"),
     "kw_numeric": ("round", "decimal", "interest", "precision", "float", "kamat", "kerekít"),
     "kw_edge": ("edge case", "must not", "should not", "unless", "except", "kivéve", "nem lehet"),
+    # Scope vocabulary: words that describe how much work is asked, not how a benchmark is formatted.
+    "kw_scope_rewrite": ("rewrite", "port ", "migrate", "migration", "convert", "translate", "replace the"),
+    "kw_scope_build": ("library", "package", "framework", "mvp", "engine", "service", "platform", "sdk", "cli"),
+    "kw_scope_wide": (
+        "across",
+        "every",
+        "entire",
+        "whole",
+        "all the",
+        "throughout",
+        "codebase",
+        "modules",
+        "architecture",
+        "split",
+        "restructure",
+        "re-architect",
+    ),
+    "kw_scope_small": (
+        "typo",
+        "one line",
+        "off by one",
+        "off-by-one",
+        "minor",
+        "small",
+        "rename",
+        "wrong value",
+        "returns",
+        "should return",
+        "instead of",
+    ),
 }
 
 

@@ -15,24 +15,24 @@ Labels: heavy 3, light 75, medium 6. Task types: bug_fix 4, contest 18, feature 
 | Accuracy interval above always-light | fail |
 | Macro-F1 interval above always-light | fail |
 | Beats the majority class on most held-out suites | fail |
-| Stable across cross-validation repeats (spread 0.10 <= 0.10) | pass |
+| Stable across cross-validation repeats (spread 0.12 <= 0.10) | fail |
 
 ## Classification (out-of-fold, repeated 5-fold cross-validation)
 
 | Metric | Router | Always light |
 |---|---|---|
-| Accuracy (95% CI) | 81.0% (72.6% to 89.3%) | 89.3% |
-| Macro-F1 (95% CI) | 0.51 (0.30 to 0.68) | 0.31 |
-| Macro ROC-AUC | 0.63 | 0.50 |
-| Brier score (lower is better) | 0.265 | |
-| Expected calibration error | 0.101 | |
+| Accuracy (95% CI) | 79.8% (71.4% to 88.1%) | 89.3% |
+| Macro-F1 (95% CI) | 0.49 (0.30 to 0.67) | 0.31 |
+| Macro ROC-AUC | 0.62 | 0.50 |
+| Brier score (lower is better) | 0.278 | |
+| Expected calibration error | 0.102 | |
 
-Accuracy over the 20 cross-validation repeats: 0.76 to 0.86. A random guess with the class shares: 80.4%.
+Accuracy over the 20 cross-validation repeats: 0.73 to 0.85. A random guess with the class shares: 80.4%.
 
 Confusion (rows: true class, columns: predicted; light, medium, heavy):
 
 ```
-  light    65     7     3
+  light    64     7     4
  medium     5     1     0
   heavy     1     0     2
 ```
@@ -47,13 +47,13 @@ Pass rate and cost from the run's measured answers. Tau is chosen here on the sa
 | always medium | 94.0% | $0.726 | 0/84/0 |
 | always small | 89.3% | $0.419 | 84/0/0 |
 | perfect router | 100.0% | $0.618 | 75/6/3 |
-| router, tau 0.5 | 94.0% | $0.770 | 69/10/5 |
-| router, tau 0.6 | 94.0% | $0.858 | 67/11/6 |
-| router, tau 0.7 | 94.0% | $0.958 | 62/14/8 |
-| router, tau 0.8 | 91.7% | $1.164 | 56/17/11 |
-| router, tau 0.85 | 91.7% | $1.366 | 38/33/13 |
-| router, tau 0.9 | 90.5% | $2.221 | 29/39/16 |
-| router, tau 0.95 | 92.9% | $2.516 | 23/36/25 |
+| router, tau 0.5 | 92.9% | $0.837 | 69/9/6 |
+| router, tau 0.6 | 94.0% | $0.840 | 67/11/6 |
+| router, tau 0.7 | 94.0% | $0.939 | 60/17/7 |
+| router, tau 0.8 | 90.5% | $1.343 | 53/18/13 |
+| router, tau 0.85 | 91.7% | $1.349 | 50/21/13 |
+| router, tau 0.9 | 90.5% | $1.646 | 33/36/15 |
+| router, tau 0.95 | 91.7% | $2.351 | 24/36/24 |
 
 ## Baseline: LiteLLM complexity_router
 
@@ -70,11 +70,11 @@ The router is trained without a suite and tested on it: how it does on a kind of
 
 | Held-out suite | n | Accuracy | Majority class (train) | Its accuracy | Router pass / cost | Always heavy pass / cost |
 |---|---|---|---|---|---|---|
-| bigcodebench_hard | 10 | 60.0% | light | 60.0% | 80.0% / $0.652 | 70.0% / $7.086 |
-| humaneval_plus | 18 | 100.0% | light | 100.0% | 100.0% / $0.208 | 94.4% / $3.623 |
-| livecodebench | 18 | 83.3% | light | 94.4% | 94.4% / $1.003 | 94.4% / $12.858 |
-| mbpp_plus | 18 | 94.4% | light | 94.4% | 94.4% / $0.142 | 100.0% / $1.205 |
-| tickets | 20 | 80.0% | light | 85.0% | 85.0% / $0.469 | 95.0% / $7.237 |
+| bigcodebench_hard | 10 | 60.0% | light | 60.0% | 70.0% / $0.453 | 70.0% / $7.086 |
+| humaneval_plus | 18 | 100.0% | light | 100.0% | 100.0% / $0.217 | 94.4% / $3.623 |
+| livecodebench | 18 | 94.4% | light | 94.4% | 94.4% / $0.989 | 94.4% / $12.858 |
+| mbpp_plus | 18 | 94.4% | light | 94.4% | 94.4% / $0.170 | 100.0% / $1.205 |
+| tickets | 20 | 75.0% | light | 85.0% | 85.0% / $0.449 | 95.0% / $7.237 |
 
 ## Limits
 

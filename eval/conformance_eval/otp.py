@@ -145,6 +145,15 @@ class RegistryRoutes:
         return {"routes": self.routes}
 
 
+def allowed_classes(serves: Any) -> tuple[str, ...]:
+    """`serves` as in the gateway's registry: one class means that class and every lighter one; a list
+    names the classes exactly."""
+    if isinstance(serves, list):
+        return tuple(c for c in CLASSES if c in {str(x) for x in serves})
+    rank = INDEX.get(str(serves), -1)
+    return tuple(c for c in CLASSES if INDEX[c] <= rank)
+
+
 def registry_routes(path: Path) -> RegistryRoutes:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     tokens = raw.get("reference_tokens") or {}
@@ -152,7 +161,7 @@ def registry_routes(path: Path) -> RegistryRoutes:
     models = [x for x in raw.get("models") or [] if x.get("available", True)]
     routes = {}
     for cls in CLASSES:
-        eligible = [x for x in models if INDEX.get(str(x.get("serves")), -1) >= INDEX[cls]]
+        eligible = [x for x in models if cls in allowed_classes(x.get("serves"))]
         if not eligible:
             raise OtpDataError(f"{path}: no model serves {cls}")
         priced = all(x.get("input_per_mtok") is not None and x.get("output_per_mtok") is not None for x in eligible)

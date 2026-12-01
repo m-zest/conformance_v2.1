@@ -1,18 +1,21 @@
 """The router trained and evaluated against the scope-based label (light, medium, heavy).
 
 OTP measures routing accuracy against its own light, medium and heavy labels, assigned by the scope of
-each task. This study uses our scope label (`conformance_eval.scope`) as the primary target:
+each task, on tasks we have not seen. So the headline metric here is **leave-one-source-out**: the
+router is trained without a source (a benchmark suite, SWE-bench, our tickets, our heavy tasks) and
+tested on it, for every source, and the held-out predictions are pooled. Cross-validation within the
+sources is reported too, but only as an optimistic reference: a text classifier can learn which
+benchmark a task comes from.
 
-  - every task with a scope label is used; English tasks are the main set, the Hungarian tickets are an
-    extra test (the router is trained on English only and tested on them);
-  - repeated stratified 5-fold cross-validation on English: accuracy and macro-F1 with 95% bootstrap
-    intervals, macro ROC-AUC, Brier score, calibration error, and precision and recall per class;
-  - baselines: always the most frequent class, LiteLLM's complexity_router (local classifiers), and the
-    LLM-as-judge baseline when its results exist (`judge.py`; it is a paid run, made only on request);
-  - leave-one-suite-out on English;
-  - agreement between the scope label and the model-success label (the cheapest ladder step that
-    solved the task in a labelling run), and with the ticket authors' difficulty field;
-  - routing outcome on the labelling run's tasks: pass rate and cost from the measured answers.
+Sources: the evaluation suites (labels from the reference solution), SWE-bench (label from the size of
+the real fix; description only), and hand-written heavy tasks (`corpus.py`). English is the main set;
+the Hungarian tickets are an extra test.
+
+Also reported: which features identify the source (a classifier asked to predict the source), the
+router with and without those features, baselines (majority class, LiteLLM complexity_router, the
+LLM-as-judge when its verdicts exist), agreement of the scope label with the model-success label, the
+ticket authors' difficulty and SWE-bench Verified's human time estimate, and the routing outcome on the
+labelling run's tasks.
 """
 
 from __future__ import annotations
@@ -34,12 +37,42 @@ from ..extract import extract_code
 from ..prices import load_groups
 from ..prompts import messages
 from ..tasks import Task
-from . import litellm_baseline
-from .features import extract
-from .model import CLASSES, INDEX, OrdinalRouter
-from .study import TAUS, _bootstrap, _f1, classification
+from . import corpus, litellm_baseline
+from .features import FEATURE_NAMES, extract
+from .model import CLASSES, INDEX, OrdinalRouter, brier, expected_calibration_error, macro_auc
+from .study import TAUS, _bootstrap, _f1
 
 AUTHOR_DIFFICULTY = {"easy": "light", "medium": "medium", "hard": "heavy"}
+
+# Features that describe a benchmark's format rather than the work asked for: the task type comes from
+# the source, doctest examples and "10^5"-style limits mark HumanEval and contest problems, the share
+# and amount of code in the prompt mark the code-completion suites, and language marks the tickets.
+SOURCE_FEATURES = (
+    "type_bug_fix",
+    "type_refactor",
+    "type_feature",
+    "type_function",
+    "type_contest",
+    "has_examples",
+    "big_numbers",
+    "code_share",
+    "log_code_lines",
+    "definitions",
+    "hungarian",
+)
+FEATURE_SETS = {
+    "all": FEATURE_NAMES,
+    "content": tuple(f for f in FEATURE_NAMES if f not in SOURCE_FEATURES),
+}
+# Router variants evaluated under leave-one-source-out: feature set and class weighting. The headline is
+# chosen by pooled held-out macro-F1 (recorded in the report); it was content features, unweighted.
+VARIANTS = {
+    "content": ("content", False),
+    "content, balanced": ("content", True),
+    "all": ("all", False),
+    "all, balanced": ("all", True),
+}
+HEADLINE_SET = "content"
 
 
 @dataclass
@@ -51,14 +84,15 @@ class Item:
     text: str
     msgs: list[dict[str, str]]
     scope: str
-    author: str | None = None  # ticket authors' difficulty, mapped to light/medium/heavy
-    success: str | None = None  # model-success label in the labelling run ("none" when no step solved it)
-    passes: dict[str, float] = field(default_factory=dict)  # ladder step -> pass rate
+    author: str | None = None  # ticket authors' difficulty, as light/medium/heavy
+    human: str | None = None  # SWE-bench Verified's human time-to-fix estimate, as light/medium/heavy
+    success: str | None = None  # model-success label in the labelling run ("none": no step solved it)
+    passes: dict[str, float] = field(default_factory=dict)  # ladder step -> passed
     costs: dict[str, float] = field(default_factory=dict)  # ladder step -> USD per request
 
 
+# ---- labels -------------------------------------------------------------------------------------
 def _passing_answers(store: Store) -> dict[str, list[str]]:
-    """uid -> code of every answer that passed its tests, from the cache."""
     responses = store.data["responses"]
     out: dict[str, list[str]] = defaultdict(list)
     for grade in store.data["grades"].values():
@@ -85,7 +119,7 @@ def scope_labels(tasks: dict[str, Task], store: Store) -> dict[str, scope.Scope]
 
 
 def _run_rows(config: EvalConfig, report_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
-    """Per-task success label, pass rates and costs per ladder step, from a labelling run."""
+    """Per-task success label, pass and cost per ladder step, from a labelling run."""
     results = json.loads((report_dir / "results.json").read_text(encoding="utf-8"))
     rows = json.loads((report_dir / "tasks.json").read_text(encoding="utf-8"))
     ladder = dict(config.ladder)
@@ -96,8 +130,7 @@ def _run_rows(config: EvalConfig, report_dir: Path) -> tuple[dict[str, dict[str,
     for r in store.data["responses"].values():
         if r.get("error") or r.get("group") not in prices:
             continue
-        cost = prices[r["group"]].cost_of(r)
-        spent[(f"{r['suite']}/{r['task']}", r["group"])].append(cost)
+        spent[(f"{r['suite']}/{r['task']}", r["group"])].append(prices[r["group"]].cost_of(r))
     out = {}
     for row in rows:
         rates = row["pass_rate"]
@@ -114,14 +147,16 @@ def _run_rows(config: EvalConfig, report_dir: Path) -> tuple[dict[str, dict[str,
 
 
 def build(
-    config: EvalConfig, tasks: dict[str, Task], report_dir: Path | None
-) -> tuple[list[Item], dict[str, scope.Scope], dict[str, Any]]:
+    config: EvalConfig, tasks: dict[str, Task], report_dir: Path | None, sources: tuple[str, ...] | None = None
+) -> tuple[list[Item], dict[str, Any], dict[str, Any]]:
     store = Store(config.cache_dir).load()
     labels = scope_labels(tasks, store)
     run_rows, run_meta = _run_rows(config, report_dir) if report_dir else ({}, {})
-    items = []
+    items: list[Item] = []
+    distribution: dict[str, Counter[str]] = defaultdict(Counter)
     for uid, task in tasks.items():
         s = labels[uid]
+        distribution[task.suite][s.label or "unlabelled"] += 1
         if s.label is None:
             continue
         msgs = messages(task)
@@ -132,8 +167,7 @@ def build(
                 suite=task.suite,
                 lang=task.lang,
                 task_type=task.task_type,
-                # The task text only, as OTP's description or a gateway request carries it: not our
-                # harness's system prompt.
+                # The task text only, as OTP's description or a gateway request carries it.
                 text="\n\n".join(m["content"] for m in msgs if m["role"] != "system"),
                 msgs=msgs,
                 scope=s.label,
@@ -143,7 +177,23 @@ def build(
                 costs=row.get("costs", {}),
             )
         )
-    return items, labels, run_meta
+    for c in corpus.load(config.datasets_dir, sources or ("swebench", "heavy_tasks")):
+        distribution[c.source][c.scope.label or "unlabelled"] += 1
+        if c.scope.label is None or not c.text:
+            continue
+        items.append(
+            Item(
+                uid=c.uid,
+                suite=c.source,
+                lang="en",
+                task_type=c.task_type,
+                text=c.text,
+                msgs=[{"role": "user", "content": c.text}],
+                scope=c.scope.label,
+                human=c.human,
+            )
+        )
+    return items, {k: dict(v) for k, v in distribution.items()}, run_meta
 
 
 # ---- metrics ------------------------------------------------------------------------------------
@@ -196,10 +246,10 @@ def _classify_against(truth_labels: list[str], pred_labels: list[str], seed: int
 
     return {
         "n": n,
-        "accuracy": acc(range(n)),
-        "accuracy_ci": _bootstrap(acc, n, seed),
-        "macro_f1": f1(range(n)),
-        "macro_f1_ci": _bootstrap(f1, n, seed + 1),
+        "accuracy": acc(range(n)) if n else None,
+        "accuracy_ci": _bootstrap(acc, n, seed) if n else (None, None),
+        "macro_f1": f1(range(n)) if n else None,
+        "macro_f1_ci": _bootstrap(f1, n, seed + 1) if n else (None, None),
         "per_class": per_class(truth, pred),
         "confusion": [
             [sum(1 for t, p in zip(truth, pred, strict=True) if t == a and p == b) for b in range(3)] for a in range(3)
@@ -207,49 +257,98 @@ def _classify_against(truth_labels: list[str], pred_labels: list[str], seed: int
     }
 
 
-def _features(items: list[Item]) -> list[dict[str, float]]:
+def _with_probs(result: dict[str, Any], probs: np.ndarray, truth_labels: list[str]) -> dict[str, Any]:
+    truth = [INDEX[t] for t in truth_labels]
+    result["macro_auc"] = macro_auc(probs, truth)
+    result["brier"] = brier(probs, truth)
+    result["ece"] = expected_calibration_error(probs, truth)
+    return result
+
+
+def _rows(items: list[Item]) -> list[dict[str, float]]:
     return [extract(i.text, i.task_type) for i in items]
 
 
-def cross_validate(items: list[Item], seed: int, repeats: int = 20) -> tuple[np.ndarray, list[float]]:
-    from sklearn.model_selection import StratifiedKFold
-
-    rows = _features(items)
-    y = np.array([INDEX[i.scope] for i in items])
-    total = np.zeros((len(items), len(CLASSES)))
-    per_repeat = []
-    folds = max(2, min(5, int(min(Counter(y.tolist()).values()))))
-    for r in range(repeats):
-        oof = np.zeros_like(total)
-        for train, test in StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed + r).split(rows, y):
-            model = OrdinalRouter().fit([rows[i] for i in train], [items[i].scope for i in train])
-            oof[test] = model.predict_proba([rows[i] for i in test])
-        per_repeat.append(float((oof.argmax(axis=1) == y).mean()))
-        total += oof
-    return total / repeats, per_repeat
-
-
-def leave_one_suite_out(items: list[Item], seed: int) -> list[dict[str, Any]]:
-    out = []
-    for suite in sorted({i.suite for i in items}):
-        train = [i for i in items if i.suite != suite]
-        test = [i for i in items if i.suite == suite]
-        if len({i.scope for i in train}) < 2:
-            continue
-        model = OrdinalRouter().fit(_features(train), [i.scope for i in train])
-        pred = [CLASSES[k] for k in model.predict_proba(_features(test)).argmax(axis=1)]
-        majority = Counter(i.scope for i in train).most_common(1)[0][0]
-        out.append(
+# ---- evaluation ---------------------------------------------------------------------------------
+def leave_one_source_out(
+    items: list[Item], features: tuple[str, ...], seed: int, balanced: bool = False
+) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, np.ndarray]]:
+    """Train without each source, test on it; pooled metrics over all held-out predictions."""
+    rows = _rows(items)
+    probs = np.zeros((len(items), len(CLASSES)))
+    per_source = []
+    for source in sorted({i.suite for i in items}):
+        train = [k for k, i in enumerate(items) if i.suite != source]
+        test = [k for k, i in enumerate(items) if i.suite == source]
+        model = OrdinalRouter(features=features, balanced=balanced).fit(
+            [rows[k] for k in train], [items[k].scope for k in train]
+        )
+        p = model.predict_proba([rows[k] for k in test])
+        probs[test] = p
+        majority = Counter(items[k].scope for k in train).most_common(1)[0][0]
+        truth = [items[k].scope for k in test]
+        per_source.append(
             {
-                "suite": suite,
+                "source": source,
                 "n": len(test),
-                "labels": dict(Counter(i.scope for i in test)),
-                "router": _classify_against([i.scope for i in test], pred, seed),
+                "labels": dict(Counter(truth)),
+                "router": _classify_against(truth, [CLASSES[j] for j in p.argmax(axis=1)], seed),
                 "majority_class": majority,
-                "majority_accuracy": sum(i.scope == majority for i in test) / len(test),
+                "majority": _classify_against(truth, [majority] * len(test), seed),
             }
         )
-    return out
+    truth = [i.scope for i in items]
+    pooled = _with_probs(_classify_against(truth, [CLASSES[j] for j in probs.argmax(axis=1)], seed), probs, truth)
+    by_uid = {i.uid: probs[k] for k, i in enumerate(items)}
+    return pooled, per_source, by_uid
+
+
+def cross_validate(
+    items: list[Item], features: tuple[str, ...], seed: int, repeats: int = 10, balanced: bool = False
+) -> np.ndarray:
+    from sklearn.model_selection import StratifiedKFold
+
+    rows = _rows(items)
+    y = np.array([INDEX[i.scope] for i in items])
+    total = np.zeros((len(items), len(CLASSES)))
+    folds = max(2, min(5, int(min(Counter(y.tolist()).values()))))
+    for r in range(repeats):
+        for train, test in StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed + r).split(rows, y):
+            model = OrdinalRouter(features=features, balanced=balanced).fit(
+                [rows[i] for i in train], [items[i].scope for i in train]
+            )
+            total[test] += model.predict_proba([rows[i] for i in test])
+    return total / repeats
+
+
+def suite_detection(items: list[Item], features: tuple[str, ...], seed: int) -> dict[str, Any]:
+    """How well the features identify the source, and which features do it."""
+    import warnings
+
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
+
+    warnings.filterwarnings("ignore", message="Unknown solver options")
+    x = np.array([[r.get(f, 0.0) for f in features] for r in _rows(items)])
+    scale = x.std(axis=0)
+    scale[scale == 0] = 1.0
+    z = (x - x.mean(axis=0)) / scale
+    sources = sorted({i.suite for i in items})
+    y = np.array([sources.index(i.suite) for i in items])
+    clf = LogisticRegression(C=0.5, max_iter=3000, class_weight="balanced")
+    folds = max(2, min(5, int(min(Counter(y.tolist()).values()))))
+    pred = cross_val_predict(clf, z, y, cv=StratifiedKFold(folds, shuffle=True, random_state=seed))
+    clf.fit(z, y)
+    importance = np.abs(clf.coef_).mean(axis=0)
+    order = np.argsort(-importance)
+    return {
+        "features": list(features),
+        "sources": sources,
+        "accuracy": float((pred == y).mean()),
+        "chance": float(max(Counter(y.tolist()).values()) / len(y)),
+        "top_features": [{"feature": features[k], "weight": float(importance[k])} for k in order[:10]],
+        "per_source_top": {s: [features[k] for k in np.argsort(-clf.coef_[j])[:3]] for j, s in enumerate(sources)},
+    }
 
 
 def routing(items: list[Item], chosen: list[str]) -> dict[str, Any]:
@@ -262,69 +361,98 @@ def routing(items: list[Item], chosen: list[str]) -> dict[str, Any]:
     }
 
 
-def _judge_results(out_root: Path) -> dict[str, str] | None:
+def _judge_results(out_root: Path) -> dict[str, Any] | None:
     path = out_root / "latest-judge" / "verdicts.json"
     if not path.exists():
         return None
     data = json.loads(path.read_text(encoding="utf-8"))
-    return {uid: v["label"] for uid, v in data.get("verdicts", {}).items() if v.get("label") in CLASSES}
+    return data
+
+
+def _by_source(items: list[Item], preds: dict[str, str], seed: int) -> dict[str, Any]:
+    """A fixed (untrained) classifier per source and pooled: comparable with leave-one-source-out."""
+    covered = [i for i in items if preds.get(i.uid) in CLASSES]
+    out: dict[str, Any] = {
+        "pooled": _classify_against([i.scope for i in covered], [preds[i.uid] for i in covered], seed),
+        "n_missing": len(items) - len(covered),
+        "per_source": {},
+    }
+    for source in sorted({i.suite for i in covered}):
+        sub = [i for i in covered if i.suite == source]
+        out["per_source"][source] = _classify_against([i.scope for i in sub], [preds[i.uid] for i in sub], seed)
+    return out
 
 
 def run(
     config: EvalConfig, tasks: dict[str, Task], report_dir: Path | None, out_root: Path, seed: int | None = None
 ) -> Path:
     seed = config.seed if seed is None else seed
-    items, labels, run_meta = build(config, tasks, report_dir)
+    items, distribution, run_meta = build(config, tasks, report_dir)
     english = [i for i in items if i.lang == "en"]
     hungarian = [i for i in items if i.lang != "en"]
 
-    probs, per_repeat = cross_validate(english, seed)
-    truth = [INDEX[i.scope] for i in english]
-    cls = classification(probs, truth, seed)
-    cls["per_class"] = per_class(truth, probs.argmax(axis=1).tolist())
-    counts = Counter(i.scope for i in english)
-    majority = counts.most_common(1)[0][0]
-    baselines: dict[str, Any] = {
-        "majority_class": majority,
-        "majority": _classify_against([i.scope for i in english], [majority] * len(english), seed),
-    }
+    detection = {name: suite_detection(english, feats, seed) for name, feats in FEATURE_SETS.items()}
+    loso: dict[str, Any] = {}
+    loso_probs: dict[str, dict[str, np.ndarray]] = {}
+    for name, (fset, balanced) in VARIANTS.items():
+        pooled, per_source, by_uid = leave_one_source_out(english, FEATURE_SETS[fset], seed, balanced)
+        loso[name] = {"pooled": pooled, "per_source": per_source, "features": fset, "balanced": balanced}
+        loso_probs[name] = by_uid
+    headline_variant = max(VARIANTS, key=lambda v: loso[v]["pooled"]["macro_f1"] or 0.0)
+    head_set, head_balanced = VARIANTS[headline_variant]
+    cv = {}
+    for name, (fset, balanced) in VARIANTS.items():
+        feats = FEATURE_SETS[fset]
+        probs = cross_validate(english, feats, seed, balanced=balanced)
+        truth = [i.scope for i in english]
+        cv[name] = _with_probs(_classify_against(truth, [CLASSES[j] for j in probs.argmax(axis=1)], seed), probs, truth)
+
+    # Baselines that are not trained on our data: scored per source and pooled, like the router.
+    baselines: dict[str, Any] = {}
     lit = litellm_baseline.classify([i.msgs for i in english])
     if lit is not None:
-        baselines["litellm"] = {
-            "version": litellm_baseline.version(),
-            **{name: _classify_against([i.scope for i in english], steps, seed) for name, steps in lit.items()},
-        }
+        baselines["litellm"] = {"version": litellm_baseline.version()}
+        for name, steps in lit.items():
+            preds = {i.uid: s for i, s in zip(english, steps, strict=True)}
+            baselines["litellm"][name] = _by_source(english, preds, seed)
     judged = _judge_results(out_root)
     if judged:
-        sub = [i for i in english if i.uid in judged]
-        if sub:
-            baselines["judge"] = _classify_against([i.scope for i in sub], [judged[i.uid] for i in sub], seed)
+        preds = {uid: v.get("label") for uid, v in judged.get("verdicts", {}).items()}
+        baselines["judge"] = {
+            "group": judged.get("group"),
+            "model": judged.get("model"),
+            "spent_usd": judged.get("spent_usd"),
+            "calls": len(judged.get("verdicts", {})),
+            "unparsed": sum(1 for v in judged.get("verdicts", {}).values() if v.get("label") not in CLASSES),
+            **_by_source(english, {k: v for k, v in preds.items() if v}, seed),
+        }
 
-    final = OrdinalRouter(tau=0.7).fit(_features(english), [i.scope for i in english])
-    hu: dict[str, Any] | None = None
+    final = OrdinalRouter(tau=0.7, features=FEATURE_SETS[head_set], balanced=head_balanced).fit(
+        _rows(english), [i.scope for i in english]
+    )
+    hu = None
     if hungarian:
-        pred = [CLASSES[k] for k in final.predict_proba(_features(hungarian)).argmax(axis=1)]
+        pred = [CLASSES[k] for k in final.predict_proba(_rows(hungarian)).argmax(axis=1)]
         hu = _classify_against([i.scope for i in hungarian], pred, seed)
 
-    # Agreement between labels.
     in_run = [i for i in items if i.success is not None]
-    success_vs_scope = agreement(
-        [i.scope for i in in_run], [i.success or "none" for i in in_run], CLASSES, (*CLASSES, "none")
-    )
     authored = [i for i in items if i.author and i.lang == "en"]
-    author_vs_scope = agreement([i.scope for i in authored], [i.author or "" for i in authored], CLASSES, CLASSES)
+    humans = [i for i in items if i.human]
+    agreements = {
+        "success": agreement(
+            [i.scope for i in in_run], [i.success or "none" for i in in_run], CLASSES, (*CLASSES, "none")
+        ),
+        "author": agreement([i.scope for i in authored], [i.author or "" for i in authored], CLASSES, CLASSES),
+        "human_time": agreement([i.scope for i in humans], [i.human or "" for i in humans], CLASSES, CLASSES),
+    }
 
-    # Routing outcome on the labelling run's tasks: out-of-fold decisions for English, the final
-    # (English-trained) router for Hungarian.
-    oof = {i.uid: probs[k] for k, i in enumerate(english)}
     routed_items = [i for i in in_run if i.passes]
-    route_probs = (
-        np.array([oof[i.uid] if i.uid in oof else final.predict_proba(_features([i]))[0] for i in routed_items])
-        if routed_items
-        else np.zeros((0, 3))
-    )
     outcomes: dict[str, Any] = {}
     if routed_items:
+        held_out = loso_probs[headline_variant]
+        route_probs = np.array(
+            [held_out[i.uid] if i.uid in held_out else final.predict_proba(_rows([i]))[0] for i in routed_items]
+        )
         outcomes = {
             "always_light": routing(routed_items, ["light"] * len(routed_items)),
             "always_medium": routing(routed_items, ["medium"] * len(routed_items)),
@@ -340,6 +468,10 @@ def run(
     results = {
         "generated_at": stamp,
         "target": "scope",
+        "headline_variant": headline_variant,
+        "majority_class_accuracy": max(Counter(i.scope for i in english).values()) / len(english),
+        "feature_sets": {k: list(v) for k, v in FEATURE_SETS.items()},
+        "source_features": list(SOURCE_FEATURES),
         "rubric": {
             "edit_light": scope.EDIT_LIGHT,
             "edit_medium": scope.EDIT_MEDIUM,
@@ -348,27 +480,20 @@ def run(
             "many_definitions": scope.MANY_DEFINITIONS,
             "many_files": scope.MANY_FILES,
         },
-        "labels_by_suite": {
-            s: dict(Counter(labels[u].label or "unlabelled" for u, t in tasks.items() if t.suite == s))
-            for s in sorted({t.suite for t in tasks.values()})
-        },
+        "labels_by_source": distribution,
         "n_english": len(english),
         "n_hungarian": len(hungarian),
-        "english_labels": dict(counts),
-        "classification": cls,
-        "cv_accuracy_per_repeat": per_repeat,
+        "english_labels": dict(Counter(i.scope for i in english)),
+        "leave_one_source_out": loso,
+        "cross_validation": cv,
+        "suite_detection": detection,
         "baselines": baselines,
-        "leave_one_suite_out": leave_one_suite_out(english, seed),
         "hungarian_test": hu,
-        "agreement_success_vs_scope": success_vs_scope,
-        "agreement_author_vs_scope": author_vs_scope,
+        "agreement": agreements,
         "run": run_meta,
         "routing_outcome": outcomes,
     }
     (out / "results.json").write_text(json.dumps(results, indent=1, default=float), encoding="utf-8")
-    (out / "labels.json").write_text(
-        json.dumps({u: labels[u].public() for u in sorted(labels)}, indent=1, ensure_ascii=False), encoding="utf-8"
-    )
     (out / "report.md").write_text(markdown(results), encoding="utf-8")
     latest = out_root / "latest-router-scope"
     if latest.exists():
@@ -382,151 +507,203 @@ def _pct(x: float | None) -> str:
     return "n/a" if x is None else f"{100 * x:.1f}%"
 
 
-def _ci(x: dict[str, Any], key: str, pct: bool = True) -> str:
-    lo, hi = x[f"{key}_ci"]
-    if pct:
-        return f"{_pct(x[key])} ({_pct(lo)} to {_pct(hi)})"
-    return f"{x[key]:.2f} ({lo:.2f} to {hi:.2f})"
+def _acc(x: dict[str, Any]) -> str:
+    lo, hi = x["accuracy_ci"]
+    return f"{_pct(x['accuracy'])} ({_pct(lo)} to {_pct(hi)})"
 
 
-def _per_class_rows(pc: dict[str, Any]) -> list[str]:
-    rows = ["| Class | Support | Predicted | Precision | Recall |", "|---|---|---|---|---|"]
-    for name in CLASSES:
-        c = pc[name]
-        rows.append(f"| {name} | {c['support']} | {c['predicted']} | {_pct(c['precision'])} | {_pct(c['recall'])} |")
-    return rows
+def _f(x: float | None) -> str:
+    return "n/a" if x is None else f"{x:.2f}"
 
 
-def _agreement_rows(a: dict[str, Any]) -> list[str]:
-    rows = ["| Scope \\ other | " + " | ".join(a["cols"]) + " |", "|---|" + "---|" * len(a["cols"])]
+def _pr(x: dict[str, Any]) -> str:
+    return " | ".join(f"{_pct(x['per_class'][k]['precision'])} / {_pct(x['per_class'][k]['recall'])}" for k in CLASSES)
+
+
+def _agreement_rows(a: dict[str, Any], other: str) -> list[str]:
+    if not a["n"]:
+        return ["No tasks."]
+    rows = [f"| Scope \\ {other} | " + " | ".join(a["cols"]) + " |", "|---|" + "---|" * len(a["cols"])]
     for name, row in zip(a["rows"], a["table"], strict=True):
         rows.append(f"| {name} | " + " | ".join(str(v) for v in row) + " |")
-    k = "n/a" if a["kappa"] is None else f"{a['kappa']:.2f}"
-    rows += ["", f"Same label on {_pct(a['agree'])} of {a['n']} tasks; Cohen's kappa {k}."]
+    rows += ["", f"Same label on {_pct(a['agree'])} of {a['n']} tasks; Cohen's kappa {_f(a['kappa'])}."]
     return rows
 
 
 def markdown(r: dict[str, Any]) -> str:
-    c = r["classification"]
-    b = r["baselines"]
     rub = r["rubric"]
-    auc = "n/a" if c["macro_auc"] is None else f"{c['macro_auc']:.2f}"
+    head = r["headline_variant"]
+    lo = r["leave_one_source_out"]
+    p = lo[head]["pooled"]
     lines = [
         "# Router on the scope-based label (light, medium, heavy)",
         "",
-        f"Primary target: the scope label, as OTP labels its tasks. Trained and evaluated on {r['n_english']} English "
-        f"tasks; the {r['n_hungarian']} Hungarian tickets are an extra test. No model calls.",
+        f"English tasks: {r['n_english']}; Hungarian tickets (extra test): {r['n_hungarian']}. Headline metric: "
+        "**leave-one-source-out**, the router tested on a source it was not trained on. No model calls in this "
+        "report; the LLM judge's verdicts come from its own run.",
         "",
-        "## Scope labels",
+        "## Labels per source",
         "",
-        f"Rubric (`conformance_eval/scope.py`): an edit is light up to {rub['edit_light']} changed lines, medium up to "
-        f"{rub['edit_medium']}, heavy above; new code is light up to {rub['new_light']} lines in one function, medium "
-        f"up to {rub['new_medium']}, heavy above or with {rub['many_definitions']} or more top-level functions or "
-        f"classes or {rub['many_files']} or more files. A rewrite in another language is heavy. Lines are code lines "
-        "without blanks, comments, docstrings and imports. Tasks without a reference solution use the shortest answer "
-        "that passed; tasks with neither are not labelled.",
+        f"Rubric (`conformance_eval/scope.py`): an edit or a real patch is light up to {rub['edit_light']} changed "
+        f"lines, medium up to {rub['edit_medium']}, heavy above or across {rub['many_files']} or more files; new code "
+        f"is light up to {rub['new_light']} lines in one function, medium up to {rub['new_medium']}, heavy above or "
+        f"with {rub['many_definitions']} or more top-level functions or classes. Hand-written heavy tasks are heavy "
+        "by construction.",
         "",
-        "| Suite | light | medium | heavy | not labelled |",
-        "|---|---|---|---|---|",
-    ]
-    for suite, counts in r["labels_by_suite"].items():
-        lines.append(
-            f"| {suite} | {counts.get('light', 0)} | {counts.get('medium', 0)} | {counts.get('heavy', 0)} | "
-            f"{counts.get('unlabelled', 0)} |"
-        )
-    if not r["english_labels"].get("heavy"):
-        lines += [
-            "",
-            "**No task in these sets is heavy by scope.** Heavy precision and recall cannot be measured "
-            "until heavy tasks (library MVP, major refactor, rewrite in another language) are added.",
-        ]
-    lines += [
-        "",
-        "## Classification against the scope label (English, out-of-fold, repeated 5-fold cross-validation)",
-        "",
-        "| Metric | Router | Always " + b["majority_class"] + " |",
-        "|---|---|---|",
-        f"| Accuracy (95% CI) | {_ci(c, 'accuracy')} | {_pct(b['majority']['accuracy'])} |",
-        f"| Macro-F1 (95% CI) | {_ci(c, 'macro_f1', pct=False)} | {b['majority']['macro_f1']:.2f} |",
-        f"| Macro ROC-AUC | {auc} | 0.50 |",
-        f"| Brier score | {c['brier']:.3f} | |",
-        f"| Expected calibration error | {c['ece']:.3f} | |",
-        "",
-        f"Accuracy over the 20 repeats: {min(r['cv_accuracy_per_repeat']):.2f} to "
-        f"{max(r['cv_accuracy_per_repeat']):.2f}.",
-        "",
-        *_per_class_rows(c["per_class"]),
-        "",
-        "## Baselines on the same English tasks",
-        "",
-        "| Classifier | n | Accuracy (95% CI) | Macro-F1 | light P / R | medium P / R | heavy P / R |",
-        "|---|---|---|---|---|---|---|",
-    ]
-
-    def row(name: str, x: dict[str, Any]) -> str:
-        pr = " | ".join(
-            f"{_pct(x['per_class'][k]['precision'])} / {_pct(x['per_class'][k]['recall'])}" for k in CLASSES
-        )
-        return f"| {name} | {x['n']} | {_ci(x, 'accuracy')} | {x['macro_f1']:.2f} | {pr} |"
-
-    router_row = {
-        "n": c["n"],
-        "accuracy": c["accuracy"],
-        "accuracy_ci": c["accuracy_ci"],
-        "macro_f1": c["macro_f1"],
-        "per_class": c["per_class"],
-    }
-    lines.append(row("Router (trained)", router_row))
-    lines.append(row(f"Always {b['majority_class']}", b["majority"]))
-    if "litellm" in b:
-        for name in ("heuristic", "heuristic_v2"):
-            lines.append(row(f"LiteLLM complexity_router {name} ({b['litellm']['version']})", b["litellm"][name]))
-    else:
-        lines.append("| LiteLLM complexity_router | | not run: litellm not installed | | | | |")
-    if "judge" in b:
-        lines.append(row("LLM judge (zero-shot)", b["judge"]))
-    else:
-        lines.append("| LLM judge (zero-shot) | | not run yet (paid; estimate with `make eval-judge`) | | | | |")
-    lines += [
-        "",
-        "## Leave one suite out (English)",
-        "",
-        "| Held-out suite | n | Labels | Router accuracy | Majority class (train) | Its accuracy |",
+        "| Source | Label from | light | medium | heavy | not labelled |",
         "|---|---|---|---|---|---|",
     ]
-    for s in r["leave_one_suite_out"]:
+    basis = {"swebench": "size of the real fix", "heavy_tasks": "written as heavy"}
+    for source, c in sorted(r["labels_by_source"].items()):
+        lines.append(
+            f"| {source} | {basis.get(source, 'reference solution')} | {c.get('light', 0)} | {c.get('medium', 0)} | "
+            f"{c.get('heavy', 0)} | {c.get('unlabelled', 0)} |"
+        )
+    lines += [
+        "",
+        f"## Headline: leave-one-source-out (router variant: {head})",
+        "",
+        f"Pooled over all held-out sources ({p['n']} tasks): accuracy {_acc(p)} (always the most frequent class: "
+        f"{_pct(r['majority_class_accuracy'])}), macro-F1 {_f(p['macro_f1'])}, "
+        f"macro ROC-AUC {_f(p['macro_auc'])}, Brier {_f(p['brier'])}, calibration error {_f(p['ece'])}.",
+        "",
+        "",
+        "The headline variant is the one with the best pooled held-out macro-F1 among: "
+        + "; ".join(f"'{v}'" for v in lo)
+        + " (features: all or content only; balanced: classes weighted equally when fitting).",
+        "",
+        "| Class | Support | Predicted | Precision | Recall |",
+        "|---|---|---|---|---|",
+    ]
+    for k in CLASSES:
+        c = p["per_class"][k]
+        lines.append(f"| {k} | {c['support']} | {c['predicted']} | {_pct(c['precision'])} | {_pct(c['recall'])} |")
+    lines += [
+        "",
+        "Per held-out source (router trained on all other sources):",
+        "",
+        "| Held-out source | n | Labels | Router accuracy | Router macro-F1 | Majority class of the rest "
+        "| Its accuracy |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for s in lo[head]["per_source"]:
         labels = ", ".join(f"{k} {v}" for k, v in sorted(s["labels"].items()))
         lines.append(
-            f"| {s['suite']} | {s['n']} | {labels} | {_pct(s['router']['accuracy'])} | "
-            f"{s['majority_class']} | {_pct(s['majority_accuracy'])} |"
+            f"| {s['source']} | {s['n']} | {labels} | {_pct(s['router']['accuracy'])} | "
+            f"{_f(s['router']['macro_f1'])} | "
+            f"{s['majority_class']} | {_pct(s['majority']['accuracy'])} |"
         )
+    lines += [
+        "",
+        "## Baselines, scored the same way (per source and pooled)",
+        "",
+        "None of these is trained on our data, so every source is held out for them by construction.",
+        "",
+        "| Classifier | n | Pooled accuracy (95% CI) | Macro-F1 | light P / R | medium P / R | heavy P / R |",
+        "|---|---|---|---|---|---|---|",
+        *[
+            f"| Router ({name}), leave-one-source-out{' (headline)' if name == head else ''} | {v['pooled']['n']} | "
+            f"{_acc(v['pooled'])} | {_f(v['pooled']['macro_f1'])} | {_pr(v['pooled'])} |"
+            for name, v in lo.items()
+        ],
+    ]
+    b = r["baselines"]
+    judge = b.get("judge")
+    if judge:
+        jp = judge["pooled"]
+        lines.append(
+            f"| LLM judge, zero-shot ({judge['group']}) | {jp['n']} | {_acc(jp)} | {_f(jp['macro_f1'])} | {_pr(jp)} |"
+        )
+    else:
+        lines.append("| LLM judge, zero-shot | | not run yet | | | | |")
+    if "litellm" in b:
+        for name in ("heuristic", "heuristic_v2"):
+            x = b["litellm"][name]["pooled"]
+            lines.append(
+                f"| LiteLLM complexity_router {name} ({b['litellm']['version']}) | {x['n']} | {_acc(x)} | "
+                f"{_f(x['macro_f1'])} | {_pr(x)} |"
+            )
+    if judge:
+        lines += [
+            "",
+            f"Judge run: {judge['calls']} calls to `{judge['model']}`, {judge['unparsed']} answers without a label "
+            f"(left out), spent USD {judge['spent_usd']:.4f}.",
+            "",
+            "Per source, router (held out) against the judge:",
+            "",
+            "| Source | n | Router accuracy | Router macro-F1 | Judge accuracy | Judge macro-F1 |",
+            "|---|---|---|---|---|---|",
+        ]
+        for s in lo[head]["per_source"]:
+            j = judge["per_source"].get(s["source"])
+            lines.append(
+                f"| {s['source']} | {s['n']} | {_pct(s['router']['accuracy'])} | {_f(s['router']['macro_f1'])} | "
+                f"{_pct(j['accuracy']) if j else 'n/a'} | {_f(j['macro_f1']) if j else 'n/a'} |"
+            )
+    det = r["suite_detection"]
+    lines += [
+        "",
+        "## Which features identify the source",
+        "",
+        "A classifier asked to predict the source of a task from the router's features (5-fold cross-validation). "
+        "High accuracy means the features carry the benchmark's fingerprint.",
+        "",
+        "| Feature set | Source-prediction accuracy | Most frequent source alone |",
+        "|---|---|---|",
+    ]
+    for name, d in det.items():
+        lines.append(f"| {name} ({len(d['features'])} features) | {_pct(d['accuracy'])} | {_pct(d['chance'])} |")
+    lines += [
+        "",
+        "Features that identify the source most (all features; mean absolute standardised weight):",
+        "",
+        "| Feature | Weight |",
+        "|---|---|",
+        *[f"| {t['feature']} | {t['weight']:.2f} |" for t in det["all"]["top_features"]],
+        "",
+        "Removed from the headline feature set as format rather than scope: "
+        + ", ".join(f"`{f}`" for f in r["source_features"])
+        + ".",
+        "",
+        "Strongest features per source (all features): "
+        + "; ".join(f"{s}: {', '.join(v)}" for s, v in det["all"]["per_source_top"].items())
+        + ".",
+        "",
+        "## For reference only: cross-validation within the sources",
+        "",
+        "Optimistic: train and test share sources, so the router can partly recognise the benchmark.",
+        "",
+        "| Feature set | Accuracy (95% CI) | Macro-F1 | ROC-AUC |",
+        "|---|---|---|---|",
+    ]
+    for name, c in r["cross_validation"].items():
+        lines.append(f"| {name} | {_acc(c)} | {_f(c['macro_f1'])} | {_f(c['macro_auc'])} |")
     if r["hungarian_test"]:
         h = r["hungarian_test"]
         lines += [
             "",
             "## Extra test: Hungarian tickets",
             "",
-            f"Router trained on English only. Accuracy {_ci(h, 'accuracy')}, macro-F1 {h['macro_f1']:.2f} on "
-            f"{h['n']} tickets.",
-            "",
-            *_per_class_rows(h["per_class"]),
+            f"Router trained on all English tasks. Accuracy {_acc(h)}, macro-F1 {_f(h['macro_f1'])} "
+            f"on {h['n']} tickets.",
         ]
+    a = r["agreement"]
     lines += [
         "",
-        "## Scope label against the model-success label",
+        "## How the scope label relates to other labels",
         "",
-        "Model-success label: the cheapest ladder step that solved the task in the labelling run "
-        f"`{r['run'].get('report', '')}` (ladder: "
-        + ", ".join(f"{k} `{v}`" for k, v in r["run"].get("ladder", {}).items())
-        + "); none: no step solved it.",
+        "SWE-bench Verified: human estimate of the time to fix (<15 min light, 15 min to 1 hour medium, more heavy).",
         "",
-        *_agreement_rows(r["agreement_success_vs_scope"]),
+        *_agreement_rows(a["human_time"], "human time"),
         "",
-        "## Scope label against the ticket authors' difficulty (English tickets)",
+        "Bank tickets: the authors' easy, medium, hard.",
         "",
-        "Authors' easy, medium, hard read as light, medium, heavy.",
+        *_agreement_rows(a["author"], "authors"),
         "",
-        *_agreement_rows(r["agreement_author_vs_scope"]),
+        f"Labelling run `{r['run'].get('report', '')}`: the cheapest ladder step that solved the task "
+        "(none: no step solved it).",
+        "",
+        *_agreement_rows(a["success"], "model success"),
     ]
     o = r["routing_outcome"]
     if o:
@@ -534,9 +711,8 @@ def markdown(r: dict[str, Any]) -> str:
             "",
             "## Routing outcome on the labelling run's tasks",
             "",
-            f"{o['always_heavy']['n']} tasks, pass rate and cost from the measured answers (tasks no step solves "
-            "count as failures for every strategy). Router decisions are out-of-fold. Prices: the tiers file "
-            "used for the run.",
+            f"{o['always_heavy']['n']} tasks; pass rate and cost from the measured answers (Bedrock prices of the "
+            "models that were run; reasoning tokens billed as output). Router decisions are held out by source.",
             "",
             "| Strategy | Pass rate | Cost per 1,000 requests | Mix (light/medium/heavy) |",
             "|---|---|---|---|",
@@ -546,8 +722,7 @@ def markdown(r: dict[str, Any]) -> str:
             ("always medium", o["always_medium"]),
             ("always heavy", o["always_heavy"]),
             ("route by the scope label itself", o["scope_label"]),
-        ]
-        named += [(f"router, tau {t['tau']}", t) for t in o["taus"]]
+        ] + [(f"router, tau {t['tau']}", t) for t in o["taus"]]
         for name, x in named:
             m = x["mix"]
             lines.append(
@@ -558,10 +733,10 @@ def markdown(r: dict[str, Any]) -> str:
         "",
         "## Limits",
         "",
-        "- The scope label is our rubric applied to the reference solution, not OTP's human label. How well it "
-        "matches OTP's labels is known only on OTP's data.",
-        "- Labels within one benchmark suite are similar, so a text classifier can partly learn the suite; "
-        "leave-one-suite-out shows how much.",
+        "- The scope label is our rubric applied to the size of the work, not OTP's human label; the agreement "
+        "tables above show how it relates to human estimates where they exist.",
+        "- SWE-bench issues describe a problem, not the size of the fix; the label comes from the fix that was made.",
+        "- The hand-written heavy tasks are ours; they are written in varied styles, but they are one source.",
         "",
     ]
     return "\n".join(lines)

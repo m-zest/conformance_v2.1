@@ -14,13 +14,14 @@ import asyncio
 import json
 import re
 import shutil
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from statistics import mean
-from typing import Any
+from typing import Any, Protocol
 
 from ..cache import Store
-from ..llm import LiteLLMModel
+from ..llm import Completion, LiteLLMModel
 from ..prices import GroupPrice
 from ..prompts import messages
 from ..tasks import Task
@@ -39,9 +40,17 @@ Judge the scope of the work asked for, not how hard it is to think about. Reply 
 OUTPUT_TOKEN_SCENARIOS = (100, 300, 800)  # per call; a short JSON answer, plus reasoning for reasoning models
 
 
-def judge_messages(task: Task) -> list[dict[str, str]]:
-    text = "\n\n".join(m["content"] for m in messages(task))
-    return [{"role": "system", "content": RUBRIC}, {"role": "user", "content": f"Task:\n\n{text}"}]
+MAX_TASK_CHARS = 12_000  # long issues are cut, the same way for every judge call
+
+
+def judge_messages(text: str) -> list[dict[str, str]]:
+    """The rubric and the task text only (no harness prompt), as the router sees it."""
+    return [{"role": "system", "content": RUBRIC}, {"role": "user", "content": f"Task:\n\n{text[:MAX_TASK_CHARS]}"}]
+
+
+class Judged(Protocol):
+    uid: str
+    text: str
 
 
 def parse(text: str) -> str | None:
@@ -68,8 +77,8 @@ def chars_per_token(store: Store, group: str, tasks: dict[str, Task]) -> float |
     return mean(ratios) if ratios else None
 
 
-def estimate(tasks: list[Task], price: GroupPrice, chars_token: float) -> dict[str, Any]:
-    chars = [sum(len(m["content"]) for m in judge_messages(t)) for t in tasks]
+def estimate(tasks: Sequence[Judged], price: GroupPrice, chars_token: float) -> dict[str, Any]:
+    chars = [sum(len(m["content"]) for m in judge_messages(t.text)) for t in tasks]
     input_tokens = sum(c / chars_token for c in chars)
     rows = []
     for out in OUTPUT_TOKEN_SCENARIOS:
@@ -86,30 +95,73 @@ def estimate(tasks: list[Task], price: GroupPrice, chars_token: float) -> dict[s
     }
 
 
+class DirectModel:
+    """Calls a model through the LiteLLM Python SDK with the group's parameters from the tiers file,
+    for running the judge without the LiteLLM proxy. Credentials come from the environment."""
+
+    def __init__(self, price: GroupPrice, attempts: int = 4) -> None:
+        self.params = {k: v for k, v in price.params.items() if k != "model"}
+        self.model = price.model
+        self.attempts = attempts
+
+    async def complete(self, messages_: list[dict[str, str]], params: dict[str, Any]) -> Completion:
+        import litellm
+
+        error = ""
+        for attempt in range(1, self.attempts + 1):
+            try:
+                resp = await litellm.acompletion(model=self.model, messages=messages_, **{**self.params, **params})
+            except Exception as exc:
+                error = f"{type(exc).__name__}: {exc}"[:300]
+                await asyncio.sleep(2**attempt)
+                continue
+            data = resp.model_dump()
+            usage = data.get("usage") or {}
+            details = usage.get("completion_tokens_details") or {}
+            return Completion(
+                text=str((data["choices"][0].get("message") or {}).get("content") or ""),
+                input_tokens=int(usage.get("prompt_tokens") or 0),
+                output_tokens=int(usage.get("completion_tokens") or 0),
+                reasoning_tokens=int(details.get("reasoning_tokens") or 0),
+                attempts=attempt,
+            )
+        return Completion(text="", error=error, attempts=self.attempts)
+
+
+class ProxyModel:
+    def __init__(self, group: str, url: str, key: str) -> None:
+        self.group = group
+        self.client = LiteLLMModel(url, key, 120)
+
+    async def complete(self, messages_: list[dict[str, str]], params: dict[str, Any]) -> Completion:
+        return await self.client.complete(self.group, None, messages_, params)  # type: ignore[arg-type]
+
+    async def close(self) -> None:
+        await self.client.close()
+
+
 async def run(
-    tasks: list[Task],
+    tasks: Sequence[Judged],
     group: str,
     price: GroupPrice,
-    url: str,
-    key: str,
+    model: DirectModel | ProxyModel,
     out_root: Path,
     cap_usd: float,
     params: dict[str, Any] | None = None,
     concurrency: int = 8,
 ) -> Path:
-    model = LiteLLMModel(url, key, 120)
     spent = 0.0
     verdicts: dict[str, dict[str, Any]] = {}
     lock = asyncio.Lock()
     sem = asyncio.Semaphore(concurrency)
 
-    async def one(task: Task) -> None:
+    async def one(task: Judged) -> None:
         nonlocal spent
         async with sem:
             async with lock:
                 if spent >= cap_usd:
                     return
-            c = await model.complete(group, task, judge_messages(task), {"max_tokens": 1024, **(params or {})})
+            c = await model.complete(judge_messages(task.text), {"max_tokens": 1024, **(params or {})})
             cost = price.cost(c.input_tokens, c.output_tokens, c.reasoning_tokens)
             async with lock:
                 spent += cost
@@ -125,7 +177,8 @@ async def run(
     try:
         await asyncio.gather(*(one(t) for t in tasks))
     finally:
-        await model.close()
+        if isinstance(model, ProxyModel):
+            await model.close()
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out = out_root / f"{stamp}-judge"
     out.mkdir(parents=True, exist_ok=True)
@@ -137,6 +190,8 @@ async def run(
                 "rubric": RUBRIC,
                 "spent_usd": spent,
                 "cap_usd": cap_usd,
+                "params": {"max_tokens": 1024, **(params or {})},
+                "max_task_chars": MAX_TASK_CHARS,
                 "verdicts": verdicts,
             },
             indent=1,

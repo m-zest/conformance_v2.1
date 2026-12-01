@@ -13,19 +13,14 @@ def test_parse_reads_json_or_the_last_label_word() -> None:
 
 
 def test_estimate_prices_every_scenario_without_calls() -> None:
-    task = SimpleNamespace(
-        prompt="Fix the bug in f.",
-        language="python",
-        entry_point="f",
-        suite="s",
-        task_id="t",
-        starter="",
-        task_type="bug_fix",
-        lang="en",
-        metadata={},
-        grader={},
-    )
+    item = SimpleNamespace(uid="s/t", text="Fix the bug in f.")
     price = GroupPrice("g", "m", 1.0, 10.0, {}, False, "")
-    e = judge.estimate([task] * 10, price, chars_token=4.0)  # type: ignore[list-item]
+    e = judge.estimate([item] * 10, price, chars_token=4.0)
     assert e["calls"] == 10 and len(e["scenarios"]) == 3
     assert e["scenarios"][0]["usd"] < e["scenarios"][-1]["usd"]
+
+
+def test_judge_sees_the_rubric_and_the_task_text_only() -> None:
+    msgs = judge.judge_messages("x" * 20_000)
+    assert msgs[0]["role"] == "system" and "library MVP" in msgs[0]["content"]
+    assert len(msgs[1]["content"]) <= judge.MAX_TASK_CHARS + len("Task:\n\n")

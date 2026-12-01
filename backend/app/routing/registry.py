@@ -1,8 +1,10 @@
 """Model registry: which model serves each difficulty class, read from a per-installation file.
 
 The router predicts a difficulty class (light, medium, heavy) with calibrated probabilities. The
-registry turns a class into a model: the cheapest available model whose `serves` class is at least
-the predicted class. Models, capabilities and prices are configuration, so another organisation's
+registry turns a class into a model: the cheapest available model allowed for that class. `serves` says
+which classes a model may take: one class means that class and every lighter one (a model trusted with
+heavy work may also take light work); a list names the classes exactly. The installation decides this.
+Models, capabilities and prices are configuration, so another organisation's
 models plug in without code changes (deploy/registry/).
 
 Prices are optional. A missing price is taken from the LiteLLM configuration when that has one,
@@ -32,6 +34,7 @@ class ModelEntry:
     name: str
     provider: str
     serves: str                      # highest difficulty class this model is trusted with
+    classes: tuple[str, ...] = ()    # the classes it may take; from `serves` (a class or a list)
     input_per_mtok: float | None = None
     output_per_mtok: float | None = None
     price_source: str = ""
@@ -39,6 +42,10 @@ class ModelEntry:
     available: bool = True
     order: int = 100
     note: str = ""
+
+    @property
+    def allowed(self) -> tuple[str, ...]:
+        return self.classes or tuple(c for c in CLASSES if RANK[c] <= RANK[self.serves])
 
     @property
     def priced(self) -> bool:
@@ -50,7 +57,7 @@ class ModelEntry:
         return (input_tokens * self.input_per_mtok + output_tokens * self.output_per_mtok) / 1_000_000  # type: ignore[operator]
 
     def public(self) -> dict[str, Any]:
-        return {"alias": self.alias, "name": self.name, "provider": self.provider, "serves": self.serves,
+        return {"alias": self.alias, "name": self.name, "provider": self.provider, "serves": self.serves, "classes": list(self.allowed),
                 "input_per_mtok": self.input_per_mtok, "output_per_mtok": self.output_per_mtok,
                 "price_source": self.price_source, "context_tokens": self.context_tokens,
                 "available": self.available, "order": self.order, "note": self.note}
@@ -74,7 +81,7 @@ class Registry:
     def eligible(self, difficulty: str) -> list[ModelEntry]:
         if difficulty not in RANK:
             raise RegistryError(f"unknown difficulty class {difficulty!r}")
-        return [m for m in self.models if m.available and RANK[m.serves] >= RANK[difficulty]]
+        return [m for m in self.models if m.available and difficulty in m.allowed]
 
     def choose(self, difficulty: str) -> Choice:
         """The model for a predicted difficulty class."""
@@ -132,12 +139,16 @@ def parse(raw: Any, path: str = "") -> Registry:
         if alias in seen:
             raise RegistryError(f"{where}: alias {alias} appears twice")
         seen.add(alias)
-        serves = str(item.get("serves", ""))
-        if serves not in RANK:
-            raise RegistryError(f"{where} ({alias}): serves must be one of {', '.join(CLASSES)}")
+        raw_serves = item.get("serves", "")
+        listed = [str(x) for x in raw_serves] if isinstance(raw_serves, list) else [str(raw_serves)]
+        if not listed or any(x not in RANK for x in listed):
+            raise RegistryError(f"{where} ({alias}): serves must be one of {', '.join(CLASSES)}, or a list of them")
+        serves = max(listed, key=lambda x: RANK[x])
+        classes = tuple(c for c in CLASSES if c in listed) if isinstance(raw_serves, list) else tuple(
+            c for c in CLASSES if RANK[c] <= RANK[serves])
         entries.append(ModelEntry(
             alias=alias, name=str(item.get("name") or alias), provider=str(item.get("provider") or ""),
-            serves=serves, input_per_mtok=_number(item.get("input_per_mtok"), "input_per_mtok", where),
+            serves=serves, classes=classes, input_per_mtok=_number(item.get("input_per_mtok"), "input_per_mtok", where),
             output_per_mtok=_number(item.get("output_per_mtok"), "output_per_mtok", where),
             price_source=str(item.get("price_source") or ""),
             context_tokens=int(item["context_tokens"]) if item.get("context_tokens") else None,

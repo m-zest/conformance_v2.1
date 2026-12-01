@@ -34,6 +34,7 @@ def _sigmoid(z: np.ndarray) -> np.ndarray:
 @dataclass
 class OrdinalRouter:
     c: float = 0.5  # inverse regularisation strength
+    balanced: bool = True  # weight classes equally when fitting
     tau: float = 0.7
     features: tuple[str, ...] = FEATURE_NAMES
     mean: list[float] = field(default_factory=list)
@@ -66,7 +67,7 @@ class OrdinalRouter:
                 self.bias.append(0.0)
                 self.constant[k] = float(target[0])
                 continue
-            clf = LogisticRegression(C=self.c, class_weight="balanced", max_iter=2000)
+            clf = LogisticRegression(C=self.c, class_weight="balanced" if self.balanced else None, max_iter=2000)
             clf.fit(z, target)
             self.weights.append(clf.coef_[0].tolist())
             self.bias.append(float(clf.intercept_[0]))

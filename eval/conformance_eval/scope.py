@@ -156,3 +156,27 @@ def label(task: Any, passing_answer: str | None = None) -> Scope:
     else:
         cls = "heavy"
     return Scope(cls, basis, n, defs, files, f"{n} solution lines, {defs} definitions")
+
+
+def patch_stats(patch: str) -> tuple[int, int]:
+    """Files touched and logical lines changed (added or removed, without blanks and comments) in a
+    unified diff."""
+    files = 0
+    changed = 0
+    for line in patch.splitlines():
+        if line.startswith("diff --git"):
+            files += 1
+        elif line.startswith(("+", "-")) and not line.startswith(("+++", "---")):
+            text = line[1:].strip()
+            if text and not text.startswith("#"):
+                changed += 1
+    return files, changed
+
+
+def patch_label(patch: str) -> Scope:
+    """Scope label of a real change, from its patch: the edit rubric above."""
+    files, n = patch_stats(patch)
+    if files >= MANY_FILES:
+        return Scope("heavy", "patch", n, 0, files, f"patch across {files} files")
+    cls = "light" if n <= EDIT_LIGHT else "medium" if n <= EDIT_MEDIUM else "heavy"
+    return Scope(cls, "patch", n, 0, files, f"{n} lines changed in {files} file(s)")

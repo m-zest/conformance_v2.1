@@ -1,0 +1,329 @@
+# Hand-written heavy tasks: English task descriptions, all heavy by OTP's definition (library MVP,
+# major refactor, rewrite in another language). Written by the team for the router's training and
+# evaluation data; varied on purpose in length, tone and format so that style does not give the
+# label away. Description only: no reference solution, no tests, never executed.
+#
+# kind: library_mvp | major_refactor | rewrite
+
+tasks:
+  - id: ledger-library
+    kind: library_mvp
+    text: |
+      We need a small double-entry ledger library in Python that other teams can import. Accounts
+      have a currency and a type (asset, liability, income, expense). Journal entries hold two or
+      more postings that must balance per currency. Provide: creating accounts, posting entries
+      atomically, reversing an entry, balances at a point in time, and a trial balance report.
+      Money must be Decimal. Persist to SQLite through a repository interface so we can swap in
+      Postgres later. Include a proper package layout, type hints, docs and a test suite.
+
+  - id: cobol-interest-to-java
+    kind: rewrite
+    text: |
+      Port the nightly interest accrual batch from COBOL to Java 21. The program reads the
+      ACCOUNTS file, applies the rate table by product code and day-count convention, writes
+      ACCRUALS, and produces a control report with record counts and totals. Behaviour must
+      match the current output byte for byte on last quarter's files. Copybooks for the three
+      record layouts are attached. Use BigDecimal, keep the packed-decimal rounding rules, and
+      structure it as a Spring Batch job with reader, processor and writer.
+
+  - id: split-monolith-payments
+    kind: major_refactor
+    text: >-
+      payments-service has grown to 40k lines in one package. Split it into domain, application and
+      infrastructure layers, move the SWIFT and SEPA adapters behind ports, remove the static
+      singletons, and get the circular imports out. No behaviour change; the existing integration
+      tests must pass at every step.
+
+  - id: rate-limiter-lib
+    kind: library_mvp
+    text: |
+      Title: Shared rate limiting library (MVP)
+
+      Context: four services each have their own copy-pasted token bucket. They disagree under
+      load and none of them works across replicas.
+
+      Scope:
+      - token bucket and sliding window algorithms
+      - in-memory and Redis backends behind one interface
+      - async and sync APIs
+      - per-key limits loaded from YAML, hot reload
+      - metrics hooks (allowed, rejected, wait time)
+      - packaging, docs, benchmarks and tests
+
+      Out of scope: UI.
+
+  - id: perl-reports-to-python
+    kind: rewrite
+    text: |
+      Rewrite reports.pl (about 2,500 lines of Perl, attached) in Python 3. It builds the monthly
+      branch performance reports from three CSV extracts, does a lot of regex-based cleaning,
+      aggregates by branch and product, and writes Excel files with formatting. Keep the output
+      identical, replace the hand-rolled CSV parsing with the csv module, and split it into
+      modules with tests.
+
+  - id: sync-to-async-api
+    kind: major_refactor
+    text: |
+      Move the customer API from Flask with synchronous SQLAlchemy to FastAPI with async database
+      access. That covers 63 endpoints, the auth middleware, background jobs that currently use
+      threads, and the test suite. Plan the migration so both versions can run side by side behind
+      the gateway during the switch.
+
+  - id: feature-flags
+    kind: library_mvp
+    text: >-
+      Build us a feature flag library MVP: flags with targeting rules (user, segment, percentage rollout), a JSON rules file and an HTTP admin API, SDK for Python services with local caching and change notifications, an audit log of every change, and tests.
+
+  - id: vb6-to-csharp
+    kind: rewrite
+    text: |
+      Hi team,
+
+      the old loan calculator desktop app is still VB6 and the last machine that can build it is
+      dying. Could you rewrite it in C# (.NET 8)? It has five forms, an amortisation engine, a
+      printing module and talks to an Access database. The engine is the important part and the
+      numbers must match. A plain WPF front end is fine.
+
+      Thanks, Péter
+
+  - id: event-sourcing-accounts
+    kind: major_refactor
+    text: |
+      Re-architect the account module from CRUD tables to event sourcing. Model account opened,
+      deposited, withdrawn, frozen and closed as events, build projections for balance and
+      statement views, add snapshotting, and write a migration that turns the current table
+      state into an opening event per account. Every existing read endpoint must keep returning
+      the same data.
+
+  - id: iso20022-parser
+    kind: library_mvp
+    text: |
+      We want an internal Python package for ISO 20022 messages: parse and generate pain.001,
+      pain.002, camt.053 and camt.054, validate against the XSDs, expose typed dataclasses, and
+      round-trip without losing fields. Include sample messages, a CLI to validate files, and
+      docs. Version 1 can skip the rarely used optional blocks, but must say which ones.
+
+  - id: matlab-risk-to-python
+    kind: rewrite
+    text: >-
+      The market risk team's VaR model lives in about 30 MATLAB scripts (historical simulation,
+      Monte Carlo with Cholesky, backtesting with Kupiec test). Port all of it to Python with
+      NumPy and pandas, package it, and show on the attached data that the results agree to 1e-8.
+
+  - id: god-class-breakup
+    kind: major_refactor
+    text: |
+      `CustomerManager.java` is 9,000 lines and does everything: validation, persistence, email,
+      PDF statements, KYC calls and caching. Break it into focused services with clear interfaces,
+      introduce dependency injection, and add the unit tests that are missing today. Keep the
+      public methods working for the callers until they are migrated.
+
+  - id: config-library
+    kind: library_mvp
+    text: |
+      Config library for our Python services, first version:
+        * layered sources: defaults, YAML files, environment variables, Vault secrets
+        * typed schema with validation and clear error messages
+        * reload on change without restarting
+        * redaction of secrets in logs and dumps
+        * tests and a short guide
+      Every service will depend on it, so the API has to be stable and documented.
+
+  - id: shell-scripts-to-go
+    kind: rewrite
+    text: |
+      Replace our deployment shell scripts (deploy.sh, rollback.sh, health.sh and the 14 helpers
+      they source) with a single Go CLI. It needs the same subcommands and flags, proper error
+      handling instead of `set -e` surprises, retries for the API calls, structured logs, and
+      tests. The scripts are attached.
+
+  - id: orm-swap
+    kind: major_refactor
+    text: >-
+      Replace the hand-written SQL in the reporting backend (around 300 queries spread over 80 files) with SQLAlchemy Core, add a migration tool, and make it run on both Oracle and PostgreSQL. Results must not change.
+
+  - id: kyc-workflow-engine
+    kind: library_mvp
+    text: |
+      Build a minimal workflow engine for KYC onboarding: steps defined in YAML (document upload,
+      sanctions screening, manual review, approval), states persisted, timers and reminders,
+      retries for external calls, an audit trail, and a REST API to start and query cases. MVP,
+      but it has to be solid enough for a pilot with one branch.
+
+  - id: excel-vba-to-python
+    kind: rewrite
+    text: |
+      Our treasury desk runs the liquidity forecast in an Excel workbook with ~4,000 lines of VBA.
+      Rewrite the logic in Python as a service: same inputs (the three CSV feeds), same outputs
+      (the forecast table and the alerts), scheduled daily, with tests that compare against the
+      workbook's results for the last 60 days.
+
+  - id: python2-to-3-batch
+    kind: major_refactor
+    text: >-
+      Migrate the settlement batch system from Python 2.7 to Python 3.12. 120 modules, heavy use of
+      str/bytes mixing, old-style classes, print statements, a vendored copy of an unmaintained XML
+      library, and pickled state files that have to keep loading. Ship it in reviewable steps.
+
+  - id: fx-pricing-lib
+    kind: library_mvp
+    text: |
+      I'd like a pricing library for FX products we quote to corporate clients: spot, forwards
+      with forward points from a curve, swaps and simple vanilla options with Garman-Kohlhagen.
+      Curves bootstrapped from deposit and forward quotes, holiday calendars per currency pair,
+      Decimal-safe rounding per currency, and a clean API. Tests against the examples in the
+      product spec (attached).
+
+  - id: java-to-kotlin-service
+    kind: rewrite
+    text: >-
+      Rewrite the card-limits service from Java 8 to idiomatic Kotlin with coroutines. 25 classes, REST controllers, a Kafka consumer and a JPA layer; keep the API contract and the tests green.
+
+  - id: callback-hell
+    kind: major_refactor
+    text: |
+      The Node.js notification service is one long chain of nested callbacks (some 7 levels deep)
+      with errors swallowed in half the places. Refactor the whole service to async/await, add
+      consistent error handling and retries, split the 1,800-line index.js into modules, and
+      raise test coverage from 10% to at least 70%.
+
+  - id: audit-log-lib
+    kind: library_mvp
+    text: |
+      Write a tamper-evident audit log library: append-only records, each hash-chained to the
+      previous one and signed, pluggable storage (file, S3, database), verification tooling that
+      finds the first broken link, retention and export. Python, typed, tested, documented.
+
+  - id: sas-to-pyspark
+    kind: rewrite
+    text: |
+      Convert the credit scoring data preparation from SAS to PySpark: 18 SAS programs with
+      DATA steps, PROC SQL, PROC SORT NODUPKEY, retained variables and macro loops. The output
+      datasets must match row for row. Document every place where SAS semantics (missing values,
+      sort stability) needed special handling.
+
+  - id: multi-tenant
+    kind: major_refactor
+    text: |
+      Make the loan origination platform multi-tenant. Today it assumes one bank everywhere:
+      configuration, database schema, caching keys, file storage paths, background jobs and
+      reports. Introduce a tenant context, isolate data per tenant, and migrate the existing bank
+      as the first tenant without downtime.
+
+  - id: test-data-generator
+    kind: library_mvp
+    text: >-
+      Create a library that generates realistic but synthetic banking test data: customers with
+      valid-looking Hungarian and EU identifiers, accounts, card numbers that pass Luhn, transaction
+      histories with seasonality, and consistent relations between them. Seedable, configurable
+      volumes, exports to CSV and Parquet, no real personal data ever.
+
+  - id: delphi-to-web
+    kind: rewrite
+    text: |
+      The branch cash management tool is a Delphi 7 application. Rebuild it as a web application:
+      TypeScript and React front end, Python API, PostgreSQL. Feature parity with the current
+      screens (cash orders, vault balances, transport scheduling, end-of-day reconciliation) and
+      a data migration from the Firebird database.
+
+  - id: hexagonal-cards
+    kind: major_refactor
+    text: >-
+      Restructure the cards module into hexagonal architecture. Domain logic is tangled with Spring controllers and JDBC templates in roughly 150 classes; pull the domain out, define ports for persistence, messaging and the card processor, and keep every endpoint working.
+
+  - id: statement-renderer
+    kind: library_mvp
+    text: |
+      We need a statement rendering library:
+      1. input: account, period and transactions as JSON
+      2. templates per product and language (HU, EN), with the bank's branding
+      3. output: PDF/A for archiving and accessible HTML
+      4. page breaks that never split a transaction line, running totals per page
+      5. tests with golden files
+      Build the first usable version.
+
+  - id: r-to-python-models
+    kind: rewrite
+    text: |
+      Port the collections team's R code (about 5k lines: data cleaning with dplyr, glm and
+      gradient boosting models, scorecards, and Shiny dashboards) to Python. Models must give the
+      same scores on the validation set; dashboards can become a Streamlit app.
+
+  - id: logging-overhaul
+    kind: major_refactor
+    text: |
+      Replace print statements and three different logging setups across all 40 microservices
+      with structured JSON logging, correlation IDs passed through HTTP and Kafka, PII redaction,
+      and consistent log levels. Provide a shared module and migrate every service.
+
+  - id: reconciliation-engine
+    kind: library_mvp
+    text: |
+      Build a reconciliation engine as a reusable package: load two sides (ledger and bank
+      statement), match one-to-one, one-to-many and many-to-many with configurable tolerance
+      rules, explain why each item matched or not, persist break cases and their resolution, and
+      report ageing of open breaks. MVP for the payments team, but designed for other teams to
+      configure their own rules.
+
+  - id: cpp-to-rust
+    kind: rewrite
+    text: >-
+      Rewrite the low-latency market data feed handler from C++ to Rust. It parses the exchange's binary protocol, rebuilds order books for 2,000 instruments and publishes snapshots over shared memory. Throughput and latency must be at least as good; include benchmarks and fuzz tests for the parser.
+
+  - id: monorepo-split
+    kind: major_refactor
+    text: |
+      Split the mobile banking backend monorepo into separately deployable services for accounts,
+      payments and notifications. Untangle the shared database tables, introduce APIs where modules
+      currently read each other's tables, and set up separate CI pipelines. Nothing may break for
+      the apps in production.
+
+  - id: consent-management
+    kind: library_mvp
+    text: |
+      PSD2 consent management, first version, as a service with a client library: create, read
+      and revoke consents for account information and payment initiation, expiry and the 90-day
+      re-authentication rule, scopes per account, an audit trail, and webhook notifications to
+      third-party providers. With tests and an OpenAPI spec.
+
+  - id: fortran-to-python
+    kind: rewrite
+    text: >-
+      There is an old Fortran 77 program that computes the bank's interest rate risk (gap analysis
+      and duration). Rewrite it in Python with NumPy, keep the numbers identical on the reference
+      inputs, and make it readable: the current code is 3,000 lines with GOTOs and COMMON blocks.
+
+  - id: dependency-injection
+    kind: major_refactor
+    text: |
+      Our Python services create their own database connections, HTTP clients and config objects
+      everywhere (we counted 400+ places). Introduce a composition root and dependency injection
+      across the codebase so components can be tested in isolation, then remove the global state.
+
+  - id: search-library
+    kind: library_mvp
+    text: |
+      A small full-text search library for our internal knowledge base: tokenisation for
+      Hungarian and English (stemming, accents), an inverted index with BM25 ranking, phrase and
+      prefix queries, incremental updates, and persistence. First usable version with benchmarks
+      on our 50k documents.
+
+  - id: angularjs-to-react
+    kind: rewrite
+    text: >-
+      Migrate the internet banking front end from AngularJS 1.5 to React with TypeScript. About 120 screens, custom directives for forms and validation, and a homemade router; do it screen by screen inside the existing shell so we can ship gradually.
+
+  - id: error-handling-overhaul
+    kind: major_refactor
+    text: |
+      Error handling in the core banking adapter is inconsistent: some functions return None,
+      some return error codes, some raise generic Exception, and retries are scattered. Define an
+      exception hierarchy, a retry and circuit-breaker policy, and apply it across the adapter's
+      90 modules, with tests for each failure path.
+
+  - id: scheduler-lib
+    kind: library_mvp
+    text: |
+      Job scheduler library MVP for batch jobs: cron and calendar-based schedules (bank holidays
+      per country), dependencies between jobs, retries with backoff, distributed locking so a job
+      runs once across nodes, history and alerts. Python package plus a tiny web view of runs.

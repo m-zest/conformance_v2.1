@@ -1,0 +1,48 @@
+# Model registry for OTP, CLOUD-ONLY scenario: the Azure AI Foundry GPT models only, no local models.
+# Same prices and `serves` as registry.otp.yaml; reported next to it so both scenarios are visible.
+# See README.md in this folder for how `serves` decides which model may take which class.
+#
+# Prices: public Azure AI Foundry list prices, Standard, Data Zone (EU), short context, region Sweden
+# Central, EUR per 1M tokens, retrieved 2026-11-30. Reasoning tokens are billed as output.
+
+version: 1
+name: OTP cloud-only (Azure AI Foundry GPT models)
+currency: EUR
+reference_tokens: {input: 1500, output: 500}
+models:
+  - alias: otp-gpt-5.6-luna
+    name: GPT-5.6 Luna
+    provider: azure_ai_foundry
+    serves: light
+    input_per_mtok: 0.1975
+    output_per_mtok: 1.1850
+    price_source: "Azure AI Foundry list price, Data Zone EU (5.6 luna ShortCo Inp|Opt Std DZ, effective 2026-08-01)"
+    order: 20
+    note: "serves: assumption"
+  - alias: otp-gpt-5.6-terra
+    name: GPT-5.6 Terra
+    provider: azure_ai_foundry
+    serves: medium
+    input_per_mtok: 1.9750
+    output_per_mtok: 11.8497
+    price_source: "Azure AI Foundry list price, Data Zone EU (5.6 terra ShortCo Inp|Opt Std DZ, effective 2026-08-01)"
+    order: 40
+    note: "serves: assumption"
+  - alias: otp-gpt-5.6-sol
+    name: GPT-5.6 Sol
+    provider: azure_ai_foundry
+    serves: heavy
+    input_per_mtok: 3.9499
+    output_per_mtok: 19.7495
+    price_source: "Azure AI Foundry list price, Data Zone EU (5.6 sol ShortCo Inp|Opt Std DZ, effective 2026-09-01)"
+    order: 60
+    note: "serves: assumption"
+  - alias: otp-gpt-6.1
+    name: GPT-6.1 Sol
+    provider: azure_ai_foundry
+    serves: heavy
+    input_per_mtok: 2.1545
+    output_per_mtok: 10.7725
+    price_source: "Azure AI Foundry list price, Data Zone EU (6.1-sol ShortCo Inp|Opt Std DZ, effective 2026-10-01)"
+    order: 70
+    note: "serves: assumption; the strongest model, the always-heavy baseline"
