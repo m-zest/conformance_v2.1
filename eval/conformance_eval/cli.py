@@ -410,6 +410,31 @@ def judge_command(config: EvalConfig, group: str | None, yes: bool) -> None:
     out(f"Judge verdicts: {path.relative_to(config.root)}/verdicts.json. Rerun the router study to compare.")
 
 
+def otp_command(
+    config: EvalConfig, mapping: Path, router: Path | None, registry: Path | None, tau: float | None
+) -> None:
+    """Route OTP's tasks and score routing against OTP's light/medium/heavy labels. No model call."""
+    import os
+
+    from . import otp
+
+    root = config.root
+    mapping = mapping if mapping.is_absolute() else root / mapping
+    router = router or config.reports_dir / "latest-router-scope" / "router.json"
+    if not router.exists():
+        raise SystemExit(f"No trained router at {router}. Run make eval-router first.")
+    registry_file = registry or Path(os.getenv("EVAL_REGISTRY_FILE", "/etc/conformance/registry/registry.otp.yaml"))
+    if not registry_file.exists():
+        fallback = root.parent / "deploy" / "registry" / "registry.otp.yaml"
+        registry_file = fallback if fallback.exists() else registry_file
+    routes = otp.registry_routes(registry_file) if registry_file.exists() else None
+    try:
+        path = otp.run(mapping, root, router, config.reports_dir, routes, tau)
+    except otp.OtpDataError as exc:
+        raise SystemExit(f"OTP data: {exc}") from exc
+    out(f"OTP report: {path.relative_to(config.root)}/report.md")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conformance_eval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -429,6 +454,7 @@ def main(argv: list[str] | None = None) -> int:
             "inspect",
             "router",
             "judge",
+            "otp",
         ],
     )
     parser.add_argument("--run", default="pilot", choices=["pilot", "full", "quick"], help="for report: which run")
@@ -437,6 +463,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", type=Path, help="evaluation settings (default config/eval.yaml)")
     parser.add_argument("--yes", action="store_true", help="start a paid run without asking")
     parser.add_argument("--group", help="for inspect: the candidate whose failures to show (default: the heavy step)")
+    parser.add_argument("--mapping", type=Path, default=Path("config/otp.mapping.yaml"), help="for otp: the mapping")
+    parser.add_argument("--router", type=Path, help="for otp: router.json (default: the latest scope router)")
+    parser.add_argument("--registry", type=Path, help="for otp: model registry (default: registry.otp.yaml)")
+    parser.add_argument("--tau", type=float, help="for otp: override the router's tau")
     args = parser.parse_args(argv)
     config = config_module.load(args.config)
     started = time.monotonic()
@@ -472,6 +502,8 @@ def main(argv: list[str] | None = None) -> int:
         router_study(config, args.run)
     elif args.command == "judge":
         judge_command(config, args.group, args.yes)
+    elif args.command == "otp":
+        otp_command(config, args.mapping, args.router, args.registry, args.tau)
     elif args.command == "inspect":
         asyncio.run(inspect_run(config, args.run, args.group, args.local_sandbox))
     elif args.command == "check-cache":

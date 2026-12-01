@@ -75,6 +75,9 @@ eval-report:  ## Rebuild a report from the cache without calling any model (RUN=
 eval-router:  ## Train and evaluate the difficulty router on a run's labels, no model calls (RUN=pilot|full)
 	$(EVAL) router --run $(RUN)
 
+otp-run:  ## Route OTP's tasks, score against OTP's light/medium/heavy labels (MAPPING=config/otp.mapping.yaml)
+	$(EVAL) otp --mapping $(or $(MAPPING),config/otp.mapping.yaml) $(if $(TAU),--tau $(TAU),)
+
 eval-judge:  ## LLM-as-judge baseline: cost estimate only, no model call
 	$(EVAL) judge
 
@@ -94,5 +97,5 @@ eval-test:  ## Evaluation and sandbox tests, lint and type checks (no Docker nee
 	cd eval && python -m pytest -q tests --cov=conformance_eval --cov=sandbox_server --cov-report=term --cov-fail-under=90
 	cd eval && ruff check conformance_eval tests ../sandbox/sandbox_server && python -m mypy conformance_eval
 
-.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test eval-build eval-check eval-inspect eval-router eval-judge eval-judge-run \
+.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test eval-build eval-check eval-inspect eval-router eval-judge eval-judge-run otp-run \
 	eval-fetch eval-selfcheck openlit-password eval-pilot eval-label eval-report eval-quick eval-check-cache eval-test

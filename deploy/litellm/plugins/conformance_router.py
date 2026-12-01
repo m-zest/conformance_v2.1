@@ -130,10 +130,12 @@ class Router:
 
 
 def _text(messages: Any) -> str:
-    """All message text, joined the way the evaluation joins a task's messages."""
+    """The request's user text (system prompts excluded), as the router was trained on task text."""
     parts = []
     for m in messages or ():
-        content = m.get("content") if isinstance(m, dict) else None
+        if not isinstance(m, dict) or m.get("role") == "system":
+            continue
+        content = m.get("content")
         if isinstance(content, str):
             parts.append(content)
         elif isinstance(content, list):

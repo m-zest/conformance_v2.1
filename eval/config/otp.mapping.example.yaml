@@ -1,0 +1,29 @@
+# Mapping for OTP's dataset: copy to config/otp.mapping.yaml and fill in at the final.
+# Only three columns are required: a task id, the task description and the difficulty label.
+# Run: make otp-run MAPPING=config/otp.mapping.yaml
+#
+# This example points at a mock file built from our English bank tickets (labels: our scope rubric),
+# used to rehearse the run before OTP's real file arrives.
+
+data:
+  path: datasets/otp_mock/tasks.csv   # relative to eval/; csv, jsonl or json
+  format: csv
+
+columns:
+  id: task_id
+  text: description                   # one column, or a list of columns joined in order
+  label: difficulty                   # light / medium / heavy
+  task_type: kind                     # optional
+
+# How label values are spelled in the file (case-insensitive). light, medium, heavy and L, M, H work
+# without listing them.
+label_values:
+  Light: light
+  Medium: medium
+  Heavy: heavy
+
+# Optional: OTP's task kinds mapped to our task types (bug_fix, refactor, feature, function, contest).
+task_type_values:
+  bugfix: bug_fix
+  refactor: refactor
+  feature: feature

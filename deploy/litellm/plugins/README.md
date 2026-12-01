@@ -12,7 +12,7 @@ No second gateway is needed.
 ## Use it
 
 1. Put `conformance_router.py`, the proxy config and a trained `router.json`
-   (`eval/reports/latest-router-<run>/router.json`) in the same folder.
+   (`eval/reports/latest-router-scope/router.json`, trained on the scope label) in the same folder.
 2. Add the `conformance-router` entry from the example to the proxy's `model_list` and point its
    `tiers` at the bank's deployments.
 3. Clients call `model: conformance-router`.

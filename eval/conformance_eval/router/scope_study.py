@@ -132,7 +132,9 @@ def build(
                 suite=task.suite,
                 lang=task.lang,
                 task_type=task.task_type,
-                text="\n\n".join(m["content"] for m in msgs),
+                # The task text only, as OTP's description or a gateway request carries it: not our
+                # harness's system prompt.
+                text="\n\n".join(m["content"] for m in msgs if m["role"] != "system"),
                 msgs=msgs,
                 scope=s.label,
                 author=AUTHOR_DIFFICULTY.get(task.difficulty) if task.suite == "tickets" else None,

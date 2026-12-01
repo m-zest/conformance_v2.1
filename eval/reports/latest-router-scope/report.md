@@ -20,25 +20,25 @@ Rubric (`conformance_eval/scope.py`): an edit is light up to 12 changed lines, m
 
 | Metric | Router | Always light |
 |---|---|---|
-| Accuracy (95% CI) | 88.2% (86.0% to 90.5%) | 69.8% |
-| Macro-F1 (95% CI) | 0.86 (0.83 to 0.89) | 0.41 |
+| Accuracy (95% CI) | 89.1% (87.0% to 91.4%) | 69.8% |
+| Macro-F1 (95% CI) | 0.87 (0.84 to 0.90) | 0.41 |
 | Macro ROC-AUC | 0.90 | 0.50 |
-| Brier score | 0.194 | |
-| Expected calibration error | 0.052 | |
+| Brier score | 0.195 | |
+| Expected calibration error | 0.048 | |
 
 Accuracy over the 20 repeats: 0.88 to 0.89.
 
 | Class | Support | Predicted | Precision | Recall |
 |---|---|---|---|---|
-| light | 527 | 534 | 91.0% | 92.2% |
-| medium | 228 | 221 | 81.4% | 78.9% |
+| light | 527 | 541 | 91.1% | 93.5% |
+| medium | 228 | 214 | 84.1% | 78.9% |
 | heavy | 0 | 0 | n/a | n/a |
 
 ## Baselines on the same English tasks
 
 | Classifier | n | Accuracy (95% CI) | Macro-F1 | light P / R | medium P / R | heavy P / R |
 |---|---|---|---|---|---|---|
-| Router (trained) | 755 | 88.2% (86.0% to 90.5%) | 0.86 | 91.0% / 92.2% | 81.4% / 78.9% | n/a / n/a |
+| Router (trained) | 755 | 89.1% (87.0% to 91.4%) | 0.87 | 91.1% / 93.5% | 84.1% / 78.9% | n/a / n/a |
 | Always light | 755 | 69.8% (66.6% to 73.2%) | 0.41 | 69.8% / 100.0% | n/a / 0.0% | n/a / n/a |
 | LiteLLM complexity_router heuristic (1.109.1) | 755 | 28.7% (25.6% to 32.1%) | 0.15 | 37.5% / 0.6% | 29.1% / 93.9% | 0.0% / n/a |
 | LiteLLM complexity_router heuristic_v2 (1.109.1) | 755 | 27.2% (24.0% to 30.5%) | 0.26 | 46.3% / 26.9% | 14.1% / 27.6% | n/a / n/a |
@@ -48,20 +48,20 @@ Accuracy over the 20 repeats: 0.88 to 0.89.
 
 | Held-out suite | n | Labels | Router accuracy | Majority class (train) | Its accuracy |
 |---|---|---|---|---|---|
-| bigcodebench_hard | 148 | light 12, medium 136 | 91.2% | light | 8.1% |
-| humaneval_plus | 164 | light 144, medium 20 | 75.0% | light | 87.8% |
-| livecodebench | 19 | light 3, medium 16 | 68.4% | light | 15.8% |
-| mbpp_plus | 378 | light 350, medium 28 | 92.6% | medium | 7.4% |
-| tickets | 46 | light 18, medium 28 | 50.0% | light | 39.1% |
+| bigcodebench_hard | 148 | light 12, medium 136 | 90.5% | light | 8.1% |
+| humaneval_plus | 164 | light 144, medium 20 | 52.4% | light | 87.8% |
+| livecodebench | 19 | light 3, medium 16 | 78.9% | light | 15.8% |
+| mbpp_plus | 378 | light 350, medium 28 | 57.7% | medium | 7.4% |
+| tickets | 46 | light 18, medium 28 | 34.8% | light | 39.1% |
 
 ## Extra test: Hungarian tickets
 
-Router trained on English only. Accuracy 60.9% (47.8% to 73.9%), macro-F1 0.38 on 46 tickets.
+Router trained on English only. Accuracy 63.0% (50.0% to 76.1%), macro-F1 0.44 on 46 tickets.
 
 | Class | Support | Predicted | Precision | Recall |
 |---|---|---|---|---|
-| light | 18 | 0 | n/a | 0.0% |
-| medium | 28 | 46 | 60.9% | 100.0% |
+| light | 18 | 1 | 100.0% | 5.6% |
+| medium | 28 | 45 | 62.2% | 100.0% |
 | heavy | 0 | 0 | n/a | n/a |
 
 ## Scope label against the model-success label
@@ -98,12 +98,12 @@ Same label on 63.0% of 46 tasks; Cohen's kappa 0.32.
 | always medium | 82.3% | $0.739 | 0/96/0 |
 | always heavy | 81.2% | $9.265 | 0/0/96 |
 | route by the scope label itself | 81.2% | $0.655 | 52/44/0 |
-| router, tau 0.5 | 81.2% | $0.675 | 39/57/0 |
-| router, tau 0.6 | 81.2% | $0.679 | 37/59/0 |
+| router, tau 0.5 | 81.2% | $0.679 | 40/56/0 |
+| router, tau 0.6 | 81.2% | $0.686 | 36/60/0 |
 | router, tau 0.7 | 81.2% | $0.687 | 33/63/0 |
-| router, tau 0.8 | 82.3% | $0.692 | 30/66/0 |
-| router, tau 0.85 | 82.3% | $0.712 | 24/72/0 |
-| router, tau 0.9 | 82.3% | $0.736 | 6/90/0 |
+| router, tau 0.8 | 82.3% | $0.697 | 28/68/0 |
+| router, tau 0.85 | 82.3% | $0.711 | 23/73/0 |
+| router, tau 0.9 | 82.3% | $0.726 | 13/83/0 |
 | router, tau 0.95 | 82.3% | $0.737 | 1/95/0 |
 
 ## Limits

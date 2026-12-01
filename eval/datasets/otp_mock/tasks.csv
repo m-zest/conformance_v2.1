@@ -1,0 +1,397 @@
+task_id,description,difficulty,kind
+annuity-schedule@en,"Write `annuity_schedule(principal: Decimal, annual_rate_percent: Decimal, months: int) -> list[dict]`
+for a loan repaid in equal monthly instalments. The monthly rate is annual_rate_percent / 1200.
+The instalment is principal * r / (1 - (1 + r) ** -months), or principal / months when the rate
+is zero, rounded to 2 decimals with ROUND_HALF_UP. Each month: interest = balance * r rounded the
+same way, principal part = instalment - interest, new balance = balance - principal part. The last
+month repays the whole remaining balance (its instalment is that balance plus its interest). Return
+one dict per month with the keys ""month"" (1-based), ""payment"", ""interest"", ""principal"" and
+""balance"", all amounts as Decimal with 2 decimals. Raise ValueError if principal <= 0, months < 1
+or the rate is negative.",Medium,feature
+async-batch@en,"Write `async def run_checks(items, check, limit: int, timeout: float) -> list`. `check(item)` is an
+async function (for example a call to the sanctions screening service). Run the checks
+concurrently with at most `limit` running at the same time. Each check gets `timeout` seconds; if
+it takes longer, its result is an `asyncio.TimeoutError` instance. If a check raises, its result
+is the exception object. Never raise from run_checks for these cases. Return the results in the
+order of `items`. Raise ValueError if limit < 1.",Medium,feature
+audit-chain@en,"Write a tamper-evident audit log. `AuditLog().append(event: dict) -> dict` adds an entry
+{""seq"": n, ""event"": event, ""prev_hash"": ..., ""hash"": ...} where seq starts at 1, prev_hash is the
+previous entry's hash (""0"" * 64 for the first), and hash is the SHA-256 hex digest of the UTF-8
+string f""{seq}|{prev_hash}|{canonical}"", canonical being json.dumps(event, sort_keys=True,
+separators=("","", "":""), ensure_ascii=False). `AuditLog.entries` is the list of entries. Also write a
+function `verify(entries: list[dict]) -> int | None` that returns the seq of the first entry that is
+wrong (changed event, wrong hash, wrong prev_hash, or a seq that is not the previous seq + 1), or
+None if the whole chain is valid.",Medium,feature
+bic-validate@en,"Write `is_valid_bic(code: str) -> bool`. Ignore surrounding spaces and letter case. A BIC is 4
+letters (bank), 2 letters (country), 2 letters or digits (location) and optionally 3 more letters
+or digits (branch), so 8 or 11 characters. Return True or False, never raise.",Light,feature
+business-days@en,"Write `add_business_days(start: date, days: int, holidays: set[date], working_saturdays: set[date])
+-> date` that returns the date `days` business days after `start` (start itself does not count).
+A business day is Monday to Friday unless it is in `holidays`. In Hungary some Saturdays are
+working days to make up for bridge days: a date in `working_saturdays` is a business day even
+though it is a Saturday. With days == 0 return start if it is a business day, otherwise the next
+business day. Raise ValueError for a negative number of days.",Medium,feature
+day-count-interest@en,"Write `accrued_interest(principal: Decimal, annual_rate_percent: Decimal, start: date, end: date,
+convention: str) -> Decimal` for the interest earned from start (inclusive) to end (exclusive).
+Conventions:
+- ""ACT/365"": actual days / 365
+- ""ACT/360"": actual days / 360
+- ""30E/360"": days = 360 * (y2 - y1) + 30 * (m2 - m1) + (d2 - d1), where a day 31 counts as 30 for
+  both dates; divide by 360.
+Interest = principal * rate / 100 * fraction, rounded to 2 decimals with ROUND_HALF_UP. Raise
+ValueError when end is before start or the convention is unknown.",Medium,feature
+deadlock-transfers@en,"Since we added a lock per account, the transfer service sometimes freezes completely: two transfers
+in opposite directions (A to B and B to A) at the same moment wait for each other forever. Fix
+`Ledger.transfer` so it can never deadlock, while still locking only the two accounts involved (do
+not use one global lock for all transfers). Keep the names, the `balance` method, and the simulated
+latency. Return the complete corrected module.
+
+The current code:
+
+```python
+import threading
+import time
+
+
+class Ledger:
+    def __init__(self, balances):
+        self.balances = dict(balances)
+        self.locks = {account: threading.Lock() for account in balances}
+
+    def balance(self, account):
+        with self.locks[account]:
+            return self.balances[account]
+
+    def transfer(self, source, target, amount):
+        with self.locks[source]:
+            time.sleep(0.001)  # simulated latency between the two lock acquisitions
+            with self.locks[target]:
+                if self.balances[source] < amount:
+                    raise ValueError(""insufficient funds"")
+                self.balances[source] -= amount
+                self.balances[target] += amount
+```",Light,bugfix
+fee-rules@en,"Write `transfer_fee(amount: Decimal, channel: str, tariff: list[dict]) -> Decimal`. Each tariff rule
+is {""channel"": str or ""*"", ""min"": Decimal, ""max"": Decimal or None, ""percent"": Decimal,
+""fixed"": Decimal, ""cap"": Decimal or None}. A rule applies when its channel equals `channel` or is
+""*"", and min <= amount < max (max None means no upper limit). Use the first applicable rule in list
+order. The fee is fixed + amount * percent / 100, limited to cap when cap is set, rounded to 2
+decimals with ROUND_HALF_UP. Raise ValueError for a non-positive amount or when no rule applies.",Medium,feature
+fix-float-money@en,"The ""split the bill"" feature loses or creates money: splitting 100.00 into 3 gives three times
+33.33, and the parts do not add up to the total. Rewrite `split_amount(total: str, parts: int)` to
+use Decimal and return a list of `parts` Decimal amounts with 2 decimals that add up exactly to the
+total. The amounts differ by at most 0.01, and the larger amounts come first. Raise ValueError for
+parts < 1 or a total with more than 2 decimals. Negative totals are split the same way (the
+amounts with the larger absolute value first). Return the complete corrected function.
+
+The current code:
+
+```python
+def split_amount(total, parts):
+    share = round(float(total) / parts, 2)
+    return [share] * parts
+```",Medium,bugfix
+fix-none-balance@en,"The nightly report crashes with ""TypeError: unsupported operand type(s) for +: 'int' and
+'NoneType'"". Some accounts have no ""balance"" key or a balance of None (new accounts), and closed
+accounts (status ""closed"") must not be counted at all. Balances are Decimal. Fix `total_balance`
+so it treats a missing or None balance as zero, skips closed accounts, and returns a Decimal.
+Return the complete corrected function.
+
+The current code:
+
+```python
+def total_balance(accounts):
+    total = 0
+    for account in accounts:
+        total = total + account[""balance""]
+    return total
+```",Light,bugfix
+fix-pagination@en,"Customers report that the transaction list shows one transaction twice: the last item of a page
+appears again at the top of the next page. Pages are numbered from 1. Fix `paginate` so that page
+`page` of size `size` returns exactly the items of that page, an empty list after the last page,
+and raises ValueError for page < 1 or size < 1. Return the complete corrected function.
+
+The current code:
+
+```python
+def paginate(items, page, size):
+    start = (page - 1) * size
+    return items[start:start + size + 1]
+```",Light,bugfix
+fx-arbitrage@en,"The treasury desk wants a sanity check on the rate table. Write
+`find_arbitrage(rates: dict[tuple[str, str], float]) -> list[str] | None`, where rates[(a, b)] is
+how many units of b one unit of a buys. Return a cycle of currencies [c0, c1, ..., ck, c0] such that
+converting along it multiplies the amount by more than 1.000001, or None if no such cycle exists.
+Rates are positive; there may be up to 60 currencies. Any profitable cycle is acceptable.",Medium,feature
+hu-account-format@en,"Write a Python function `format_account_number(value: str) -> str` that formats a Hungarian bank
+account number. The input may contain spaces and hyphens. After removing them it must be 16 or 24
+digits; otherwise raise ValueError. Return the digits in groups of 8 joined by hyphens, for example
+""1177301611111018"" becomes ""11773016-11111018"".",Light,feature
+hu-iban-build@en,"Write `account_to_iban(account: str) -> str`. The input is a Hungarian account number of 16 or 24
+digits, possibly with spaces or hyphens. Pad a 16-digit number with eight zeros to 24 digits. Check
+both domestic check digits (the first 8 digits and the remaining 16 digits, each weighted
+9, 7, 3, 1 repeated, must sum to a multiple of 10) and raise ValueError if either fails or the
+format is wrong. Return the IBAN without spaces: ""HU"", the two ISO 13616 check digits, and the 24
+digits.",Medium,feature
+hu-iban-validate@en,"Write `is_valid_hu_iban(iban: str) -> bool`. Ignore spaces and letter case. A Hungarian IBAN is
+""HU"", two check digits and a 24-digit domestic account number (28 characters). It is valid only
+if all three checks pass:
+1. the ISO 13616 MOD-97 check of the whole IBAN gives 1;
+2. the first 8 digits of the account number (bank, branch and a check digit) pass the Hungarian
+   check: multiply the digits by the weights 9, 7, 3, 1, 9, 7, 3, 1 and the sum must be divisible
+   by 10;
+3. the remaining 16 digits pass the same check with the weights 9, 7, 3, 1 repeated.
+Return False for any other input; never raise.",Medium,feature
+hu-phone-normalize@en,"Write `normalize_phone(value: str) -> str` that turns a Hungarian phone number into E.164 form.
+Remove spaces, hyphens, slashes and parentheses. Accept the prefixes ""+36"", ""0036"" and ""06"", or no
+prefix. What remains is the national number, which does not start with 0: mobile numbers (starting
+with 20, 30, 31, 50 or 70) have 9 digits, all other numbers have 8. Return ""+36"" followed by the
+national number, for example ""06 30 123 4567"" becomes ""+36301234567"". Raise ValueError for
+anything else.",Light,feature
+huf-cash-rounding@en,"In Hungary cash payments are rounded to the nearest 5 forints: amounts ending in 1 or 2 round down
+to 0, amounts ending in 3, 4, 6 or 7 go to 5, and amounts ending in 8 or 9 round up to the next 10.
+Write `cash_round(amount: int) -> int` for a whole forint amount. Raise ValueError for a negative
+amount.",Light,feature
+idempotent-payments@en,"Clients retry payment requests after network errors, and a retry must never charge twice. Write a
+class `PaymentProcessor` with `__init__(self, gateway)` and
+`submit(self, idempotency_key: str, account: str, amount: Decimal) -> dict`. `gateway(account,
+amount)` performs the charge and returns a dict (for example {""payment_id"": ""p1""}).
+- The first call with a key calls the gateway and returns its result.
+- A later call with the same key and the same account and amount returns the stored result without
+  calling the gateway again.
+- The same key with a different account or amount raises ValueError.
+- If the gateway raises, nothing is stored and the exception propagates, so the client can retry
+  with the same key.",Medium,feature
+lru-ttl-cache@en,"Write a class `TTLCache(maxsize: int, ttl: float, clock=time.monotonic)` for caching exchange rates,
+with `get(key, default=None)`, `put(key, value)` and `__len__`. An entry expires `ttl` seconds after
+it was put; an expired entry behaves as if it were not there (and does not count in `len`). When a
+put would exceed `maxsize` live entries, remove the least recently used live entry first; both get
+(of a live entry) and put count as a use. Use the injected `clock`. Raise ValueError for
+maxsize < 1 or ttl <= 0.",Medium,feature
+luhn-check@en,"Write a Python function `is_valid_card(number: str) -> bool`. Remove spaces and hyphens; the number
+is valid when it has 12 to 19 digits and passes the Luhn checksum. Any other input returns False,
+never raises.",Medium,feature
+mask-card@en,"Write a Python function `mask_card(number: str) -> str` for showing card numbers in our customer
+service screen. Remove spaces and hyphens. The result must be 12 to 19 digits, otherwise raise
+ValueError. Return the number with every digit except the last four replaced by ""*"", without
+separators. For example ""4539 1488 0343 6467"" becomes ""************6467"".",Light,feature
+mask-pii-logs@en,"Before log lines are shipped to the central log store, personal data must be removed. Write
+`mask_pii(line: str) -> str` that replaces:
+- Hungarian IBANs (""HU"" and 26 digits, optionally written in groups of 4 separated by single
+  spaces) with ""[IBAN]"";
+- payment card numbers (13 to 19 digits, optionally in groups separated by single spaces or
+  hyphens) that pass the Luhn check with ""[CARD]""; digit runs that fail the Luhn check stay;
+- e-mail addresses with ""[EMAIL]"".
+Everything else stays unchanged.",Medium,feature
+max-hold@en,"Card authorisations put a hold on the account from a start time until an end time (end exclusive:
+a hold ending at t is no longer active at t). Write
+`peak_hold(holds: list[tuple[int, int, int]]) -> tuple[int, int | None]` where each hold is
+(start, end, amount) with start < end and amount > 0. Return (peak, time): the largest total amount
+held at the same moment and the earliest time it is reached, or (0, None) for no holds. It must
+handle 200 000 holds in well under a second.",Medium,feature
+netting@en,"Write `settle(obligations: list[tuple[str, str, int]]) -> list[tuple[str, str, int]]`. Each
+obligation (debtor, creditor, amount) means the debtor owes the creditor a positive whole amount.
+Compute each party's net position and return settlement payments (payer, payee, amount) such that
+every party's net position is exactly the same as with the original obligations, every amount is
+positive, no party both pays and receives, and there are at most (number of parties with a non-zero
+net position) - 1 payments. Return the payments sorted.",Medium,feature
+parse-huf-amount@en,"Write `parse_amount(text: str) -> decimal.Decimal` that reads amounts as Hungarian customers write
+them, for example ""1 234 567,89 Ft"", ""-12,5 HUF"", ""1.234.567,89"" or ""350"". Rules: an optional
+leading minus sign; thousands separated by a space, a non-breaking space or a dot (always in
+groups of three); a decimal comma with at most two decimals; an optional ""Ft"" or ""HUF"" suffix in
+any letter case, with or without a space. Return a Decimal with exactly two decimal places. Raise
+ValueError for anything else.",Medium,feature
+password-hash@en,"Write `hash_password(password: str) -> str` and `verify_password(password: str, stored: str) ->
+bool` using only the standard library. Use PBKDF2-HMAC-SHA256 with at least 210 000 iterations and
+a random 16-byte salt. Store the result as ""pbkdf2_sha256$<iterations>$<salt base64>$<hash base64>""
+(standard base64). `verify_password` must read the iteration count from the stored value, compare
+in constant time, and return False for a malformed stored value instead of raising.",Medium,feature
+path-traversal@en,"Statements are PDF files under a base directory, and the download endpoint passes the requested
+file name to `read_statement(base_dir, name)`. An attacker can read other files with names like
+""../../etc/passwd"". Fix it: return the file's bytes only when the resolved path is inside base_dir
+(also when symbolic links are involved) and is a regular file; raise PermissionError for any path
+that escapes base_dir (including absolute paths) and FileNotFoundError when the file does not
+exist inside it. Return the complete corrected function.
+
+The current code:
+
+```python
+import os
+
+
+def read_statement(base_dir, name):
+    with open(os.path.join(base_dir, name), ""rb"") as fh:
+        return fh.read()
+```",Light,bugfix
+payment-validate@en,"Write `validate_payment(order: dict, today: date) -> list[str]` for the payments API. Return a list
+of error codes (empty when valid), in this order of checks:
+- ""missing:<field>"" for each missing required field, in the order debtor_iban, creditor_iban,
+  amount, currency, execution_date (then skip the other checks for that field);
+- ""invalid:debtor_iban"" / ""invalid:creditor_iban"" unless the value, without spaces and in upper
+  case, is 2 letters, 2 digits and 11 to 30 letters or digits, and passes the MOD-97 check;
+- ""same_account"" if both IBANs are valid and equal after normalising;
+- ""invalid:amount"" unless the amount is a string with a positive decimal number with at most 2
+  decimals (for example ""1500"" or ""99.90"");
+- ""invalid:currency"" unless it is ""HUF"", ""EUR"" or ""USD"";
+- ""invalid:execution_date"" unless it is an ISO date string (YYYY-MM-DD) that is not before today.",Medium,feature
+reconcile@en,"Write `reconcile(ledger: list[dict], bank: list[dict], window_days: int = 2) -> dict`. Every entry
+has ""id"" (str), ""date"" (datetime.date) and ""amount"" (Decimal). A ledger entry matches a bank entry
+when the amounts are equal and the dates differ by at most `window_days`. Each entry can be used
+once. Process ledger entries in order of (date, id); for each, pick the unused matching bank entry
+with the smallest date difference, then the earliest date, then the smallest id. Return
+{""matched"": [(ledger_id, bank_id), ...] in the processing order, ""unmatched_ledger"": [...],
+""unmatched_bank"": [...]}, the unmatched lists sorted by id.",Medium,feature
+refactor-fee-rules@en,"Clean up this function before we extend it: give it the name `monthly_fee(account: dict) -> int`,
+move the ""is this a premium customer"" decision into its own function
+`is_premium(account: dict) -> bool`, replace the magic numbers with named module-level constants,
+and keep the behaviour exactly the same for every input. Return the complete refactored module.
+
+The current code:
+
+```python
+def f(a):
+    if a.get(""age"", 0) < 26 and a.get(""student""):
+        return 0
+    if a[""monthly_income""] >= 600000 or a.get(""balance"", 0) >= 10000000:
+        x = 0
+    else:
+        x = 990
+    if a.get(""cards"", 1) > 1:
+        x = x + 290 * (a[""cards""] - 1)
+    return x
+```",Medium,refactor
+retry-backoff@en,"Write `retry(func, attempts: int, base_delay: float, max_delay: float, retry_on=(Exception,),
+sleep=time.sleep)`. Call `func()` up to `attempts` times. If it raises an exception that is an
+instance of one of `retry_on`, wait and try again; any other exception propagates immediately. The
+wait before retry number n (n = 1 for the first retry) is min(max_delay, base_delay * 2 ** (n - 1)).
+Return the first successful result. If every attempt fails, raise the last exception. Use the
+injected `sleep` so it can be tested, and do not sleep after the last attempt. Raise ValueError if
+attempts < 1.",Medium,feature
+safe-settings-load@en,"The mobile app sends user settings to `load_settings(data: bytes)`, which unpickles them. Unpickling
+data from a client allows remote code execution. Rewrite `load_settings` to accept JSON instead:
+the payload must be a JSON object with only these optional keys: ""language"" (one of ""hu"", ""en""),
+""notifications"" (bool) and ""daily_limit"" (int between 0 and 10 000 000). Return a dict with
+defaults {""language"": ""hu"", ""notifications"": True, ""daily_limit"": 500000} overridden by the given
+values. Raise ValueError for anything else, including invalid JSON, unknown keys and wrong types
+(true and false are not integers). Return the complete corrected function.
+
+The current code:
+
+```python
+import pickle
+
+
+def load_settings(data: bytes):
+    settings = {""language"": ""hu"", ""notifications"": True, ""daily_limit"": 500000}
+    settings.update(pickle.loads(data))
+    return settings
+```",Medium,bugfix
+secure-token@en,"Write `new_reset_token() -> str` and `token_matches(given: str, expected: str) -> bool` for the
+password reset e-mails. A token must be unpredictable: at least 32 bytes from a cryptographically
+secure source, encoded URL-safe (letters, digits, ""-"" and ""_"" only), at least 43 characters.
+`token_matches` must compare in constant time and return False (never raise) for non-string input.",Medium,feature
+sql-currency-migration@en,"Write a SQLite migration script (several statements, run with executescript) for these tables:
+accounts(id INTEGER PRIMARY KEY, iban TEXT, product TEXT) and transactions(id INTEGER PRIMARY KEY,
+account_id INTEGER, booked_at TEXT, amount INTEGER). The script must:
+1. add a column currency TEXT NOT NULL DEFAULT 'HUF' to accounts;
+2. set currency to 'EUR' for accounts whose product is 'deviza-eur' and to 'USD' for 'deviza-usd';
+3. create an index named ix_transactions_account_booked on transactions(account_id, booked_at).
+Existing rows must keep all their other values.",Light,feature
+sql-dormant-accounts@en,"SQLite tables: accounts(id INTEGER PRIMARY KEY, opened_on TEXT ""YYYY-MM-DD"", status TEXT) and
+transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT ""YYYY-MM-DD""). The report
+date is '2026-11-01'. Write one SELECT query that lists the ids of open accounts (status 'open')
+that were opened before date('2026-11-01', '-90 days') and have no transaction booked on or after
+that date and before the report date. Column: id. Order by id.",Light,feature
+sql-duplicate-payments@en,"SQLite table: payments(id INTEGER PRIMARY KEY, card_id INTEGER, merchant TEXT, amount INTEGER,
+created_at TEXT ""YYYY-MM-DD HH:MM:SS""). Two payments are likely duplicates when they have the same
+card, merchant and amount and were created at most 60 seconds apart. Write one SELECT query that
+returns every such pair once. Columns: first_id, second_id, with first_id < second_id. Order by
+first_id, second_id.",Light,feature
+sql-injection-fix@en,"The penetration test found an SQL injection in the customer search of our back office. Fix
+`find_customers(conn, name_prefix)` (conn is a sqlite3 connection) so user input can never change
+the query. It must still return (id, name) rows of customers whose name starts with the given
+prefix, ordered by id, and a prefix containing % or _ must match those characters literally.
+Return the complete corrected function.
+
+The current code:
+
+```python
+def find_customers(conn, name_prefix):
+    query = f""SELECT id, name FROM customers WHERE name LIKE '{name_prefix}%' ORDER BY id""
+    return conn.execute(query).fetchall()
+```",Light,bugfix
+sql-monthly-totals@en,"SQLite table: transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT
+""YYYY-MM-DD"", amount INTEGER, status TEXT). Write one SELECT query that returns, for every account
+and calendar month, the sum of the amounts of transactions whose status is not 'reversed'. Columns:
+account_id, month (text ""YYYY-MM""), total. Order by account_id, then month.",Light,feature
+sql-running-balance@en,"SQLite tables: accounts(id INTEGER PRIMARY KEY, opening_balance INTEGER) and
+transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT ""YYYY-MM-DD"", amount
+INTEGER). Write one SELECT query that returns every transaction with the account balance right
+after it: opening balance plus the amounts of all transactions of that account up to and including
+this one, ordered by booked_at and then id. Columns: id, account_id, balance. Order the result by
+account_id, booked_at, id.",Light,feature
+sql-top-spenders@en,"SQLite tables: customers(id INTEGER PRIMARY KEY, name TEXT), accounts(id INTEGER PRIMARY KEY,
+customer_id INTEGER) and transactions(id INTEGER PRIMARY KEY, account_id INTEGER, booked_at TEXT
+""YYYY-MM-DD"", amount INTEGER, kind TEXT). Write one SELECT query for the three customers with the
+highest card spending in 2026: the sum of -amount over transactions with kind 'card' and a negative
+amount, booked in 2026, across all their accounts. Columns: customer_id, name, spent. Order by spent
+descending, then customer_id. Return at most 3 rows.",Light,feature
+statement-csv@en,"Our internet bank exports statements as semicolon-separated CSV with the header
+""Dátum;Összeg;Közlemény"". Dates look like ""2026.11.27."" (with the trailing dot), amounts like
+""-12 500,00"" (space as thousands separator, decimal comma), and the memo may be quoted and may
+contain semicolons. Write `parse_statement(text: str) -> list[dict]` that returns one dict per row
+with ""date"" (datetime.date), ""amount"" (Decimal) and ""memo"" (str, stripped). Skip empty lines.
+Raise ValueError whose message contains ""line N"" (N counted from 1, the header is line 1) for the
+first row that cannot be parsed, and ValueError if the header is wrong.",Medium,feature
+taj-validate@en,"The TAJ number is the Hungarian social security number: 9 digits, often written as ""123 456 782"".
+The last digit is a check digit: multiply the first 8 digits alternately by 3 and 7 (3 for the
+first digit), and the sum modulo 10 must equal the 9th digit. Write
+`is_valid_taj(value: str) -> bool` that accepts spaces and hyphens, and returns False for anything
+else without raising.",Light,feature
+tax-id-validate@en,"The Hungarian personal tax ID (adóazonosító jel) has 10 digits: the first is 8; digits 2 to 6 are
+the number of days between 1 January 1867 and the person's date of birth; digits 7 to 9 are a
+sequence number; digit 10 is a check digit equal to (sum of digit_i * i for i = 1..9) modulo 11
+(a remainder of 10 is never issued, so such a number is invalid). Write
+`is_valid_tax_id(value: str, birth_date: date | None = None) -> bool`. Accept spaces; when
+`birth_date` is given, digits 2 to 6 must match it. Return False for anything invalid, never raise.",Medium,feature
+token-bucket@en,"Write a class `TokenBucket(capacity: float, refill_per_second: float, clock=time.monotonic)` with a
+method `allow(cost: float = 1.0) -> bool`. The bucket starts full. Tokens are added continuously at
+`refill_per_second`, never above `capacity`. `allow` takes `cost` tokens and returns True if enough
+are available, otherwise it takes nothing and returns False. Use the injected `clock` for time, so
+it can be tested. Raise ValueError for a non-positive capacity, a negative refill rate, or a cost
+that is not positive.",Medium,feature
+transfer-race@en,"Under load, internal transfers lose money and some accounts go negative. The service runs transfers
+from many threads. Make `Bank.transfer` safe to call concurrently: money is never created or lost,
+and a transfer that would make the source balance negative raises ValueError and changes nothing.
+Keep the class and method names and the `balance` method. The simulated latency (time.sleep) is
+part of the environment and must stay where it is. Return the complete corrected module.
+
+The current code:
+
+```python
+import time
+
+
+class Bank:
+    def __init__(self, balances):
+        self.balances = dict(balances)
+
+    def balance(self, account):
+        return self.balances[account]
+
+    def transfer(self, source, target, amount):
+        if amount <= 0:
+            raise ValueError(""amount must be positive"")
+        current = self.balances[source]
+        if current < amount:
+            raise ValueError(""insufficient funds"")
+        time.sleep(0.0005)  # simulated ledger write latency
+        self.balances[source] = current - amount
+        self.balances[target] = self.balances[target] + amount
+```",Light,bugfix
+velocity-check@en,"Write a class `VelocityChecker(max_count: int, max_amount: int, window_seconds: int)` with
+`record(timestamp: int, amount: int) -> bool`, called for each card transaction with timestamps
+that never decrease. The window for a transaction at time t contains the transactions with
+timestamp > t - window_seconds, including the current one. Return True (suspicious) when the
+window holds more than max_count transactions or their total amount is more than max_amount.
+Suspicious transactions still count in later windows. Each call must take amortised constant time.",Medium,feature

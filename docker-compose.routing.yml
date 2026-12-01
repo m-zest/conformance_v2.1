@@ -150,6 +150,7 @@ services:
     volumes:
       - ./eval:/eval
       - ./deploy/litellm/${ROUTING_TIERS_CONFIG:-config.simulator.yaml}:/etc/litellm/config.yaml:ro
+      - ./deploy/registry:/etc/conformance/registry:ro
     networks: [default, sandbox]
     depends_on:
       litellm:

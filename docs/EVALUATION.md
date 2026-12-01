@@ -153,6 +153,42 @@ Tasks whose official answer contradicts the task text, or whose tests pass and f
 - **Hard cap.** `EVAL_MAX_USD` (default 10) is checked before every call: a call is made only if the cost so far (actual for finished calls, estimated for calls in progress) plus its own estimate stays under the cap. When the cap is reached the run makes no more calls, writes the report for what was answered, and says so at the top of the report.
 - **Actual spend.** The run prints its actual spend, computed from the token counts the models returned and the prices in the tier file, and the report records it.
 
+## 7.3 OTP's format: scope labels, judge baseline, costs and `make otp-run`
+
+OTP labels every task **light, medium or heavy** by scope (light: a small bug fix or edit; heavy: a
+library MVP, a major refactor, a rewrite in another language) and measures routing accuracy against
+those labels, per level. Task descriptions are English. Cost is every token, reasoning included, at
+public Azure AI Foundry prices.
+
+- **Scope label** (`conformance_eval/scope.py`). The same definition applied to every task, from the
+  size of the work in its reference solution: lines changed for an edit, solution lines and top-level
+  definitions for new code, files touched. Thresholds are in the module and in every report. Tasks
+  without a reference (LiveCodeBench) use the shortest answer that passed, or stay unlabelled. Every
+  labelling run's `tasks.json` carries `label_success` (cheapest ladder step that solved it) and
+  `label_scope` side by side.
+- **Router on the scope label** (`make eval-router`, report `reports/latest-router-scope/`). Primary
+  target. English tasks are the main set (repeated 5-fold cross-validation, leave-one-suite-out); the
+  Hungarian tickets are an extra test. Accuracy, macro-F1, ROC-AUC, calibration, precision and recall
+  per class; baselines: majority class, LiteLLM complexity_router, LLM judge. Also: agreement of the
+  scope label with the model-success label and with the ticket authors' difficulty (Cohen's kappa).
+  The router reads the task text only, not the harness's system prompt.
+- **LLM-as-judge baseline** (`make eval-judge`). A cheap model labels each task zero-shot from a
+  rubric written from OTP's definitions. `make eval-judge` prints the cost from measured characters
+  per token and makes no call; `make eval-judge-run GROUP=... YES=1` runs it under the spending cap.
+  The router study picks up its verdicts.
+- **Costs.** Reasoning tokens are output tokens: every cost is input tokens × input price + output
+  tokens × output price, where output is the larger of the completion tokens and the reasoning tokens
+  a provider reports (`prices.billed_output_tokens`, the gateway's `billed_output_tokens`). The OTP
+  registry (`deploy/registry/registry.otp.yaml`) carries public Azure AI Foundry prices (EUR, Data Zone
+  EU); the local 27B, 180B and 320B models are priced as the Foundry model with the closest parameter
+  count (Codestral, gpt-oss-120b, Llama 4 Maverick), a stated assumption. Pilot reports still use the
+  Bedrock prices of the models that were run.
+- **`make otp-run`** reads OTP's file through a mapping (`config/otp.mapping.example.yaml`): id,
+  description and the light/medium/heavy label column, with label spellings. It routes every task with
+  the scope-trained router, and reports accuracy, macro-F1, ROC-AUC, precision and recall per level,
+  the confusion table, and the model each class goes to. No model is called. A mock file built from
+  our English tickets (`datasets/otp_mock/`) is used to rehearse it.
+
 ## 8. Running it
 
 On the server, after `scripts/setup-routing.sh`:
