@@ -22,7 +22,7 @@ A request can pass its task type in metadata `conformance_task_type`.
 
 ## Mapping and safety
 
-- Classes map to LiteLLM tiers: small to `SIMPLE`, medium to `MEDIUM`, large to `COMPLEX`.
+- Classes map to LiteLLM tiers: light to `SIMPLE`, medium to `MEDIUM`, heavy to `COMPLEX`.
 - If the plugin fails, times out (200 ms in the example) or declines, LiteLLM sends the request to
   `default_model`, set to the strongest tier, so a fault never lowers quality.
 - LiteLLM records only the chosen tier. The plugin logs the class probabilities and τ (logger

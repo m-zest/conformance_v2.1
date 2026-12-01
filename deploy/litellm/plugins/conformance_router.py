@@ -8,7 +8,7 @@ config.conformance-plugin.example.yaml in this folder.
 This file has no dependency beyond the Python standard library, so it runs in any LiteLLM image. It
 loads a router trained by the evaluation (`eval/reports/latest-router-<run>/router.json`), computes
 the class probabilities, applies tau (the quality dial), and returns a LiteLLM tier:
-small -> SIMPLE, medium -> MEDIUM, large -> COMPLEX.
+light -> SIMPLE, medium -> MEDIUM, heavy -> COMPLEX.
 
 The feature code below must match eval/conformance_eval/router/features.py exactly; the test
 eval/tests/test_litellm_plugin.py checks that on every pilot task.
@@ -32,8 +32,8 @@ from typing import Any
 
 log = logging.getLogger("conformance.router")
 
-CLASSES = ("small", "medium", "large")
-TIER_FOR_CLASS = {"small": "SIMPLE", "medium": "MEDIUM", "large": "COMPLEX"}
+CLASSES = ("light", "medium", "heavy")
+TIER_FOR_CLASS = {"light": "SIMPLE", "medium": "MEDIUM", "heavy": "COMPLEX"}
 
 # ---- features: keep identical to eval/conformance_eval/router/features.py ----------------------
 TASK_TYPES = ("bug_fix", "refactor", "feature", "function", "contest")

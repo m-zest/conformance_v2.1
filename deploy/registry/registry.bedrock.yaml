@@ -11,18 +11,18 @@ version: 1
 name: Amazon Bedrock EU (development)
 reference_tokens: {input: 1500, output: 500}
 models:
-  - alias: tier-small
+  - alias: tier-light
     name: Qwen3 Coder 30B A3B
     provider: aws_bedrock
-    serves: small
+    serves: light
     order: 10
   - alias: tier-medium
     name: gpt-oss-120b
     provider: aws_bedrock
     serves: medium
     order: 20
-  - alias: tier-large
+  - alias: tier-heavy
     name: Claude Sonnet 4.6
     provider: aws_bedrock
-    serves: large
+    serves: heavy
     order: 30

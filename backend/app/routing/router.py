@@ -2,7 +2,7 @@
 
 plan() applies the hard rules first (data residency, pinning), then the classifier and the decision
 rule. Until a classifier model is installed (phase 4), a request that no hard rule decides goes to
-the large tier with reason "fallback", so quality never drops because a model is missing.
+the heavy tier with reason "fallback", so quality never drops because a model is missing.
 """
 from __future__ import annotations
 
@@ -94,8 +94,8 @@ class RouteDecision:
         """Values for the route_* columns of the request record."""
         chosen = self.tiers.group(self.alias)
         answered = self.tiers.group(self.answered_alias) if self.answered_alias else None
-        large = self.tiers.tier("large")
-        baseline = large.cost(input_tokens, output_tokens) if large else None
+        heavy = self.tiers.tier("heavy")
+        baseline = heavy.cost(input_tokens, output_tokens) if heavy else None
         if self.enforced:
             priced: Group | None = answered or chosen
             cost = priced.cost(input_tokens, output_tokens) if priced else None
@@ -198,9 +198,9 @@ class Router:
             if requested in rules.pinnable_models and tiers.group(requested) is not None:
                 return decide(tiers.tier_of(requested), requested, "pinned", f"the client asked for {requested}")
 
-        # 3. Budget and 4. classifier: phase 4. Without a classifier the large tier keeps quality.
-        large = rules.tiers["large"]
-        return decide("large", large, "fallback", "no classifier model is installed")
+        # 3. Budget and 4. classifier: phase 4. Without a classifier the heavy tier keeps quality.
+        heavy = rules.tiers["heavy"]
+        return decide("heavy", heavy, "fallback", "no classifier model is installed")
 
 
 router = Router()

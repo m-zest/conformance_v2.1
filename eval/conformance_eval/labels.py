@@ -67,7 +67,7 @@ def table(outcomes: list[Outcome]) -> dict[str, dict[str, Cell]]:
 
 def label(cells: dict[str, Cell], ladder: dict[str, str], threshold: float) -> str:
     """The cheapest ladder step that passes the task on at least `threshold` of its samples."""
-    for step in ("small", "medium", "large"):
+    for step in ("light", "medium", "heavy"):
         cell = cells.get(ladder[step])
         if cell is not None and cell.measured and cell.pass_rate >= threshold:
             return step

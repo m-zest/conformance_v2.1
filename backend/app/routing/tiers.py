@@ -14,8 +14,8 @@ from typing import Any
 
 import yaml
 
-TIER_NAMES = ("small", "medium", "large", "local")
-QUALITY_TIERS = ("small", "medium", "large")
+TIER_NAMES = ("light", "medium", "heavy", "local")
+QUALITY_TIERS = ("light", "medium", "heavy")
 ROLES = ("quality", "residency")
 _MILLION = 1_000_000
 

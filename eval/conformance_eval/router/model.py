@@ -1,8 +1,8 @@
-"""The difficulty router: an ordinal classifier over small < medium < large, with calibrated
+"""The difficulty router: an ordinal classifier over light < medium < heavy, with calibrated
 probabilities and a single threshold tau as the quality dial.
 
-Two logistic regressions share the features: P(class > small) and P(class > medium). Their difference
-gives P(small), P(medium), P(large). The decision rule is the smallest class c whose probability of
+Two logistic regressions share the features: P(class > light) and P(class > medium). Their difference
+gives P(light), P(medium), P(heavy). The decision rule is the smallest class c whose probability of
 being enough, P(class <= c), reaches tau. A higher tau sends more requests to larger models: it is the
 organisation's choice between cost and quality, and it is recalibrated on each organisation's data.
 
@@ -23,7 +23,7 @@ import numpy as np
 
 from .features import FEATURE_NAMES
 
-CLASSES = ("small", "medium", "large")
+CLASSES = ("light", "medium", "heavy")
 INDEX = {c: i for i, c in enumerate(CLASSES)}
 
 
@@ -38,7 +38,7 @@ class OrdinalRouter:
     features: tuple[str, ...] = FEATURE_NAMES
     mean: list[float] = field(default_factory=list)
     scale: list[float] = field(default_factory=list)
-    weights: list[list[float]] = field(default_factory=list)  # two rows: > small, > medium
+    weights: list[list[float]] = field(default_factory=list)  # two rows: > light, > medium
     bias: list[float] = field(default_factory=list)
     constant: list[float | None] = field(default_factory=lambda: [None, None])  # when one side has no examples
 

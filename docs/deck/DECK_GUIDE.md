@@ -48,7 +48,7 @@ Foundry or on OTP's own servers. Every decision is logged. One step, no retries,
 ## Slide 3. The quality dial τ: the bank decides the trade-off (innovation)
 
 **On the slide**
-- Router output example: small 0.72 · medium 0.21 · large 0.07.
+- Router output example: light 0.72 · medium 0.21 · heavy 0.07.
 - Rule: "Use the smallest class whose probability of being enough reaches τ."
 - A slider graphic: τ low = cheaper, τ high = safer.
 - Three points: classes, not model names (models change, classes stay); calibrated probabilities (a
@@ -63,9 +63,9 @@ controls and can audit. Risk sets τ, not us."
 
 | Class | Allowed models (example) | Picked |
 |---|---|---|
-| Small | GPT-5.6 Luna, local 27B | cheapest |
+| Light | GPT-5.6 Luna, local 27B | cheapest |
 | Medium | GPT-5.6 Terra, GPT-6.1 Sol, local 180B | cheapest |
-| Large | GPT-5.6 Sol, GPT-6.1 Sol, local 320B | cheapest |
+| Heavy | GPT-5.6 Sol, GPT-6.1 Sol, local 320B | cheapest |
 
 - Callout: "At Azure's public EU prices, GPT-6.1 Sol is cheaper than GPT-5.6 Terra. The registry
   noticed; nobody had to."
@@ -173,7 +173,7 @@ Show only what runs today:
 1. The gateway masking a card number or IBAN in a prompt, and the audit entry it writes (main branch,
    live server).
 2. The pilot report: the per-suite table and the confidence intervals.
-3. The plugin test: the same request at τ 0.5 goes to the small tier, at τ above 1 to the large tier.
+3. The plugin test: the same request at τ 0.5 goes to the light tier, at τ above 1 to the heavy tier.
 
 Do not show: a console routing page (not built yet), live Azure calls (not run yet). The live server
 runs `main`; routing is on `feature/routing`.

@@ -38,7 +38,7 @@
   <text x="572" y="262" font-size="15" fill="#14171c">Reads the request and predicts its</text>
   <text x="572" y="284" font-size="15" fill="#14171c">difficulty class, with calibrated</text>
   <text x="572" y="306" font-size="15" fill="#14171c">probabilities, for example:</text>
-  <text x="572" y="334" font-size="15" font-weight="600" fill="#0a5c57">small 0.72 · medium 0.21 · large 0.07</text>
+  <text x="572" y="334" font-size="15" font-weight="600" fill="#0a5c57">light 0.72 · medium 0.21 · heavy 0.07</text>
   <text x="572" y="364" font-size="15" fill="#14171c">Quality dial τ: the smallest class</text>
   <text x="572" y="386" font-size="15" fill="#14171c">whose probability reaches τ</text>
 
@@ -60,7 +60,7 @@
   <!-- 5 Models -->
   <rect x="1180" y="150" width="200" height="92" rx="8" fill="#ffffff" stroke="#e2e5e9" stroke-width="1.5"/>
   <rect x="1198" y="166" width="62" height="24" rx="4" fill="#e3f1ef"/>
-  <text x="1229" y="183" font-size="13" font-weight="600" fill="#0a5c57" text-anchor="middle">Small</text>
+  <text x="1229" y="183" font-size="13" font-weight="600" fill="#0a5c57" text-anchor="middle">Light</text>
   <text x="1198" y="222" font-size="15" font-weight="600" fill="#14171c">e.g. GPT-5.6 Luna</text>
 
   <rect x="1180" y="254" width="200" height="92" rx="8" fill="#ffffff" stroke="#e2e5e9" stroke-width="1.5"/>
@@ -70,7 +70,7 @@
 
   <rect x="1180" y="358" width="200" height="92" rx="8" fill="#ffffff" stroke="#e2e5e9" stroke-width="1.5"/>
   <rect x="1198" y="374" width="62" height="24" rx="4" fill="#e3f1ef"/>
-  <text x="1229" y="391" font-size="13" font-weight="600" fill="#0a5c57" text-anchor="middle">Large</text>
+  <text x="1229" y="391" font-size="13" font-weight="600" fill="#0a5c57" text-anchor="middle">Heavy</text>
   <text x="1198" y="430" font-size="15" font-weight="600" fill="#14171c">e.g. GPT-6.1</text>
 
   <text x="1280" y="478" font-size="14" fill="#646b75" text-anchor="middle">Azure AI Foundry and local models,</text>

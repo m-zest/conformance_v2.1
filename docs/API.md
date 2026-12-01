@@ -46,7 +46,7 @@ These endpoints follow the provider APIs exactly, so official SDKs work unchange
 | `x-conformance-masked-latest` | Items masked in the latest message |
 | `x-conformance-policy-mode` | `monitor` or `enforce` |
 | `x-conformance-trace-id` | OpenTelemetry trace ID, when trace export is on |
-| `x-conformance-route-mode`, `-tier`, `-reason` | Only when the policy routes ([ROUTING.md](ROUTING.md)): `shadow` or `enforce`, the tier chosen (`small`, `medium`, `large`, `local`, or `pinned`) and why |
+| `x-conformance-route-mode`, `-tier`, `-reason` | Only when the policy routes ([ROUTING.md](ROUTING.md)): `shadow` or `enforce`, the tier chosen (`light`, `medium`, `heavy`, `local`, or `pinned`) and why |
 
 ### Errors
 

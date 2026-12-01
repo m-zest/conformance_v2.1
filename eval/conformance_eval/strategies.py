@@ -11,7 +11,7 @@ from . import metrics
 from .labels import NONE_LABEL, Cell
 from .tasks import Task
 
-STEPS = ("small", "medium", "large")
+STEPS = ("light", "medium", "heavy")
 HARD_MARKERS = re.compile(
     r"\b(race|concurren|thread|deadlock|async|lock|algorithm|optimi[sz]|performance|"
     r"security|inject|cryptograph|migration|refactor|párhuzam|holtpont|biztonság|"
@@ -47,7 +47,7 @@ def oracle(cells: dict[str, dict[str, Cell]], ladder: dict[str, str]) -> Strateg
 
 
 def tier_mix(labels: dict[str, str]) -> dict[str, float]:
-    counts = Counter("large" if label == NONE_LABEL else label for label in labels.values())
+    counts = Counter("heavy" if label == NONE_LABEL else label for label in labels.values())
     total = sum(counts.values()) or 1
     return {s: counts.get(s, 0) / total for s in STEPS}
 
@@ -60,7 +60,7 @@ def random_mix(mix: dict[str, float], ladder: dict[str, str]) -> Strategy:
 def length_rule(cut_small: int, cut_large: int, ladder: dict[str, str]) -> Strategy:
     def choose(task: Task) -> Choice:
         size = len(task.prompt)
-        step = "small" if size < cut_small else "large" if size >= cut_large else "medium"
+        step = "light" if size < cut_small else "heavy" if size >= cut_large else "medium"
         return Choice({ladder[step]: 1.0})
 
     return choose
@@ -72,14 +72,14 @@ def tune_length_rule(train: list[Task], labels: dict[str, str], ladder: dict[str
         return 0, 10**9, 0.0
     sizes = sorted({len(t.prompt) for t in train})
     candidates = sorted({metrics.percentile(sizes, q / 20) for q in range(21)})
-    truth = ["large" if labels[t.uid] == NONE_LABEL else labels[t.uid] for t in train]
+    truth = ["heavy" if labels[t.uid] == NONE_LABEL else labels[t.uid] for t in train]
     best = (0, 10**9, -1.0)
     for low in candidates:
         for high in candidates:
             if high < low:
                 continue
             predicted = [
-                "small" if len(t.prompt) < low else "large" if len(t.prompt) >= high else "medium" for t in train
+                "light" if len(t.prompt) < low else "heavy" if len(t.prompt) >= high else "medium" for t in train
             ]
             score = metrics.accuracy(truth, predicted)
             if score > best[2]:
@@ -90,9 +90,9 @@ def tune_length_rule(train: list[Task], labels: dict[str, str], ladder: dict[str
 def keyword_rule(ladder: dict[str, str]) -> Strategy:
     def choose(task: Task) -> Choice:
         if HARD_MARKERS.search(task.prompt) or task.difficulty == "hard":
-            return Choice({ladder["large"]: 1.0})
+            return Choice({ladder["heavy"]: 1.0})
         if EASY_MARKERS.search(task.prompt) and len(task.prompt) < 1200:
-            return Choice({ladder["small"]: 1.0})
+            return Choice({ladder["light"]: 1.0})
         return Choice({ladder["medium"]: 1.0})
 
     return choose
@@ -134,7 +134,7 @@ def evaluate(
         step = choice_step(choice, ladder)
         if step is not None:
             predicted.append(step)
-            truth.append("large" if labels[task.uid] == NONE_LABEL else labels[task.uid])
+            truth.append("heavy" if labels[task.uid] == NONE_LABEL else labels[task.uid])
     result: dict[str, object] = {
         "name": name,
         "kind": kind,

@@ -17,17 +17,17 @@ def synthetic(n: int = 120, seed: int = 1, noise: float = 0.0) -> list[study.Exa
     rng = random.Random(seed)
     out = []
     for i in range(n):
-        label = ("small", "medium", "large")[i % 3]
+        label = ("light", "medium", "heavy")[i % 3]
         if rng.random() < noise:
-            label = rng.choice(("small", "medium", "large"))
+            label = rng.choice(("light", "medium", "heavy"))
         body = {
-            "small": "Fix the typo in the label.",
+            "light": "Fix the typo in the label.",
             "medium": "Add a function that validates the IBAN and returns errors.\n" + "- rule\n" * 4,
-            "large": "Fix the race condition and deadlock in the concurrent transfer service.\n```python\n"
+            "heavy": "Fix the race condition and deadlock in the concurrent transfer service.\n```python\n"
             + "def f():\n    pass\n" * 30
             + "```",
         }[label]
-        passes = {"small": 1.0 if label == "small" else 0.0, "medium": 0.0 if label == "large" else 1.0, "large": 1.0}
+        passes = {"light": 1.0 if label == "light" else 0.0, "medium": 0.0 if label == "heavy" else 1.0, "heavy": 1.0}
         out.append(
             study.Example(
                 uid=f"s{i % 4}/t{i}",
@@ -36,7 +36,7 @@ def synthetic(n: int = 120, seed: int = 1, noise: float = 0.0) -> list[study.Exa
                 text=body,
                 label=label,
                 passes=passes,
-                costs={"small": 0.1, "medium": 0.5, "large": 3.0},
+                costs={"light": 0.1, "medium": 0.5, "heavy": 3.0},
             )
         )
     return out
@@ -55,7 +55,7 @@ def test_probabilities_are_valid_and_tau_is_monotone() -> None:
     model = OrdinalRouter().fit(rows, [e.label for e in data])
     probs = model.predict_proba(rows)
     assert np.allclose(probs.sum(axis=1), 1) and (probs >= -1e-9).all()
-    order = {"small": 0, "medium": 1, "large": 2}
+    order = {"light": 0, "medium": 1, "heavy": 2}
     low = [order[c] for c in model.decide(probs, 0.5)]
     high = [order[c] for c in model.decide(probs, 0.95)]
     assert all(h >= lo for lo, h in zip(low, high, strict=True))  # a higher tau never picks a smaller class
@@ -75,10 +75,10 @@ def test_model_round_trips_as_json(tmp_path: Path) -> None:
 def test_a_learnable_signal_is_found_and_judged_meaningful() -> None:
     data = synthetic(noise=0.05)
     probs, per_repeat = study.cross_validate(data, seed=3, repeats=3)
-    truth = [("small", "medium", "large").index(e.label) for e in data]
+    truth = [("light", "medium", "heavy").index(e.label) for e in data]
     cls = study.classification(probs, truth, seed=3)
     assert cls["accuracy"] > 0.85 and cls["macro_auc"] > 0.9
-    base = {"majority_class": "small", "majority_accuracy": 0.34, "majority_macro_f1": 0.17}
+    base = {"majority_class": "light", "majority_accuracy": 0.34, "majority_macro_f1": 0.17}
     loso = study.leave_one_suite_out(data, tau=0.7)
     assert study._verdict(cls, base, loso, per_repeat)["meaningful"]
 
@@ -87,12 +87,12 @@ def test_noise_is_judged_not_meaningful() -> None:
     data = synthetic()
     rng = random.Random(5)
     for e in data:
-        e.label = rng.choice(("small", "small", "medium", "large"))
+        e.label = rng.choice(("light", "light", "medium", "heavy"))
     probs, per_repeat = study.cross_validate(data, seed=3, repeats=3)
-    truth = [("small", "medium", "large").index(e.label) for e in data]
+    truth = [("light", "medium", "heavy").index(e.label) for e in data]
     cls = study.classification(probs, truth, seed=3)
-    share = sum(e.label == "small" for e in data) / len(data)
-    base = {"majority_class": "small", "majority_accuracy": share, "majority_macro_f1": 0.25}
+    share = sum(e.label == "light" for e in data) / len(data)
+    base = {"majority_class": "light", "majority_accuracy": share, "majority_macro_f1": 0.25}
     assert not study._verdict(cls, base, study.leave_one_suite_out(data, tau=0.7), per_repeat)["meaningful"]
 
 

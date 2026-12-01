@@ -54,8 +54,8 @@ One step; no re-routing.
 
 ## 3. Router: difficulty class, calibrated probabilities, τ (innovation)
 
-- The router does not pick a model. It predicts the **difficulty class** of the request (small, medium,
-  large) with **probabilities**, for example small 0.72, medium 0.21, large 0.07.
+- The router does not pick a model. It predicts the **difficulty class** of the request (light, medium,
+  heavy) with **probabilities**, for example light 0.72, medium 0.21, heavy 0.07.
 - **τ is the bank's quality dial.** The router picks the smallest class whose probability of being
   enough reaches τ. Raise τ and more requests go to larger models; lower it and more go to cheaper
   ones. One number, set by the bank, recalibrated on the bank's own data.
@@ -112,10 +112,10 @@ isolated sandbox.
 **Upper bound, not a strategy:** picking the best of all 7 models for each task, with the answers
 already known, passes 87.6% (80.4 to 93.8) at USD 0.75 per 1,000 tasks.
 
-**The development ladder, ordered by price:** small = gpt-oss-20b, medium = gpt-oss-120b, large =
+**The development ladder, ordered by price:** light = gpt-oss-20b, medium = gpt-oss-120b, heavy =
 Sonnet 4.6. A task's label is the cheapest step that solves it.
 
-| Suite | Small | Medium | Needs large | Solved only by a model outside the ladder | Solved by no model | Total |
+| Suite | Light | Medium | Needs heavy | Solved only by a model outside the ladder | Solved by no model | Total |
 |---|---|---|---|---|---|---|
 | BigCodeBench-Hard | 6 | 2 | 2 | 2 | 7 | 19 |
 | HumanEval+ | 18 | 0 | 0 | 2 | 0 | 20 |
@@ -128,9 +128,9 @@ On the 84 tasks the ladder solves (the 13 others fail under every ladder strateg
 
 | Strategy | Pass rate | Cost per 1,000 tasks |
 |---|---|---|
-| Always small (gpt-oss-20b) | 89.3% | USD 0.42 |
+| Always light (gpt-oss-20b) | 89.3% | USD 0.42 |
 | Always medium (gpt-oss-120b) | 94.0% | USD 0.73 |
-| Always large (Sonnet 4.6) | 92.9% | USD 6.36 |
+| Always heavy (Sonnet 4.6) | 92.9% | USD 6.36 |
 | LiteLLM complexity_router, heuristic (default settings) | 94.0% | USD 1.37 |
 | LiteLLM complexity_router, heuristic_v2 (default settings) | 91.7% | USD 0.64 |
 | Our router v0, τ 0.7 | 94.0% | USD 0.96 |
@@ -139,7 +139,7 @@ On the 84 tasks the ladder solves (the 13 others fail under every ladder strateg
 **Reading:** on these tasks no router yet beats "always medium" (94.0% at USD 0.73). Neither LiteLLM
 classifier nor our router v0 is worth using here: the pilot has too few tasks that need more than the
 cheapest model (9 of 84). Our router v0 fails its own checks (accuracy 81.0%, 95% CI 72.6 to 89.3,
-against 89.3% for always small), so it stays out of the slides; τ was also chosen on the same tasks.
+against 89.3% for always light), so it stays out of the slides; τ was also chosen on the same tasks.
 For speaker notes only: "the pilot shows the cheap model is enough for most tasks; the labelling run
 adds the bug-fix and refactor tasks where the classes separate".
 

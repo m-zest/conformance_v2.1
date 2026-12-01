@@ -141,7 +141,7 @@ async def test_off_forwards_the_same_bytes_even_with_a_stored_block(client, fake
     policy_id = await _policy_id()
     await _store_routing(policy_id, {"mode": "enforce", "allow_pinning": True})
     try:
-        raw = _chat("Explain the difference between a list and a tuple.", model="tier-small")
+        raw = _chat("Explain the difference between a list and a tuple.", model="tier-light")
         resp = await _post(client, "/v1/chat/completions", raw, user_headers("off.user@meridian.example"))
         assert resp.status_code == 200
         assert not [h for h in resp.headers if h.startswith("x-conformance-route")]
@@ -176,8 +176,8 @@ async def test_policy_api_validates_and_keeps_the_routing_block(admin, routing_o
     body = {k: policy[k] for k in ("name", "description", "mode", "rules", "custom_terms")}
     url = f"/api/policies/{policy['id']}"
     for bad, message in (({"mode": "always"}, "mode"), ({"tau": 1.5}, "tau"), ({"colour": "teal"}, "unknown"),
-                         ({"tiers": {"small": "tier-nano"}}, "no model group"),
-                         ({"tiers": {"small": "tier-medium"}}, "not the small tier"),
+                         ({"tiers": {"light": "tier-nano"}}, "no model group"),
+                         ({"tiers": {"light": "tier-medium"}}, "not the light tier"),
                          ({"pinnable_models": ["gpt-unknown"]}, "pinnable"),
                          ({"residency_categories": ["pii.weather"]}, "category")):
         resp = await admin.put(url, json={**body, "routing": bad})
@@ -185,7 +185,7 @@ async def test_policy_api_validates_and_keeps_the_routing_block(admin, routing_o
     resp = await admin.put(url, json={**body, "routing": {"mode": "shadow", "tau": 0.9}})
     assert resp.status_code == 200
     stored = resp.json()["routing"]
-    assert stored["mode"] == "shadow" and stored["tau"] == 0.9 and stored["tiers"]["large"] == "tier-large"
+    assert stored["mode"] == "shadow" and stored["tau"] == 0.9 and stored["tiers"]["heavy"] == "tier-heavy"
     resp = await admin.put(url, json=body)   # an update without the block keeps it
     assert resp.json()["routing"] == stored
     audit = (await admin.get("/api/audit/admin-log", params={"limit": 5})).json()
@@ -201,9 +201,9 @@ async def test_routing_status_lists_tiers_and_prices(admin, routing_on):
     if not any(getattr(r, "path", "") == "/api/routing/status" for r in app.routes):
         app.include_router(routing_api)
     status = (await admin.get("/api/routing/status")).json()
-    assert status["ok"] and [t["tier"] for t in status["tiers"]] == ["small", "medium", "large", "local"]
-    large = next(t for t in status["tiers"] if t["tier"] == "large")
-    assert large["input_per_mtok"] == pytest.approx(3.3) and large["output_per_mtok"] == pytest.approx(16.5)
+    assert status["ok"] and [t["tier"] for t in status["tiers"]] == ["light", "medium", "heavy", "local"]
+    heavy = next(t for t in status["tiers"] if t["tier"] == "heavy")
+    assert heavy["input_per_mtok"] == pytest.approx(3.3) and heavy["output_per_mtok"] == pytest.approx(16.5)
     assert "cand-sonnet-4-6-high" in [g["alias"] for g in status["other_groups"]]
 
 
@@ -215,15 +215,15 @@ async def test_shadow_records_the_decision_and_forwards_unchanged(client, routin
     resp = await _post(client, "/v1/chat/completions", raw, user_headers("shadow.user@meridian.example"))
     assert resp.status_code == 200
     assert resp.headers["x-conformance-route-mode"] == "shadow"
-    assert resp.headers["x-conformance-route-tier"] == "large"
+    assert resp.headers["x-conformance-route-tier"] == "heavy"
     assert resp.headers["x-conformance-route-reason"] == "fallback"
     request, body = routing_on.fake.last
     assert request.url.host == "simulator" and body == raw
     assert request.headers["authorization"] == f"Bearer {settings.openai_api_key}"
-    assert _claims(request)["route"] == {"mode": "shadow", "tier": "large", "alias": "tier-large",
+    assert _claims(request)["route"] == {"mode": "shadow", "tier": "heavy", "alias": "tier-heavy",
                                          "reason": "fallback"}
     row = await _row(resp.headers["x-conformance-request-id"])
-    assert row.route_mode == "shadow" and row.route_tier == "large" and row.route_reason == "fallback"
+    assert row.route_mode == "shadow" and row.route_tier == "heavy" and row.route_reason == "fallback"
     assert row.model == "simulator-small" and row.route_requested_model == "simulator-small"
     assert row.cost_usd == estimate_cost("simulator-small", row.input_tokens, row.output_tokens)
     expected = (row.input_tokens * 3.3 + row.output_tokens * 16.5) / 1_000_000
@@ -238,17 +238,17 @@ async def test_enforce_rewrites_the_model_and_forwards_to_litellm(client, admin,
     await routing_on.use(mode="enforce")
     resp = await _post(client, "/v1/chat/completions", _chat("Refactor this module to use asyncio."),
                        user_headers("enforce.user@meridian.example"))
-    assert resp.status_code == 200 and resp.headers["x-conformance-route-tier"] == "large"
+    assert resp.status_code == 200 and resp.headers["x-conformance-route-tier"] == "heavy"
     assert not [h for h in resp.headers if h.startswith("x-litellm-")]
     request, body = routing_on.fake.last
     assert str(request.url) == "http://litellm:4000/v1/chat/completions"
     assert request.headers["authorization"] == "Bearer sk-routing-test"
-    assert json.loads(body)["model"] == "tier-large"
+    assert json.loads(body)["model"] == "tier-heavy"
     claims = _claims(request)
-    assert claims["bh"] == body_hash(body) and claims["route"]["alias"] == "tier-large"
-    assert resp.json()["model"] == "tier-large"   # the simulator checked the token against this body
+    assert claims["bh"] == body_hash(body) and claims["route"]["alias"] == "tier-heavy"
+    assert resp.json()["model"] == "tier-heavy"   # the simulator checked the token against this body
     row = await _row(resp.headers["x-conformance-request-id"])
-    assert row.model == "openai/sim-tier-large" and row.route_answered_tier == "large"
+    assert row.model == "openai/sim-tier-heavy" and row.route_answered_tier == "heavy"
     assert row.cost_usd == row.route_cost_usd == row.route_baseline_cost_usd and row.route_saved_usd == 0
     assert row.prompt_sha256 == hashlib.sha256(body).hexdigest()
     assert (await admin.get("/api/audit/verify")).json()["valid"]
@@ -256,23 +256,23 @@ async def test_enforce_rewrites_the_model_and_forwards_to_litellm(client, admin,
 
 async def test_pinned_tier_alias_saves_against_the_large_baseline(client, routing_on):
     await routing_on.use(mode="enforce", allow_pinning=True)
-    resp = await _post(client, "/v1/chat/completions", _chat("Rename the variable x to count.", model="tier-small"),
+    resp = await _post(client, "/v1/chat/completions", _chat("Rename the variable x to count.", model="tier-light"),
                        user_headers("pin.user@meridian.example"))
-    assert resp.headers["x-conformance-route-tier"] == "small"
+    assert resp.headers["x-conformance-route-tier"] == "light"
     assert resp.headers["x-conformance-route-reason"] == "pinned"
-    assert json.loads(routing_on.fake.last[1])["model"] == "tier-small"
+    assert json.loads(routing_on.fake.last[1])["model"] == "tier-light"
     row = await _row(resp.headers["x-conformance-request-id"])
-    small = (row.input_tokens * 0.15 + row.output_tokens * 0.6) / 1_000_000
-    large = (row.input_tokens * 3.3 + row.output_tokens * 16.5) / 1_000_000
-    assert row.route_cost_usd == pytest.approx(small) and row.route_baseline_cost_usd == pytest.approx(large)
-    assert row.route_saved_usd == pytest.approx(large - small) and row.route_saved_usd > 0
+    light = (row.input_tokens * 0.15 + row.output_tokens * 0.6) / 1_000_000
+    heavy = (row.input_tokens * 3.3 + row.output_tokens * 16.5) / 1_000_000
+    assert row.route_cost_usd == pytest.approx(light) and row.route_baseline_cost_usd == pytest.approx(heavy)
+    assert row.route_saved_usd == pytest.approx(heavy - light) and row.route_saved_usd > 0
 
 
 async def test_pinning_needs_the_policy_to_allow_it(client, routing_on):
     await routing_on.use(mode="enforce")
-    resp = await _post(client, "/v1/chat/completions", _chat("Rename x.", model="tier-small"),
+    resp = await _post(client, "/v1/chat/completions", _chat("Rename x.", model="tier-light"),
                        user_headers("nopin.user@meridian.example"))
-    assert resp.headers["x-conformance-route-tier"] == "large"
+    assert resp.headers["x-conformance-route-tier"] == "heavy"
 
 
 async def test_pinnable_model_group_outside_the_tiers(client, routing_on):
@@ -293,7 +293,7 @@ async def test_data_residency_is_off_unless_the_policy_turns_it_on():
 
 async def test_sensitive_request_stays_on_the_local_tier(client, routing_on):
     await routing_on.use(mode="enforce", allow_pinning=True, data_residency=True)
-    raw = _chat(f"Why is the transfer to {IBAN} rejected by our validation code?", model="tier-small")
+    raw = _chat(f"Why is the transfer to {IBAN} rejected by our validation code?", model="tier-light")
     resp = await _post(client, "/v1/chat/completions", raw, user_headers("residency.user@meridian.example"))
     assert resp.headers["x-conformance-action"] == "masked"
     assert resp.headers["x-conformance-route-tier"] == "local"
@@ -307,16 +307,16 @@ async def test_sensitive_request_stays_on_the_local_tier(client, routing_on):
 async def test_residency_can_be_switched_off(client, routing_on):
     await routing_on.use(mode="enforce", data_residency=False)
     resp = await _post(client, "/v1/chat/completions", _chat(f"Check {IBAN}"), user_headers("res2@meridian.example"))
-    assert resp.headers["x-conformance-route-tier"] == "large"
+    assert resp.headers["x-conformance-route-tier"] == "heavy"
 
 
 async def test_litellm_fallback_is_recorded_and_priced(client, routing_on):
     await routing_on.use(mode="enforce", allow_pinning=True)
     routing_on.fake.answer_group = "tier-medium"
-    resp = await _post(client, "/v1/chat/completions", _chat("Add a docstring.", model="tier-small"),
+    resp = await _post(client, "/v1/chat/completions", _chat("Add a docstring.", model="tier-light"),
                        user_headers("fallback.user@meridian.example"))
     row = await _row(resp.headers["x-conformance-request-id"])
-    assert row.route_tier == "small" and row.route_answered_tier == "medium"
+    assert row.route_tier == "light" and row.route_answered_tier == "medium"
     assert row.route_cost_usd == pytest.approx((row.input_tokens * 0.15 + row.output_tokens * 0.6) / 1_000_000)
 
 
@@ -326,7 +326,7 @@ async def test_enforced_streaming_chat(client, routing_on):
     resp = await _post(client, "/v1/chat/completions", raw, user_headers("stream.user@meridian.example"))
     assert resp.status_code == 200 and "data: [DONE]" in resp.text
     row = await _row(resp.headers["x-conformance-request-id"])
-    assert row.stream and row.model == "openai/sim-tier-large" and row.output_tokens > 0
+    assert row.stream and row.model == "openai/sim-tier-heavy" and row.output_tokens > 0
 
 
 async def test_enforced_anthropic_messages(client, routing_on):
@@ -338,7 +338,7 @@ async def test_enforced_anthropic_messages(client, routing_on):
     resp = await _post(client, "/v1/messages", raw, headers)
     assert resp.status_code == 200 and resp.json()["type"] == "message"
     request, body = routing_on.fake.last
-    assert str(request.url) == "http://litellm:4000/v1/messages" and json.loads(body)["model"] == "tier-large"
+    assert str(request.url) == "http://litellm:4000/v1/messages" and json.loads(body)["model"] == "tier-heavy"
     assert request.headers["anthropic-version"] == "2023-06-01" and "anthropic-beta" not in request.headers
     assert request.headers["authorization"] == "Bearer sk-routing-test" and "x-api-key" not in request.headers
     row = await _row(resp.headers["x-conformance-request-id"])
@@ -379,7 +379,7 @@ async def test_litellm_unreachable_is_a_502_with_the_route_recorded(client, rout
         gateway.client = working
     assert resp.status_code == 502
     row = await _row(resp.headers["x-conformance-request-id"])
-    assert row.action == "error" and row.route_tier == "large"
+    assert row.action == "error" and row.route_tier == "heavy"
 
 
 async def test_a_broken_tier_file_disables_routing_without_failing_requests(client, routing_on, monkeypatch,
@@ -401,15 +401,15 @@ def test_tier_files_parse():
     from app.routing.tiers import load_tiers
     for path in (SIM_TIERS, LIVE_TIERS, BEDROCK_TIERS):
         tiers = load_tiers(path)
-        assert set(tiers.tiers) == {"small", "medium", "large", "local"}
+        assert set(tiers.tiers) == {"light", "medium", "heavy", "local"}
         assert tiers.tier("local").role == "residency" and len(tiers.digest) == 64
         candidates = [g for g in tiers.groups.values() if g.alias.startswith("cand-")]
         assert candidates and all(g.tier is None for g in candidates)
     live = load_tiers(LIVE_TIERS)
-    assert live.tier("large").price_confirmed and not live.tier("small").price_confirmed
+    assert live.tier("heavy").price_confirmed and not live.tier("light").price_confirmed
     assert live.tier("medium").cost(1_000_000, 1_000_000) == pytest.approx(0.60)
     bedrock = load_tiers(BEDROCK_TIERS)
-    assert bedrock.tier("large").cost(1_000_000, 1_000_000) == pytest.approx(19.8)
+    assert bedrock.tier("heavy").cost(1_000_000, 1_000_000) == pytest.approx(19.8)
     assert {g.alias for g in bedrock.groups.values()} >= {"cand-haiku-4-5", "cand-sonnet-4-6-high"}
 
 
@@ -419,13 +419,13 @@ def test_tier_files_parse():
     ({"model_list": [{"litellm_params": {}}]}, "model_name"),
     ({"model_list": [{"model_name": "a", "litellm_params": []}]}, "mappings"),
     ({"model_list": [{"model_name": "a", "model_info": {"conformance_tier": "huge"}}]}, "conformance_tier"),
-    ({"model_list": [{"model_name": "a", "model_info": {"conformance_tier": "small", "conformance_role": "x"}}]},
+    ({"model_list": [{"model_name": "a", "model_info": {"conformance_tier": "light", "conformance_role": "x"}}]},
      "conformance_role"),
-    ({"model_list": [{"model_name": "a", "model_info": {"conformance_tier": "small",
+    ({"model_list": [{"model_name": "a", "model_info": {"conformance_tier": "light",
                                                         "conformance_role": "residency"}}]}, "residency role"),
     ({"model_list": [{"model_name": "a", "model_info": {"input_cost_per_token": -1}}]}, "zero or more"),
     ({"model_list": [{"model_name": "a", "model_info": {"output_cost_per_token": True}}]}, "zero or more"),
-    ({"model_list": [{"model_name": "a", "model_info": {"conformance_tier": "small"}}]}, "no medium, large"),
+    ({"model_list": [{"model_name": "a", "model_info": {"conformance_tier": "light"}}]}, "no medium, heavy"),
 ])
 def test_tier_file_errors(doc, message):
     from app.routing.tiers import TierConfigError, parse_tiers
@@ -440,12 +440,12 @@ def _tier(alias, tier, price=0.0):
 
 def test_tier_groups_with_several_deployments():
     from app.routing.tiers import TierConfigError, parse_tiers
-    base = [_tier("s", "small"), _tier("m", "medium"), _tier("l", "large")]
-    assert set(parse_tiers({"model_list": [*base, _tier("s", "small")]}).groups) == {"s", "m", "l"}
+    base = [_tier("s", "light"), _tier("m", "medium"), _tier("l", "heavy")]
+    assert set(parse_tiers({"model_list": [*base, _tier("s", "light")]}).groups) == {"s", "m", "l"}
     with pytest.raises(TierConfigError, match="share tier and price"):
-        parse_tiers({"model_list": [*base, _tier("s", "small", 1e-6)]})
+        parse_tiers({"model_list": [*base, _tier("s", "light", 1e-6)]})
     with pytest.raises(TierConfigError, match="served by both"):
-        parse_tiers({"model_list": [*base, _tier("s2", "small")]})
+        parse_tiers({"model_list": [*base, _tier("s2", "light")]})
 
 
 def test_tier_file_read_errors(tmp_path):
@@ -462,9 +462,9 @@ def test_routing_block_defaults_and_round_trip():
     from app.routing.policy import RoutingPolicy, parse_routing
     assert parse_routing(None) == RoutingPolicy() and not RoutingPolicy().active
     block = parse_routing({"mode": "enforce", "tau": 1, "pinnable_models": ["a", "a", " b "],
-                           "monthly_budget_usd": 50, "tiers": {"small": "my-small"}})
+                           "monthly_budget_usd": 50, "tiers": {"light": "my-light"}})
     assert block.active and block.tau == 1.0 and block.pinnable_models == ("a", "b")
-    assert block.tiers["small"] == "my-small" and block.tiers["large"] == "tier-large"
+    assert block.tiers["light"] == "my-light" and block.tiers["heavy"] == "tier-heavy"
     assert parse_routing(block.to_dict()) == block
 
 
@@ -473,7 +473,7 @@ def test_routing_block_defaults_and_round_trip():
     ({"max_escalations": 4}, "max_escalations"), ({"max_escalations": 1.5}, "max_escalations"),
     ({"monthly_budget_usd": -1}, "monthly_budget_usd"), ({"allow_pinning": "yes"}, "true or false"),
     ({"pinnable_models": "a"}, "list of names"), ({"pinnable_models": [""]}, "list of names"),
-    ({"tiers": {"huge": "x"}}, "tiers maps"), ({"tiers": {"small": ""}}, "tiers maps"),
+    ({"tiers": {"huge": "x"}}, "tiers maps"), ({"tiers": {"light": ""}}, "tiers maps"),
 ])
 def test_routing_block_errors(block, message):
     from app.routing.policy import RoutingPolicyError, parse_routing
@@ -484,8 +484,8 @@ def test_routing_block_errors(block, message):
 def test_routing_block_against_tiers_without_a_local_tier():
     from app.routing.policy import RoutingPolicyError, parse_routing, validate_against
     from app.routing.tiers import parse_tiers
-    tiers = parse_tiers({"model_list": [_tier("tier-small", "small"), _tier("tier-medium", "medium"),
-                                        _tier("tier-large", "large")]})
+    tiers = parse_tiers({"model_list": [_tier("tier-light", "light"), _tier("tier-medium", "medium"),
+                                        _tier("tier-heavy", "heavy")]})
     validate_against(parse_routing({"mode": "off"}), tiers)
     validate_against(parse_routing({"mode": "enforce", "data_residency": False}), tiers)
     with pytest.raises(RoutingPolicyError, match="needs a local tier"):
@@ -508,15 +508,15 @@ def test_router_never_raises_and_skips_what_it_cannot_route(monkeypatch, caplog)
 def test_residency_without_a_local_group_is_not_routed(tmp_path, caplog):
     from app.routing.router import Router
     path = tmp_path / "tiers.yaml"
-    path.write_text(json.dumps({"model_list": [_tier("tier-small", "small"), _tier("tier-medium", "medium"),
-                                               _tier("tier-large", "large")]}), encoding="utf-8")
+    path.write_text(json.dumps({"model_list": [_tier("tier-light", "light"), _tier("tier-medium", "medium"),
+                                               _tier("tier-heavy", "heavy")]}), encoding="utf-8")
     router = Router(str(path))
     policy = SimpleNamespace(id="p3", version=1, routing={"mode": "enforce", "data_residency": True})
     finding = SimpleNamespace(category="pii.financial")
     assert router.plan(policy=policy, protocol="openai.chat", body={}, findings=[finding]) is None
     assert "needs the local tier" in caplog.text
     decision = router.plan(policy=policy, protocol="openai.chat", body={}, findings=[])
-    assert decision is not None and decision.tier == "large"
+    assert decision is not None and decision.tier == "heavy"
 
 
 def test_decision_helpers():
@@ -534,10 +534,10 @@ def test_decision_helpers():
 def test_span_attributes():
     from app.routing.telemetry import span_attributes
     assert span_attributes(SimpleNamespace(route_mode=None)) == {}
-    row = SimpleNamespace(route_mode="enforce", route_reason="pinned", route_alias="tier-small", route_tier="small",
-                          route_tau=0.85, route_escalations=0, route_ms=0.4, route_requested_model="tier-small",
+    row = SimpleNamespace(route_mode="enforce", route_reason="pinned", route_alias="tier-light", route_tier="light",
+                          route_tau=0.85, route_escalations=0, route_ms=0.4, route_requested_model="tier-light",
                           route_answered_tier="medium", route_p_success=None, route_cost_usd=0.001,
                           route_baseline_cost_usd=0.02, route_saved_usd=0.019)
     attrs = span_attributes(row)
-    assert attrs["conformance.route.tier"] == "small" and attrs["conformance.route.saved_usd"] == 0.019
+    assert attrs["conformance.route.tier"] == "light" and attrs["conformance.route.saved_usd"] == 0.019
     assert attrs["conformance.route.answered_tier"] == "medium" and "conformance.route.p_success" not in attrs

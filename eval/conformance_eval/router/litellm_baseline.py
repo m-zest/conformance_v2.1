@@ -5,8 +5,8 @@ classifiers need no model call: `heuristic` (weighted keyword and length scoring
 (success probabilities from a bundled artifact, threshold 0.75 by default). Both are run here on the
 same request messages our router sees, with LiteLLM's default settings.
 
-LiteLLM has four tiers; our ladder has three. Mapping: SIMPLE to small, MEDIUM to medium, COMPLEX and
-REASONING to large. LiteLLM is an optional dependency: without it the baseline is skipped and the
+LiteLLM has four tiers; our ladder has three. Mapping: SIMPLE to light, MEDIUM to medium, COMPLEX and
+REASONING to heavy. LiteLLM is an optional dependency: without it the baseline is skipped and the
 report says so.
 """
 
@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-TIER_TO_STEP = {"SIMPLE": "small", "MEDIUM": "medium", "COMPLEX": "large", "REASONING": "large"}
+TIER_TO_STEP = {"SIMPLE": "light", "MEDIUM": "medium", "COMPLEX": "heavy", "REASONING": "heavy"}
 CLASSIFIERS = ("heuristic", "heuristic_v2")
 _TIERS = {"SIMPLE": "s", "MEDIUM": "m", "COMPLEX": "l", "REASONING": "l"}
 

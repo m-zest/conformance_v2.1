@@ -9,7 +9,7 @@ from conformance_eval.router import litellm_baseline
 
 def test_every_litellm_tier_maps_to_a_ladder_step() -> None:
     assert set(litellm_baseline.TIER_TO_STEP) == {"SIMPLE", "MEDIUM", "COMPLEX", "REASONING"}
-    assert set(litellm_baseline.TIER_TO_STEP.values()) == {"small", "medium", "large"}
+    assert set(litellm_baseline.TIER_TO_STEP.values()) == {"light", "medium", "heavy"}
 
 
 def test_system_and_user_text_are_split() -> None:
@@ -37,4 +37,4 @@ def test_classifies_with_litellm_when_installed() -> None:
         [[{"role": "user", "content": "What is 2+2?"}], [{"role": "user", "content": "Implement a parser."}]]
     )
     assert out is not None and set(out) == set(litellm_baseline.CLASSIFIERS)
-    assert all(len(v) == 2 and set(v) <= {"small", "medium", "large"} for v in out.values())
+    assert all(len(v) == 2 and set(v) <= {"light", "medium", "heavy"} for v in out.values())

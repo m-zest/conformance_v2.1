@@ -36,11 +36,11 @@ escalation:
   expected_share: 0.2
 
 # The size ladder the labels are computed against: cheapest first. The label of a task is the
-# cheapest step that passes it. Large is the always-large baseline.
+# cheapest step that passes it. Heavy is the always-heavy baseline.
 ladder:
-  small: cand-gpt-oss-20b
+  light: cand-gpt-oss-20b
   medium: cand-gpt-oss-120b
-  large: cand-sonnet-4-6
+  heavy: cand-sonnet-4-6
 
 # The pilot is cheap on purpose: one sample, fewer tasks, no high-effort model. Its answers are
 # reused by the full run (same cache keys), so nothing is paid twice.
@@ -56,9 +56,9 @@ pilot:
     - cand-haiku-4-5
     - cand-sonnet-4-6
   ladder:
-    small: cand-gpt-oss-20b
+    light: cand-gpt-oss-20b
     medium: cand-gpt-oss-120b
-    large: cand-sonnet-4-6
+    heavy: cand-sonnet-4-6
 
 # Spending limits. The run prints an estimate and asks before it starts, and stops calling models
 # when the spend (actual for finished calls, estimated for calls in flight) would pass max_usd.

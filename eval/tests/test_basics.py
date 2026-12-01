@@ -43,7 +43,7 @@ def test_extract_prefers_language_and_entry_point() -> None:
 
 def test_config_loads_and_validates(root: Path) -> None:
     cfg = config_module.load(root=root)
-    assert cfg.source == "simulator" and cfg.ladder["large"] in cfg.candidates and len(cfg.digest) == 16
+    assert cfg.source == "simulator" and cfg.ladder["heavy"] in cfg.candidates and len(cfg.digest) == 16
     raw = (root / "config" / "eval.yaml").read_text()
     bad = root / "bad.yaml"
     for broken in (
@@ -110,10 +110,10 @@ def test_metrics() -> None:
     assert metrics.clopper_pearson_upper(5, 5) == 1.0
     assert metrics.roc_auc([1, 1, 0, 0], [0.9, 0.8, 0.3, 0.8]) == pytest.approx(0.875)
     assert metrics.roc_auc([1, 1], [0.1, 0.2]) is None
-    truth, pred = ["small", "large", "medium", "small"], ["small", "large", "small", "small"]
+    truth, pred = ["light", "heavy", "medium", "light"], ["light", "heavy", "light", "light"]
     assert metrics.accuracy(truth, pred) == 0.75 and metrics.accuracy([], []) == 0.0
-    assert metrics.macro_f1(truth, pred, ["small", "medium", "large"]) == pytest.approx((0.8 + 0 + 1) / 3)
-    assert metrics.confusion(truth, pred, ["small", "medium", "large"]) == [[2, 0, 0], [1, 0, 0], [0, 0, 1]]
+    assert metrics.macro_f1(truth, pred, ["light", "medium", "heavy"]) == pytest.approx((0.8 + 0 + 1) / 3)
+    assert metrics.confusion(truth, pred, ["light", "medium", "heavy"]) == [[2, 0, 0], [1, 0, 0], [0, 0, 1]]
     assert metrics.bootstrap([1.0, 0.0, 1.0, 1.0], 7) == metrics.bootstrap([1.0, 0.0, 1.0, 1.0], 7)
     assert metrics.bootstrap([], 1) == (0.0, 0.0) and metrics.percentile([], 0.5) == 0.0
     assert metrics.percentile([1, 2, 3, 4], 0.5) == 2.5

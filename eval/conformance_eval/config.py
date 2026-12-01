@@ -12,7 +12,7 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-LADDER_STEPS = ("small", "medium", "large")
+LADDER_STEPS = ("light", "medium", "heavy")
 
 
 class ConfigError(ValueError):
@@ -128,7 +128,7 @@ def load(path: Path | None = None, root: Path | None = None) -> EvalConfig:
     candidates = tuple(raw.get("candidates") or ())
     ladder = dict(raw.get("ladder") or {})
     if set(ladder) != set(LADDER_STEPS):
-        raise ConfigError("ladder needs exactly small, medium and large")
+        raise ConfigError("ladder needs exactly light, medium and heavy")
     missing = [g for g in ladder.values() if g not in candidates]
     if missing:
         raise ConfigError(f"ladder groups must be candidates: {', '.join(missing)}")

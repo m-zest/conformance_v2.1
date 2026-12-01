@@ -20,7 +20,7 @@ TICKETS = ["luhn-check", "fix-pagination", "annuity-schedule", "transfer-race", 
 
 
 class Staged:
-    """A stand-in: the small ladder step solves easy tasks, medium solves medium ones, large everything."""
+    """A stand-in: the light ladder step solves easy tasks, medium solves medium ones, heavy everything."""
 
     level: ClassVar[dict[str, int]] = {
         "cand-qwen3-coder-30b": 1,
@@ -63,17 +63,17 @@ async def test_quick_run_end_to_end(root: Path) -> None:
     assert model.calls == 12 * len(pilot.candidates) * pilot.samples
     results = json.loads((path / "results.json").read_text())
     assert results["source"] == "simulator" and results["run"] == "quick"
-    # Ladder small = gpt-oss-20b (the cheapest candidate); the simulator's 20b answers every task the
+    # Ladder light = gpt-oss-20b (the cheapest candidate); the simulator's 20b answers every task the
     # 120b answers, so no task needs the medium step.
     assert results["tasks"]["total"] == 12 and results["labels"]["distribution"] == {
-        "small": 8,
-        "large": 4,
+        "light": 8,
+        "heavy": 4,
     }
     names = [s["name"] for s in results["strategies"]]
     assert "perfect router (ceiling)" in names and "keyword rule" in names and "always cand-sonnet-4-6" in names
     oracle = next(s for s in results["strategies"] if s["kind"] == "oracle")
-    large = next(s for s in results["strategies"] if s["kind"] == "baseline")
-    assert oracle["pass_at_1"]["mean"] == large["pass_at_1"]["mean"] == 1.0
+    heavy = next(s for s in results["strategies"] if s["kind"] == "baseline")
+    assert oracle["pass_at_1"]["mean"] == heavy["pass_at_1"]["mean"] == 1.0
     assert 0 < oracle["cost_saved"] < 1 and oracle["routing"]["accuracy"] == 1.0
     report = (path / "report.md").read_text()
     assert "Not a measurement" in report and (path / "pareto.png").exists() and (path / "pass_rates.png").exists()

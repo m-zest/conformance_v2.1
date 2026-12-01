@@ -2,8 +2,8 @@
 
 Labels come from a labelling run's report (tasks.json): the smallest ladder step that solves a task.
 Tasks no ladder step solves ("none") are left out of training and evaluation and reported separately:
-every strategy fails them, so counting them as large would teach the router "unsolvable", not "needs
-the large model". The label
+every strategy fails them, so counting them as heavy would teach the router "unsolvable", not "needs
+the heavy model". The label
 is defined on the ladder, not on a model name, so at another organisation the same classes map to its
 models through the registry and tau is recalibrated on its data.
 
@@ -12,7 +12,7 @@ Evaluation, all on held-out predictions:
   - accuracy and macro-F1 with 95% bootstrap intervals, macro ROC-AUC, Brier score, ECE, log loss;
   - baselines: always the most frequent class, and a random guess with the class shares;
   - routing outcome for a range of tau: pass rate and cost from the run's measured answers, against
-    always-large, always-medium and the perfect router;
+    always-heavy, always-medium and the perfect router;
   - leave-one-suite-out: train without a suite, test on it, for every suite.
 """
 
@@ -225,7 +225,7 @@ def leave_one_suite_out(examples: list[Example], tau: float, c: float = 0.5) -> 
                 "majority_class": majority,
                 "majority_accuracy": sum(e.label == majority for e in test) / len(test),
                 "routed": routed,
-                "always_large": routing(test, ["large"] * len(test)),
+                "always_large": routing(test, ["heavy"] * len(test)),
             }
         )
     return out
@@ -252,9 +252,9 @@ def run(config: EvalConfig, report_dir: Path, tasks: dict[str, Task], out_root: 
         chosen = model.decide(probs, tau)
         sweep.append({"tau": tau, **routing(examples, chosen)})
     references = {
-        "always_large": routing(examples, ["large"] * len(examples)),
+        "always_large": routing(examples, ["heavy"] * len(examples)),
         "always_medium": routing(examples, ["medium"] * len(examples)),
-        "always_small": routing(examples, ["small"] * len(examples)),
+        "always_small": routing(examples, ["light"] * len(examples)),
         "perfect_router": routing(examples, [e.label for e in examples]),
     }
     litellm = litellm_baselines(examples)
@@ -340,7 +340,7 @@ def markdown(r: dict[str, Any]) -> str:
         "",
         f"Trained and evaluated on {r['n']} labelled tasks from `{r['source_report']}` ({r['samples']} sample(s) per "
         f"task and model), with no new model calls. Labels: the smallest ladder step that solves the task. "
-        f"Ladder: small `{r['ladder']['small']}`, medium `{r['ladder']['medium']}`, large `{r['ladder']['large']}`.",
+        f"Ladder: light `{r['ladder']['light']}`, medium `{r['ladder']['medium']}`, heavy `{r['ladder']['heavy']}`.",
         "",
         f"Left out: {sum(r.get('unsolved_by_ladder', {}).values())} tasks that no ladder step solves ("
         + ", ".join(f"{k} {v}" for k, v in sorted(r.get("unsolved_by_ladder", {}).items()))
@@ -383,7 +383,7 @@ def markdown(r: dict[str, Any]) -> str:
         f"Accuracy over the 20 cross-validation repeats: {min(r['cv_accuracy_per_repeat']):.2f} to "
         f"{max(r['cv_accuracy_per_repeat']):.2f}. A random guess with the class shares: {_pct(b['random_accuracy'])}.",
         "",
-        "Confusion (rows: true class, columns: predicted; small, medium, large):",
+        "Confusion (rows: true class, columns: predicted; light, medium, heavy):",
         "",
         "```",
         *[f"{CLASSES[i]:>7}  " + "  ".join(f"{v:4d}" for v in row) for i, row in enumerate(c["confusion"])],
@@ -394,20 +394,20 @@ def markdown(r: dict[str, Any]) -> str:
         "Pass rate and cost from the run's measured answers. Tau is chosen here on the same tasks, so the best row "
         "is optimistic.",
         "",
-        "| Strategy | Pass rate | Cost per 1,000 requests | Mix (small/medium/large) |",
+        "| Strategy | Pass rate | Cost per 1,000 requests | Mix (light/medium/heavy) |",
         "|---|---|---|---|",
     ]
     for name, ref in r["references"].items():
         mix = ref["mix"]
         lines.append(
             f"| {name.replace('_', ' ')} | {_pct(ref['pass_rate'])} | ${ref['cost_per_1000']:.3f} | "
-            f"{mix.get('small', 0)}/{mix.get('medium', 0)}/{mix.get('large', 0)} |"
+            f"{mix.get('light', 0)}/{mix.get('medium', 0)}/{mix.get('heavy', 0)} |"
         )
     for row in r["tau_sweep"]:
         mix = row["mix"]
         lines.append(
             f"| router, tau {row['tau']} | {_pct(row['pass_rate'])} | ${row['cost_per_1000']:.3f} | "
-            f"{mix.get('small', 0)}/{mix.get('medium', 0)}/{mix.get('large', 0)} |"
+            f"{mix.get('light', 0)}/{mix.get('medium', 0)}/{mix.get('heavy', 0)} |"
         )
     lit = r.get("litellm_complexity_router") or {}
     lines += ["", "## Baseline: LiteLLM complexity_router", ""]
@@ -416,17 +416,17 @@ def markdown(r: dict[str, Any]) -> str:
     else:
         lines += [
             f"LiteLLM {lit['litellm_version']}, `auto_router/complexity_router`, default settings, local classifiers "
-            "only (no model calls), on the same tasks. Its tiers map to the ladder as SIMPLE to small, MEDIUM to "
-            "medium, COMPLEX and REASONING to large. Not trained on these tasks, so no cross-validation is needed.",
+            "only (no model calls), on the same tasks. Its tiers map to the ladder as SIMPLE to light, MEDIUM to "
+            "medium, COMPLEX and REASONING to heavy. Not trained on these tasks, so no cross-validation is needed.",
             "",
-            "| Classifier | Accuracy | Macro-F1 | Pass rate | Cost per 1,000 requests | Mix (small/medium/large) |",
+            "| Classifier | Accuracy | Macro-F1 | Pass rate | Cost per 1,000 requests | Mix (light/medium/heavy) |",
             "|---|---|---|---|---|---|",
         ]
         for name, x in lit["classifiers"].items():
             mix = x["mix"]
             lines.append(
                 f"| {name} | {_pct(x['accuracy'])} | {x['macro_f1']:.2f} | {_pct(x['pass_rate'])} | "
-                f"${x['cost_per_1000']:.3f} | {mix.get('small', 0)}/{mix.get('medium', 0)}/{mix.get('large', 0)} |"
+                f"${x['cost_per_1000']:.3f} | {mix.get('light', 0)}/{mix.get('medium', 0)}/{mix.get('heavy', 0)} |"
             )
     lines += [
         "",
@@ -435,7 +435,7 @@ def markdown(r: dict[str, Any]) -> str:
         "The router is trained without a suite and tested on it: how it does on a kind of task it has not seen.",
         "",
         "| Held-out suite | n | Accuracy | Majority class (train) | Its accuracy | Router pass / cost "
-        "| Always large pass / cost |",
+        "| Always heavy pass / cost |",
         "|---|---|---|---|---|---|---|",
     ]
     for s in r["leave_one_suite_out"]:

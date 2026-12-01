@@ -336,7 +336,7 @@ async def inspect_run(config: EvalConfig, run: str, group: str | None, local: bo
     tasks = {t.uid: t for items in load_tasks(config).values() for t in items}
     try:
         path = await inspect_failures.inspect(
-            config, sandbox, tasks, runs[-1], group or config.ladder["large"], printer=out
+            config, sandbox, tasks, runs[-1], group or config.ladder["heavy"], printer=out
         )
     finally:
         await sandbox.close()
@@ -390,7 +390,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--suites", nargs="*", help="limit to these suites")
     parser.add_argument("--config", type=Path, help="evaluation settings (default config/eval.yaml)")
     parser.add_argument("--yes", action="store_true", help="start a paid run without asking")
-    parser.add_argument("--group", help="for inspect: the candidate whose failures to show (default: the large step)")
+    parser.add_argument("--group", help="for inspect: the candidate whose failures to show (default: the heavy step)")
     args = parser.parse_args(argv)
     config = config_module.load(args.config)
     started = time.monotonic()

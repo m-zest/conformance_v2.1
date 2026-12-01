@@ -92,12 +92,12 @@ def build(
     for suite in pass_rates:
         rates = {s: pass_rates[suite][ladder[s]]["pass_at_1"] for s in strategies.STEPS}
         flag = None
-        if pass_rates[suite][ladder["small"]]["tasks"] == 0:
+        if pass_rates[suite][ladder["light"]]["tasks"] == 0:
             flag = "not measured"
-        elif rates["small"] > LOW_SEPARATION_SMALL:
-            flag = "small tier passes more than 90%: little to route on"
-        elif rates["large"] - rates["small"] < LOW_SEPARATION_GAP:
-            flag = "large tier is less than 10 points better than small: little to route on"
+        elif rates["light"] > LOW_SEPARATION_SMALL:
+            flag = "light tier passes more than 90%: little to route on"
+        elif rates["heavy"] - rates["light"] < LOW_SEPARATION_GAP:
+            flag = "heavy tier is less than 10 points better than light: little to route on"
         separation[suite] = {**rates, "flag": flag}
 
     final = run == "full"
@@ -108,7 +108,7 @@ def build(
         (
             f"always {g}",
             strategies.fixed(g),
-            "baseline" if g == ladder["large"] else "baseline-medium" if g == ladder["medium"] else "fixed",
+            "baseline" if g == ladder["heavy"] else "baseline-medium" if g == ladder["medium"] else "fixed",
         )
         for g in groups
     ]
@@ -278,7 +278,7 @@ def _charts(results: dict[str, Any], out: Path) -> list[str]:
         handles = [
             Line2D([], [], marker="o", linestyle="", color=c, label=lbl)
             for lbl, c in (
-                ("always-large baseline", BASELINE),
+                ("always-heavy baseline", BASELINE),
                 ("always-medium baseline", MEDIUM_BASELINE),
                 ("perfect router (ceiling)", ORACLE),
                 ("heuristics and random", HEURISTIC),
@@ -368,21 +368,21 @@ def _delta(value: float | None, ci: list[float] | None) -> str:
 
 
 def _headline(results: dict[str, Any]) -> list[str]:
-    """Always-large, always-medium, the best single model and the ceiling side by side."""
+    """Always-heavy, always-medium, the best single model and the ceiling side by side."""
     by_kind = {r["kind"]: r for r in results["strategies"] if r["kind"] in ("baseline", "baseline-medium", "oracle")}
-    large, medium = by_kind.get("baseline"), by_kind.get("baseline-medium")
-    if not large:
+    heavy, medium = by_kind.get("baseline"), by_kind.get("baseline-medium")
+    if not heavy:
         return []
     fixed = [r for r in results["strategies"] if r["kind"] in ("baseline", "baseline-medium", "fixed")]
     best = max(fixed, key=lambda r: (r["pass_at_1"]["mean"], -r["cost_per_task"]["mean"]))
-    rows = [("always large", large), ("always medium", medium)]
-    if best is not large and best is not medium:
+    rows = [("always heavy", heavy), ("always medium", medium)]
+    if best is not heavy and best is not medium:
         rows.append(("best single model, chosen after the fact", best))
     rows.append(("perfect router (ceiling)", by_kind.get("oracle")))
     lines = [
         "## Headline comparison",
         "",
-        "| Strategy | Pass@1 (95% CI) | Cost per 1,000 tasks | vs always large | vs always medium |",
+        "| Strategy | Pass@1 (95% CI) | Cost per 1,000 tasks | vs always heavy | vs always medium |",
         "|---|---|---|---|---|",
     ]
     for title, r in rows:
@@ -390,10 +390,10 @@ def _headline(results: dict[str, Any]) -> list[str]:
             continue
         p = r["pass_at_1"]
         cost = r["cost_per_task"]["mean"]
-        large_cost = large["cost_per_task"]["mean"]
+        large_cost = heavy["cost_per_task"]["mean"]
         vs_large = "baseline"
-        if r is not large:
-            vs_large = _delta(p["mean"] - large["pass_at_1"]["mean"], r.get("pass_delta_vs_large_ci"))
+        if r is not heavy:
+            vs_large = _delta(p["mean"] - heavy["pass_at_1"]["mean"], r.get("pass_delta_vs_large_ci"))
             if large_cost:
                 vs_large += f", cost {100 * (cost / large_cost - 1):+.0f}%"
         vs_medium = ""
@@ -472,7 +472,7 @@ def markdown(results: dict[str, Any], charts: list[str]) -> str:
                 f"{'yes' if info['price_confirmed'] else 'no: ' + info['price_source']} |"
             )
     ladder = results["ladder"]
-    lines += ["", f"Ladder: small `{ladder['small']}`, medium `{ladder['medium']}`, large `{ladder['large']}`.", ""]
+    lines += ["", f"Ladder: light `{ladder['light']}`, medium `{ladder['medium']}`, heavy `{ladder['heavy']}`.", ""]
     budget = results.get("budget") or {}
     if budget.get("stopped"):
         lines += [
@@ -514,9 +514,9 @@ def markdown(results: dict[str, Any], charts: list[str]) -> str:
         )
     if "pass_rates.png" in charts:
         lines += ["", "![Pass@1 by suite and candidate](pass_rates.png)"]
-    lines += ["", "## Do the tiers differ?", "", "| Suite | small | medium | large | Note |", "|---|---|---|---|---|"]
+    lines += ["", "## Do the tiers differ?", "", "| Suite | light | medium | heavy | Note |", "|---|---|---|---|---|"]
     for suite, s in results["separation"].items():
-        lines.append(f"| {suite} | {_pct(s['small'])} | {_pct(s['medium'])} | {_pct(s['large'])} | {s['flag'] or ''} |")
+        lines.append(f"| {suite} | {_pct(s['light'])} | {_pct(s['medium'])} | {_pct(s['heavy'])} | {s['flag'] or ''} |")
     dist = results["labels"]["distribution"]
     lines += [
         "",
@@ -553,7 +553,7 @@ def markdown(results: dict[str, Any], charts: list[str]) -> str:
         )
         lines += [
             "",
-            "Quality retained and cost saved are relative to always using the large step. The perfect router "
+            "Quality retained and cost saved are relative to always using the heavy step. The perfect router "
             "picks, for each task, the cheapest step that passes it, using the test results: it is the ceiling "
             "a trained router can approach, not a result. The random "
             f"strategy is scored by its expectation. The length rule's thresholds were {tuning}.",

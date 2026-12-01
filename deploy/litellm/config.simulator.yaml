@@ -11,15 +11,15 @@
 # conformance_* keys in model_info are read by the gateway and the evaluation, and ignored by LiteLLM.
 
 model_list:
-  - model_name: tier-small
+  - model_name: tier-light
     litellm_params:
-      model: openai/sim-tier-small
+      model: openai/sim-tier-light
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
       input_cost_per_token: 0.00000015
       output_cost_per_token: 0.0000006
-      conformance_tier: small
+      conformance_tier: light
       conformance_role: quality
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
@@ -37,16 +37,16 @@ model_list:
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
 
-  - model_name: tier-large
+  - model_name: tier-heavy
     litellm_params:
-      model: openai/sim-tier-large
+      model: openai/sim-tier-heavy
       api_base: http://tier-simulator:9000/v1
       api_key: simulator
     model_info:
       input_cost_per_token: 0.0000033
       output_cost_per_token: 0.0000165
       cache_read_input_token_cost: 0.00000033
-      conformance_tier: large
+      conformance_tier: heavy
       conformance_role: quality
       conformance_price_source: copy of config.bedrock.yaml
       conformance_price_confirmed: false
@@ -164,8 +164,8 @@ litellm_settings:
 router_settings:
   # Availability fallbacks for the gateway's tiers only. The local tier has none: it never goes to the cloud.
   fallbacks:
-    - tier-small: [tier-medium]
-    - tier-medium: [tier-large]
+    - tier-light: [tier-medium]
+    - tier-medium: [tier-heavy]
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

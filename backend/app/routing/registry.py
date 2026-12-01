@@ -1,6 +1,6 @@
 """Model registry: which model serves each difficulty class, read from a per-installation file.
 
-The router predicts a difficulty class (small, medium, large) with calibrated probabilities. The
+The router predicts a difficulty class (light, medium, heavy) with calibrated probabilities. The
 registry turns a class into a model: the cheapest available model whose `serves` class is at least
 the predicted class. Models, capabilities and prices are configuration, so another organisation's
 models plug in without code changes (deploy/registry/).
@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-CLASSES = ("small", "medium", "large")
+CLASSES = ("light", "medium", "heavy")
 RANK = {c: i for i, c in enumerate(CLASSES)}
 
 

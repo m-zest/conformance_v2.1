@@ -24,15 +24,15 @@ model_list:
         classifier_plugin: conformance_router.router
         classifier_plugin_timeout_ms: 200
         classifier_fallback: default_model
-        default_model: tier-large
+        default_model: tier-heavy
         tiers:
-          SIMPLE: tier-small
+          SIMPLE: tier-light
           MEDIUM: tier-medium
-          COMPLEX: tier-large
-          REASONING: tier-large
+          COMPLEX: tier-heavy
+          REASONING: tier-heavy
 
   # Placeholders: replace with the bank's deployments (Azure AI Foundry or local models).
-  - model_name: tier-small
+  - model_name: tier-light
     litellm_params:
       model: azure/gpt-5.6-luna
       api_base: os.environ/AZURE_API_BASE
@@ -41,7 +41,7 @@ model_list:
     litellm_params:
       model: openai/local-180b
       api_base: os.environ/LOCAL_MODELS_API_BASE
-  - model_name: tier-large
+  - model_name: tier-heavy
     litellm_params:
       model: azure/gpt-6.1-sol
       api_base: os.environ/AZURE_API_BASE

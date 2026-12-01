@@ -15,13 +15,13 @@ models:
   - alias: otp-local-27b
     name: Local 27B dense coding model
     provider: local
-    serves: small
+    serves: light
     order: 10
     note: "serves: assumption"
   - alias: otp-gpt-5.6-luna
     name: GPT-5.6 Luna
     provider: azure_ai_foundry
-    serves: small
+    serves: light
     order: 20
     note: "serves: assumption"
   - alias: otp-local-180b
@@ -39,18 +39,18 @@ models:
   - alias: otp-local-320b
     name: Local 320B coding model
     provider: local
-    serves: large
+    serves: heavy
     order: 50
     note: "serves: assumption"
   - alias: otp-gpt-5.6-sol
     name: GPT-5.6 Sol
     provider: azure_ai_foundry
-    serves: large
+    serves: heavy
     order: 60
     note: "serves: assumption"
   - alias: otp-gpt-6.1
     name: GPT-6.1
     provider: azure_ai_foundry
-    serves: large
+    serves: heavy
     order: 70
-    note: "serves: assumption; the strongest model, the always-large baseline"
+    note: "serves: assumption; the strongest model, the always-heavy baseline"

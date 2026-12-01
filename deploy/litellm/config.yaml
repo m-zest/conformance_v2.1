@@ -2,7 +2,7 @@
 #
 # An alternative to config.bedrock.yaml for an installation without AWS. Groq has no EU data
 # residency option for self-serve accounts, so for a bank config.bedrock.yaml is the recommended file.
-# Groq's llama-3.1-8b-instant is no longer offered to self-serve accounts, so the small tier is
+# Groq's llama-3.1-8b-instant is no longer offered to self-serve accounts, so the light tier is
 # gpt-oss-20b.
 #
 # Keys come from the environment of the litellm container, never from this file:
@@ -20,7 +20,7 @@
 
 model_list:
   # ----- tiers: what the gateway routes to
-  - model_name: tier-small
+  - model_name: tier-light
     litellm_params:
       model: groq/openai/gpt-oss-20b
       api_key: os.environ/ROUTING_GROQ_API_KEY
@@ -28,7 +28,7 @@ model_list:
     model_info:
       input_cost_per_token: 0.000000075
       output_cost_per_token: 0.0000003
-      conformance_tier: small
+      conformance_tier: light
       conformance_role: quality
       conformance_price_source: LiteLLM 1.109.1 price table (Groq)
       conformance_price_confirmed: false
@@ -49,7 +49,7 @@ model_list:
       conformance_price_source: Anthropic pricing documentation
       conformance_price_confirmed: true
 
-  - model_name: tier-large
+  - model_name: tier-heavy
     litellm_params:
       model: anthropic/claude-sonnet-5-5
       api_key: os.environ/ROUTING_ANTHROPIC_API_KEY
@@ -60,7 +60,7 @@ model_list:
       input_cost_per_token: 0.000002
       output_cost_per_token: 0.00001
       cache_read_input_token_cost: 0.0000001
-      conformance_tier: large
+      conformance_tier: heavy
       conformance_role: quality
       conformance_price_source: Anthropic pricing documentation
       conformance_price_confirmed: true
@@ -167,8 +167,8 @@ router_settings:
   # Availability fallbacks for the gateway's tiers only. Candidates have none, so an evaluation label
   # always names the model that answered. The local tier has none: it never goes to the cloud.
   fallbacks:
-    - tier-small: [tier-medium]
-    - tier-medium: [tier-large]
+    - tier-light: [tier-medium]
+    - tier-medium: [tier-heavy]
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

@@ -16,7 +16,7 @@
 #   cand-*   candidates the evaluation labels: one group per (model, effort) pair, no fallbacks.
 #
 # conformance_* keys in model_info are read by the gateway and the evaluation, and ignored by LiteLLM:
-#   conformance_tier             small | medium | large | local. Groups without it are not tiers.
+#   conformance_tier             light | medium | heavy | local. Groups without it are not tiers.
 #   conformance_role             quality (a size step) or residency (on-premises, never escalated to cloud)
 #   conformance_price_source     where the price was taken from
 #   conformance_price_confirmed  true only after the price was checked on the provider's own page
@@ -28,14 +28,14 @@
 
 model_list:
   # ----- tiers: what the gateway routes to
-  - model_name: tier-small
+  - model_name: tier-light
     litellm_params:
       model: bedrock/qwen.qwen3-coder-30b-a3b-v1:0
       aws_region_name: os.environ/AWS_REGION_NAME
     model_info:
       input_cost_per_token: 0.00000015
       output_cost_per_token: 0.0000006
-      conformance_tier: small
+      conformance_tier: light
       conformance_role: quality
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
@@ -53,7 +53,7 @@ model_list:
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
 
-  - model_name: tier-large
+  - model_name: tier-heavy
     litellm_params:
       model: bedrock/eu.anthropic.claude-sonnet-4-6
       aws_region_name: os.environ/AWS_REGION_NAME
@@ -62,7 +62,7 @@ model_list:
       input_cost_per_token: 0.0000033
       output_cost_per_token: 0.0000165
       cache_read_input_token_cost: 0.00000033
-      conformance_tier: large
+      conformance_tier: heavy
       conformance_role: quality
       conformance_price_source: LiteLLM 1.109.1 price table (Bedrock)
       conformance_price_confirmed: false
@@ -182,8 +182,8 @@ router_settings:
   # Availability fallbacks for the gateway's tiers only. Candidates have none, so an evaluation label
   # always names the model that answered. The local tier has none: it never goes to the cloud.
   fallbacks:
-    - tier-small: [tier-medium]
-    - tier-medium: [tier-large]
+    - tier-light: [tier-medium]
+    - tier-medium: [tier-heavy]
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

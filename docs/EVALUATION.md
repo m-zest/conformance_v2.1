@@ -8,9 +8,9 @@ Status: the harness is built and tested (phase 3). No run against real models ha
 
 For every task and every candidate model: does the model's answer pass the task's unit tests, what did it cost, how long did it take. From that:
 
-- a **label** per task: the cheapest step of the size ladder (small, medium, large) that solves it;
+- a **label** per task: the cheapest step of the size ladder (light, medium, heavy) that solves it;
 - the **pass rate and cost of every strategy**: always using one model, the oracle (perfect labels), random routing, simple rules, and from phase 4 the router;
-- **quality retained and cost saved** against always using the large model.
+- **quality retained and cost saved** against always using the heavy model.
 
 ## 2. Tasks
 
@@ -60,14 +60,14 @@ Every candidate in `eval/config/eval.yaml` answers every task. A candidate is a 
 
 The Claude 5.5 models are listed in eu-central-1 (`./scripts/bedrock-models.sh`), but AWS refuses them for this account ("not available for this account ... contact AWS Sales"), in the API and in the console. The newest Claude models the account can call are Sonnet 4.6 and Haiku 4.5, through the `eu.` inference profiles. Anthropic models need the one-time first-use form in the Bedrock console.
 
-The **ladder** names the small, medium and large steps the labels are computed against. It was Qwen3-Coder 30B, gpt-oss-120b and Sonnet 4.6 for the pilot, and is now ordered by price: gpt-oss-20b (the cheapest candidate), gpt-oss-120b and Sonnet 4.6. Because every candidate is measured, the router study (`make eval-router`) recomputes the labels for the configured ladder from the run's sandbox-graded pass rates, without new model calls or regrading. Tasks no ladder step solves are left out of the router study and reported separately.
+The **ladder** names the light, medium and heavy steps the labels are computed against. It was Qwen3-Coder 30B, gpt-oss-120b and Sonnet 4.6 for the pilot, and is now ordered by price: gpt-oss-20b (the cheapest candidate), gpt-oss-120b and Sonnet 4.6. Because every candidate is measured, the router study (`make eval-router`) recomputes the labels for the configured ladder from the run's sandbox-graded pass rates, without new model calls or regrading. Tasks no ladder step solves are left out of the router study and reported separately.
 
 Prices are read from the same LiteLLM file the gateway uses. The report shows for each price whether it has been confirmed on the provider's page.
 
 ## 4. Labelling
 
 - **Samples.** Each candidate answers each task 3 times in the full run, once in the pilot.
-- **Sampling.** Every model runs with its provider's default sampling, the setting the gateway uses in production and the setting the large tiers run with. The difference between samples is part of what is measured: a pass rate of 2 of 3 is a different fact from 3 of 3.
+- **Sampling.** Every model runs with its provider's default sampling, the setting the gateway uses in production and the setting the heavy tiers run with. The difference between samples is part of what is measured: a pass rate of 2 of 3 is a different fact from 3 of 3.
 - **Pass.** A candidate passes a task when at least 2 of its 3 samples pass all tests.
 - **Label.** The cheapest ladder step that passes, or `none` when no step does.
 - **Prompt.** One system prompt for every model (answer with one fenced code block) and the task's prompt. The code is taken from the block that defines the expected function or class.
@@ -103,16 +103,16 @@ Each stratum (suite and difficulty) is divided into training (50%), calibration 
 
 | Strategy | What it does |
 |---|---|
-| always *candidate* | One model for every task. `always` large is the baseline |
+| always *candidate* | One model for every task. `always` heavy is the baseline |
 | perfect router (ceiling) | For each task, the cheapest ladder step with the best pass rate, chosen with the test results. The upper bound for any router, not a result |
 | random | The oracle's tier mix, assigned at random. Scored by its expectation, so it has no sampling noise |
-| prompt length rule | Short prompts to small, long to large; thresholds tuned on the training split |
-| keyword rule | Hard markers (concurrency, security, migration and similar, in English and Hungarian) to large, easy markers to small, the rest to medium |
+| prompt length rule | Short prompts to light, long to heavy; thresholds tuned on the training split |
+| keyword rule | Hard markers (concurrency, security, migration and similar, in English and Hungarian) to heavy, easy markers to light, the rest to medium |
 | router, router with cascade | Phases 4 and 5 |
 
-The report opens the comparison with a **headline table**: always-large (the required baseline), always-medium, the best single model if it is neither (chosen after the fact, so flagged as such), and the ceiling, each with its difference to always-large and to always-medium and a 95% paired bootstrap interval. The comparison against always-medium answers the question "why not always use the medium model?".
+The report opens the comparison with a **headline table**: always-heavy (the required baseline), always-medium, the best single model if it is neither (chosen after the fact, so flagged as such), and the ceiling, each with its difference to always-heavy and to always-medium and a 95% paired bootstrap interval. The comparison against always-medium answers the question "why not always use the medium model?".
 
-For each strategy: Pass@1 and SecurePass@1 with 95% bootstrap intervals over tasks, cost per task and per 1,000 tasks, output tokens, p50 and p95 latency, quality retained and cost saved against always-large with a paired interval, and for strategies that choose one ladder step per task, routing accuracy, macro-F1 and the confusion matrix against the labels. ROC-AUC and calibration (Brier score, ECE) apply to the router's probabilities and are added in phase 4.
+For each strategy: Pass@1 and SecurePass@1 with 95% bootstrap intervals over tasks, cost per task and per 1,000 tasks, output tokens, p50 and p95 latency, quality retained and cost saved against always-heavy with a paired interval, and for strategies that choose one ladder step per task, routing accuracy, macro-F1 and the confusion matrix against the labels. ROC-AUC and calibration (Brier score, ECE) apply to the router's probabilities and are added in phase 4.
 
 **How much a run can prove.** A pass rate measured on n tasks has a sampling error. With 0 failures in 30 tasks, the exact one-sided 95% upper bound on the failure rate is still 9.5% (Clopper-Pearson), so the 30-task pilot can show whether the tiers differ but cannot certify a quality guarantee. That is the job of the calibration split in phase 4.
 
@@ -132,12 +132,12 @@ The pilot's answers are reused by the full run: the cache key of a sample does n
 
 With one sample, the pilot shows whether the tiers separate; it cannot show how stable a model's answers are. Its report starts with **tasks passed per suite** for every model (passed / answered), and has a section "Do the tiers differ?" with the pass rate of each ladder step per suite and a note where routing has little to work with:
 
-- the small step passes more than 90% of a suite, or
-- the large step is less than 10 points better than the small one.
+- the light step passes more than 90% of a suite, or
+- the heavy step is less than 10 points better than the light one.
 
 Such a suite gets fewer tasks in the full run, in favour of LiveCodeBench and the bank tickets. The full run starts only after the pilot report has been reviewed. Pilot numbers are preliminary: they come from 20 tasks per suite and one sample.
 
-The full run puts its tasks where the pilot found the models differ: contest problems (small step 40%, medium 90%) and bank tickets (50% against 85 to 90%). HumanEval+, MBPP+ and BigCodeBench-Hard keep 40 tasks each, so the router also learns which tasks are easy.
+The full run puts its tasks where the pilot found the models differ: contest problems (light step 40%, medium 90%) and bank tickets (50% against 85 to 90%). HumanEval+, MBPP+ and BigCodeBench-Hard keep 40 tasks each, so the router also learns which tasks are easy.
 
 **Escalation.** After the seven candidates, `escalation` in `eval/config/eval.yaml` (Sonnet 4.6 at high effort) is tried only on the tasks that none of them passes. It is not part of the ladder; the report has a section saying how many of those tasks it solves and at what cost. The cost estimate counts it at `expected_share` of the tasks.
 

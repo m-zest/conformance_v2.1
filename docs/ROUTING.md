@@ -1,6 +1,6 @@
 # Routing (design)
 
-Status: **phases 1 and 2 done, phase 3 built.** The design was reviewed and approved with the changes recorded in section 12. Phase 2 put LiteLLM in the stack, added the routing block to policies, the route columns to records and the hook in the proxy. Phase 3 added the evaluation harness, the test sandbox and the tiers on Amazon Bedrock ([EVALUATION.md](EVALUATION.md)); its pilot runs on the server. The router decides by its hard rules only: until the classifier of phase 4 is installed, every request that no hard rule decides goes to the large tier with reason `fallback`. No evaluation against real models has been run yet, so this document contains no measured results.
+Status: **phases 1 and 2 done, phase 3 built.** The design was reviewed and approved with the changes recorded in section 12. Phase 2 put LiteLLM in the stack, added the routing block to policies, the route columns to records and the hook in the proxy. Phase 3 added the evaluation harness, the test sandbox and the tiers on Amazon Bedrock ([EVALUATION.md](EVALUATION.md)); its pilot runs on the server. The router decides by its hard rules only: until the classifier of phase 4 is installed, every request that no hard rule decides goes to the heavy tier with reason `fallback`. No evaluation against real models has been run yet, so this document contains no measured results.
 
 Conformance Router sends each AI coding request to the smallest model that can solve it, through a LiteLLM gateway, and measures that the quality stays close to always using the largest model while tokens, cost and latency drop. It is built for Topic 1 of the OTP Bank IT Hackathon 2026 and as an optional feature of Conformance.
 
@@ -14,7 +14,7 @@ Every part of this design serves one of the jury criteria, in this order:
 | 2 | Reproducibility | Cached raw responses keyed by model and prompt, fixed seeds and splits, versioned model artifact with a config hash, `make eval` re-runs from the cache with identical decisions |
 | 3 | Solution quality (pass rate on unit tests) | The threshold τ (5.3) and the cascade that verifies and escalates (6) |
 | 4 | Resource efficiency (tokens, cost, latency, compute) | Cheapest tier that is likely to pass, under 10 ms routing overhead, local tier for sensitive requests |
-| 5 | Comparison against always-large | `always-large` is a first-class strategy in every report, with "% of quality retained" and "% of cost saved" |
+| 5 | Comparison against always-heavy | `always-heavy` is a first-class strategy in every report, with "% of quality retained" and "% of cost saved" |
 | 6 | Technical quality and innovation | Isolated package, off by default, LiteLLM as an optional override, data residency rule, audit trail of every routing decision |
 
 Anything that serves none of these is out of scope.
@@ -45,11 +45,11 @@ flowchart LR
         D --> R --> S --> C
     end
 
-    C -- "tier alias" --> L["LiteLLM proxy<br/>tier-small · tier-medium<br/>tier-large · tier-local"]
+    C -- "tier alias" --> L["LiteLLM proxy<br/>tier-light · tier-medium<br/>tier-heavy · tier-local"]
     C -- "code + tests" --> SB["Sandbox<br/>no network, read-only,<br/>CPU, memory, time limits"]
-    L --> P1["Small model"]
+    L --> P1["Light model"]
     L --> P2["Medium model"]
-    L --> P3["Large model"]
+    L --> P3["Heavy model"]
     L --> P4["Local model<br/>Ollama, on-prem"]
     GW --> REC["Record, ledger,<br/>trace with route.*"]
 
@@ -88,7 +88,7 @@ Blocked requests are never routed. Masked requests are routed on the masked body
 |---|---|---|---|
 | `off` (default) | The configured provider, as today | Unchanged | Nothing new |
 | `shadow` | The configured provider, as today | Unchanged | The decision the router would have made, and its estimated cost |
-| `enforce` | LiteLLM | `model` set to the tier alias | The decision, the actual cost, the always-large baseline cost and the saving |
+| `enforce` | LiteLLM | `model` set to the tier alias | The decision, the actual cost, the always-heavy baseline cost and the saving |
 
 This mirrors the existing monitor and enforce modes, and the console uses the same pattern.
 
@@ -96,7 +96,7 @@ This mirrors the existing monitor and enforce modes, and the console uses the sa
 
 | Module | Responsibility | Phase |
 |---|---|---|
-| `routing/tiers.py` | Loads the tier list (`tier-small`, `tier-medium`, `tier-large`, `tier-local`) and their prices from the LiteLLM configuration, the single source of truth. Cost for a tier | 2, done |
+| `routing/tiers.py` | Loads the tier list (`tier-light`, `tier-medium`, `tier-heavy`, `tier-local`) and their prices from the LiteLLM configuration, the single source of truth. Cost for a tier | 2, done |
 | `routing/policy.py` | The policy's routing block: parsing, defaults, validation against the tiers | 2, done |
 | `routing/router.py` | `plan()`: hard rules, then the classifier and the decision rule; returns a `RouteDecision` with tier, alias, reason, p_success, τ, and the route columns, headers and token claim | 2, done (hard rules and fallback) |
 | `routing/telemetry.py` | `conformance.route.*` attributes for the existing span | 2, done |
@@ -123,7 +123,7 @@ A new nullable JSON column `routing` on `policies`. Missing or `null` means off.
   "cascade": false,
   "max_escalations": 2,
   "monthly_budget_usd": null,
-  "tiers": {"small": "tier-small", "medium": "tier-medium", "large": "tier-large", "local": "tier-local"}
+  "tiers": {"light": "tier-light", "medium": "tier-medium", "heavy": "tier-heavy", "local": "tier-local"}
 }
 ```
 
@@ -167,19 +167,19 @@ Three tier files, chosen with `ROUTING_TIERS_CONFIG`. Each has two kinds of grou
 
 | Group | Model | Role |
 |---|---|---|
-| `tier-small` | Qwen3-Coder 30B | Quality step |
+| `tier-light` | Qwen3-Coder 30B | Quality step |
 | `tier-medium` | gpt-oss-120b, effort medium | Quality step |
-| `tier-large` | Claude Sonnet 4.6 | Quality step and the baseline |
+| `tier-heavy` | Claude Sonnet 4.6 | Quality step and the baseline |
 | `tier-local` | `qwen2.5-coder:1.5b` in Ollama on the server | **Residency tier, not a quality tier.** Chosen only by the data residency rule, never as a size step, no cloud fallback |
 | `cand-*` | Qwen3-Coder 30B, gpt-oss-20b and 120b, Qwen3 235B, Devstral 2, Claude Haiku 4.5, Claude Sonnet 4.6 default and high effort | Evaluation candidates |
 
 Claude 5.5 is not offered in eu-central-1; the newest Claude models there are Sonnet 4.6, Opus 4.6 and Haiku 4.5.
 
-**`config.yaml`.** Groq and Anthropic APIs with their own keys, for installations without AWS. Groq's `llama-3.1-8b-instant` is no longer offered to self-serve accounts (it is absent from the LiteLLM 1.109.1 price table as well), so the small tier there is gpt-oss-20b. Groq offers no EU data residency for self-serve accounts.
+**`config.yaml`.** Groq and Anthropic APIs with their own keys, for installations without AWS. Groq's `llama-3.1-8b-instant` is no longer offered to self-serve accounts (it is absent from the LiteLLM 1.109.1 price table as well), so the light tier there is gpt-oss-20b. Groq offers no EU data residency for self-serve accounts.
 
 **`config.simulator.yaml`.** Every group points at a second simulator (`tier-simulator`), so the stack and the evaluation pipeline run without an account. It copies the group names and prices of `config.bedrock.yaml`.
 
-Availability fallbacks (rate limits, outages) are `tier-small → tier-medium → tier-large`. The cascade handles quality. A request that LiteLLM moved to another group is recorded with the tier that actually answered (`route_answered_tier`, from LiteLLM's `x-litellm-model-group` response header) and priced at that tier. Candidates have no fallbacks, so an evaluation label always names the model that answered.
+Availability fallbacks (rate limits, outages) are `tier-light → tier-medium → tier-heavy`. The cascade handles quality. A request that LiteLLM moved to another group is recorded with the tier that actually answered (`route_answered_tier`, from LiteLLM's `x-litellm-model-group` response header) and priced at that tier. Candidates have no fallbacks, so an evaluation label always names the model that answered.
 
 **Prices.** USD per million tokens, from `model_info` in the tier file. The gateway, LiteLLM and the evaluation all read them from that file.
 
@@ -223,20 +223,20 @@ The embedding is the only costly feature. It is measured separately, and the eva
 
 ### 5.2 Classifier
 
-- One calibrated probability per tier: P(small suffices), P(medium suffices). P(large) is the reference: the large model is the baseline that must be matched.
-- Probabilities are made monotone: P(small) ≤ P(medium) ≤ 1.
+- One calibrated probability per tier: P(light suffices), P(medium suffices). P(heavy) is the reference: the heavy model is the baseline that must be matched.
+- Probabilities are made monotone: P(light) ≤ P(medium) ≤ 1.
 - Models compared in the evaluation: logistic regression and gradient boosting (LightGBM), each with and without the embedding, calibrated with isotonic regression or Platt scaling on the validation split.
 - The model shipped to the gateway is stored as a JSON artifact (weights, scaler, calibration table, feature list, training config hash, dataset hashes). Inference is a few NumPy operations. No pickle is loaded at runtime. If gradient boosting wins clearly, it is exported to a non-pickle format before it is shipped.
-- If the artifact is missing or invalid, the router does not guess: it routes to `tier-large` with reason `fallback` and logs it once.
+- If the artifact is missing or invalid, the router does not guess: it routes to `tier-heavy` with reason `fallback` and logs it once.
 
 ### 5.3 Decision rule
 
 Choose the cheapest tier whose calibrated P(success) is at least τ:
 
 ```text
-tier = small   if P(small)  ≥ τ
+tier = light   if P(light)  ≥ τ
        medium  if P(medium) ≥ τ
-       large   otherwise
+       heavy   otherwise
 ```
 
 τ is set per policy: it is the quality versus cost control. The console shows the effect of a τ value on the test split, from `results.json`, before it is saved.
@@ -246,10 +246,10 @@ tier = small   if P(small)  ≥ τ
 | Order | Rule | Effect | Recorded reason | Phase |
 |---|---|---|---|---|
 | 1 | **Data residency.** Detection found a finding in `residency_categories` (default: credentials and secrets, financial identifiers such as card numbers and IBANs, national IDs, health information, confidential business data) | Forced to `tier-local` (on-prem). Never escalated to a cloud tier | `data_residency` | 2, done |
-| 2 | **Pinning.** `allow_pinning` is on and the client asked for a tier alias (`tier-small`) or a group in `pinnable_models` | Forwarded to that group through LiteLLM | `pinned` | 2, done |
+| 2 | **Pinning.** `allow_pinning` is on and the client asked for a tier alias (`tier-light`) or a group in `pinnable_models` | Forwarded to that group through LiteLLM | `pinned` | 2, done |
 | 3 | **Budget.** The tool has used its monthly budget | One tier lower than the classifier's choice, and a budget alert through the existing alert engine | `budget` | 4 |
 | 4 | Classifier and decision rule | Section 5.3 | `classifier` | 4 |
-| 5 | No classifier installed | `tier-large` | `fallback` | 2, done |
+| 5 | No classifier installed | `tier-heavy` | `fallback` | 2, done |
 
 Residency runs on the masked body and on the findings of the request, so it applies whether the policy logs or masks the data. If a policy needs residency but LiteLLM has no local group, the request is not routed (forwarded as without routing) and the error is logged; saving such a policy is refused.
 
@@ -291,7 +291,7 @@ For an enforced route, the record's `model` is the model that answered and `cost
 
 **Trace attributes**, added to the existing span: `conformance.route.mode`, `conformance.route.tier`, `conformance.route.alias`, `conformance.route.reason`, `conformance.route.tau`, `conformance.route.escalations`, `conformance.route.ms`, and when known `conformance.route.requested_model`, `conformance.route.answered_tier`, `conformance.route.p_success`, `conformance.route.cost_usd`, `conformance.route.baseline_cost_usd`, `conformance.route.saved_usd`.
 
-**Baseline cost** is what the same token counts would have cost on `tier-large`, from the tier prices in the LiteLLM configuration. Saved = baseline minus actual (zero or negative in shadow mode, which only estimates).
+**Baseline cost** is what the same token counts would have cost on `tier-heavy`, from the tier prices in the LiteLLM configuration. Saved = baseline minus actual (zero or negative in shadow mode, which only estimates).
 
 ## 8. Evaluation
 
@@ -302,8 +302,8 @@ Built in phase 3; the full procedure is in [EVALUATION.md](EVALUATION.md). In sh
 - **Grading.** In the sandbox service: no network, read-only, non-root, no capabilities, resource limits. Python answers are also scanned with Bandit for SecurePass@1.
 - **Cache.** Every answer and grade is stored under a content key, packed into deterministic files and committed, so labelling is paid for once and every report can be rebuilt without keys. A secret check proves the cache holds no keys, headers or credentials.
 - **Splits.** Training, calibration and a locked test set (50/25/25), stratified by suite and difficulty.
-- **Strategies.** Always each candidate (always-large is the baseline), oracle, random with the oracle's tier mix, a prompt length rule, a keyword rule; the router and the cascade join in phases 4 and 5.
-- **Metrics.** Pass@1 and SecurePass@1 with bootstrap intervals, cost, tokens including reasoning tokens, p50 and p95 latency, quality retained and cost saved against always-large, routing accuracy, macro-F1 and confusion matrix; ROC-AUC and calibration for the router in phase 4.
+- **Strategies.** Always each candidate (always-heavy is the baseline), oracle, random with the oracle's tier mix, a prompt length rule, a keyword rule; the router and the cascade join in phases 4 and 5.
+- **Metrics.** Pass@1 and SecurePass@1 with bootstrap intervals, cost, tokens including reasoning tokens, p50 and p95 latency, quality retained and cost saved against always-heavy, routing accuracy, macro-F1 and confusion matrix; ROC-AUC and calibration for the router in phase 4.
 - **Pilot first.** 30 tasks per suite, with a check of whether the tiers differ enough to route on, before the full run.
 
 ## 9. Console: Routing section
@@ -317,7 +317,7 @@ Shown only when routing is enabled. Built from the existing components (`ui.tsx`
 | Benchmark | Cost versus pass rate chart, strategy table, confusion matrix and calibration from the latest `results.json`, and a "Run quick benchmark" button (admin) |
 | Policy | Per policy: mode, τ with a preview from the test split, tier mapping, residency rule, cascade, budget |
 
-Every chart has a title, labelled axes with units, and a one-line caption. Empty, loading and error states on every page. Light and dark themes, 1280 px and phone widths. Copy is specific: "Routed to small: short rename task, p=0.93".
+Every chart has a title, labelled axes with units, and a one-line caption. Empty, loading and error states on every page. Light and dark themes, 1280 px and phone widths. Copy is specific: "Routed to light: short rename task, p=0.93".
 
 ## 10. Failure behaviour
 
@@ -325,8 +325,8 @@ Every chart has a title, labelled axes with units, and a one-line caption. Empty
 |---|---|
 | LiteLLM configuration missing or invalid | Routing is off and the error is logged once; requests are forwarded as without routing. `GET /api/routing/status` shows the error |
 | A policy's stored routing block is invalid | Routing is off for that policy and the error is logged |
-| Classifier artifact missing or invalid | Route to `tier-large`, reason `fallback` |
-| Feature or embedding error | Route on the features that worked; if none, `tier-large` |
+| Classifier artifact missing or invalid | Route to `tier-heavy`, reason `fallback` |
+| Feature or embedding error | Route on the features that worked; if none, `tier-heavy` |
 | LiteLLM unreachable | 502, as today for an unreachable provider. Recorded with the route |
 | A tier unavailable | LiteLLM fallback to the next tier; the record shows the tier that answered |
 | Sandbox unreachable or timed out | No escalation; the answer is returned and the test result is "not run" |
@@ -342,11 +342,11 @@ Every chart has a title, labelled axes with units, and a one-line caption. Empty
 
 ## 12. Decisions from the design review
 
-1. **Tiers.** Small `llama-3.1-8b-instant` and medium `openai/gpt-oss-20b` on Groq. Large: a frontier model through its own API (Claude Sonnet 5.5 in `config.yaml`; an OpenAI model can replace it). `openai/gpt-oss-120b` is kept as an extra comparison strategy in the evaluation, not as a tier. Local: `qwen2.5-coder:1.5b`, labelled as the residency tier, not a quality tier. Reasoning tokens of the gpt-oss models count in cost. Prices are confirmed on the providers' pages (section 4.3 shows which are confirmed so far).
+1. **Tiers.** Light `llama-3.1-8b-instant` and medium `openai/gpt-oss-20b` on Groq. Heavy: a frontier model through its own API (Claude Sonnet 5.5 in `config.yaml`; an OpenAI model can replace it). `openai/gpt-oss-120b` is kept as an extra comparison strategy in the evaluation, not as a tier. Local: `qwen2.5-coder:1.5b`, labelled as the residency tier, not a quality tier. Reasoning tokens of the gpt-oss models count in cost. Prices are confirmed on the providers' pages (section 4.3 shows which are confirmed so far).
 2. **Labelling budget.** A paid Groq developer account, one run. Before it, a 30-task pilot per dataset with pass rates per tier ([EVALUATION.md](EVALUATION.md)). If the tiers do not differ meaningfully on a dataset, the evaluation is weighted toward LiveCodeBench and the OTP-style tickets, and the full run waits for approval.
 3. **Server.** 16 GB (m7i-flex.xlarge). Llama Guard is off in the routing compose override.
 4. **Where the labelling runs.** On the server, with one command. The cache it produces is committed, and a check makes sure it contains no keys, headers or gateway credentials ([EVALUATION.md](EVALUATION.md), section 4.3).
-5. **Models on Amazon Bedrock in the EU** (decided after phase 2). One AWS account replaces the Groq and Anthropic keys, keeps processing in EU regions, and offers every candidate. The small tier became Claude Haiku 5.5, because Llama 3.1 8B is no longer offered on Groq to self-serve accounts and costs more than Haiku 5.5 per input token on Bedrock. The evaluation labels eight candidates, so the ladder is chosen from measurements.
+5. **Models on Amazon Bedrock in the EU** (decided after phase 2). One AWS account replaces the Groq and Anthropic keys, keeps processing in EU regions, and offers every candidate. The light tier became Claude Haiku 5.5, because Llama 3.1 8B is no longer offered on Groq to self-serve accounts and costs more than Haiku 5.5 per input token on Bedrock. The evaluation labels eight candidates, so the ladder is chosen from measurements.
 6. **Server.** The evaluation runs on a 16 GB server without a GPU; the local residency tier stays a small CPU model.
 
 ## 13. Plan
