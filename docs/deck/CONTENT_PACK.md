@@ -1,18 +1,25 @@
 # Round 2 content pack: Conformance Router (team Parity AI)
 
-Material for the 10 slides. Every number comes from a file in this repository:
+Material for the 10 slides, in OTP's terms:
 
-- pilot report: `eval/reports/latest-pilot/` (97 tasks, 7 models, graded in the sandbox);
-- router study: `eval/reports/latest-router-pilot/` (labels recomputed for the price-ordered ladder
-  from the same graded results, no new model calls);
+- **Classes:** every task is **light, medium or heavy** by scope. Light: a small bug fix or edit.
+  Heavy: for example a library MVP, a major refactor, a rewrite in another language. Medium: in between.
+- **OTP's metric:** routing accuracy against OTP's own light/medium/heavy labels, benchmarked per
+  difficulty level, on English task descriptions.
+- **Cost:** every token, reasoning tokens included (billed as output), at public Azure AI Foundry list
+  prices. OTP does not share internal prices.
+
+Every number comes from a file in this repository:
+
+- pilot: `eval/reports/latest-pilot/` (97 tasks, 7 models on Amazon Bedrock, graded in the sandbox);
+- router study: `eval/reports/latest-router-scope/` (scope labels, leave-one-source-out);
 - business case: `docs/deck/business-case.md`, inputs in `business-case.yaml`;
-- Foundry facts: Microsoft Learn, "What is model router?" and "How model router works" (both dated
-  18 Nov 2026, read 30 Nov 2026).
+- Azure prices: Azure Retail Prices API, retrieved 30 Nov and 1 Dec 2026;
+- Foundry facts: Microsoft Learn, "What is model router?" and "How model router works" (18 Nov 2026).
 
-Pilot numbers are **preliminary**: one answer per task and model, on Amazon Bedrock models, not on
-OTP's models.
+Pilot numbers are **preliminary**: one answer per task and model, on Bedrock models, not OTP's models.
 
-Files: `routing-flow.png` (diagram, 3200 x 1800), `routing-flow.svg` (editable), `business-case.md`.
+Files: `routing-flow.png` (3200 x 1800), `routing-flow.svg` (editable), `business-case.md`.
 
 ---
 
@@ -29,9 +36,61 @@ most coding tasks.
 | Claude Sonnet 4.6 (most expensive model tested) | 80.4% (72.2 to 87.6) | USD 9.50 |
 
 gpt-oss-20b costs 4.6% of Sonnet 4.6 per task. The difference in pass rate is −3.1 points, and its
-95% paired interval (−9.3 to +3.1) includes zero.
+95% paired interval (−9.3 to +3.1) includes zero. No single model is best on every suite (table in
+slide 6).
 
-**No single model is best on every suite** (pass rate per suite, best in bold):
+**Value.** At Azure AI Foundry's public EU prices, GPT-5.6 Luna costs 10% of GPT-6.1 Sol per request.
+Sending light work to the cheap model is where the saving is (slide 7).
+
+## 2. Solution in one diagram
+
+`routing-flow.png`: request → Conformance gateway (identity, one strict data rule set) → router
+(light / medium / heavy with calibrated probabilities, quality dial τ) → model registry (which model may
+take which class, cheapest first) → Azure AI Foundry or local model through LiteLLM → answer. Every
+decision is logged. One step; no re-routing.
+
+## 3. Router: light, medium, heavy with calibrated probabilities and τ
+
+- The router predicts the **class of the task** from its description, with probabilities, for
+  example light 0.72, medium 0.21, heavy 0.07. Classes follow OTP's definition: the scope of the work.
+- **τ is the bank's quality dial.** The router picks the lightest class whose probability of being
+  enough reaches τ. Raise τ and more requests go to stronger models. One number, set by the bank,
+  recalibrated on OTP's labelled data.
+- The router reads the task text only, so it runs on any request, in the gateway or inside LiteLLM.
+
+## 4. Model registry: OTP decides which model may take which class
+
+- One configuration file lists each model, the classes it may take (`serves`) and its price. A class
+  means "this class and lighter"; a list names the classes exactly (`deploy/registry/README.md`).
+- The registry sends each class to the **cheapest model allowed for it**.
+- Prices are public Azure AI Foundry list prices (EUR, Data Zone EU). Example: GPT-6.1 Sol is cheaper
+  per token than GPT-5.6 Terra, so medium requests go to GPT-6.1 Sol in the cloud-only setup.
+- Local models (27B, 180B, 320B) have no public price. **Assumption, stated in the file:** each is priced
+  as the Azure AI Foundry model with the closest parameter count (Codestral, gpt-oss-120b, Llama 4
+  Maverick). Both scenarios are reported: with local models and cloud-only.
+
+## 5. What is new compared with existing routers
+
+| | Conformance Router | Azure AI Foundry model router | LiteLLM complexity_router (beta) | LangSmith |
+|---|---|---|---|---|
+| What it decides | Light / medium / heavy per request, trained on labelled tasks | Model per request: ranks the eligible models in its pool by the request text | Tier per request: keyword and length rules, or a bundled success model (heuristic_v2), or an LLM or custom classifier | Not a router: tracing and evaluation (to verify) |
+| Quality control | Continuous dial τ on calibrated probabilities | Three routing modes: Balanced (default), Quality, Cost | Score boundaries, or a success threshold | n/a |
+| Which models | Any model LiteLLM reaches, including the bank's local models; the bank sets which model may take which class | Models in its pool (45 as of 18 Nov 2026), or a subset | Any LiteLLM deployment | n/a |
+| Trained on the bank's labels | Yes: retrained and τ recalibrated on OTP's light/medium/heavy labels | Trained by Microsoft; recalibrates for a chosen subset | No | n/a |
+| Logged per request | Class, probabilities, τ, model and cost, in the governance console | The model that answered; with a preview header also the mode and models tried | Tier and cause | Traces |
+| Data rules before the model | Secrets and personal data masked at the gateway | One content filter per deployment | LiteLLM guardrails, if configured | n/a |
+| Extra fee | None | Routing fee per 1M input tokens | None | n/a |
+
+**We do not replace LiteLLM:** the router also runs as a LiteLLM classifier plugin inside OTP's existing
+gateway (slide 8).
+
+Sources: Microsoft Learn, [What is model router?](https://learn.microsoft.com/azure/foundry/openai/concepts/model-router)
+and [How model router works](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-router-how-it-works);
+LiteLLM 1.109.1 source. The LangSmith column is not yet checked.
+
+## 6. Evidence so far (preliminary)
+
+**A. Cheap models solve most tasks** (pilot, 97 tasks, pass rate per suite):
 
 | Suite | Qwen3 Coder 30B | gpt-oss-20b | gpt-oss-120b | Qwen3 235B | Devstral 2 | Haiku 4.5 | Sonnet 4.6 |
 |---|---|---|---|---|---|---|---|
@@ -41,122 +100,48 @@ gpt-oss-20b costs 4.6% of Sonnet 4.6 per task. The difference in pass rate is �
 | MBPP+ | 94% | 94% | **100%** | 94% | 94% | 83% | **100%** |
 | Bank tickets | 50% | 85% | 85% | 85% | 55% | 75% | **95%** |
 
-**Value.** Routing each request to the cheapest model that is likely enough. With Azure's public EU list
-prices, GPT-5.6 Luna costs 10% of GPT-6.1 Sol per request. How much that saves depends on one number
-still to be measured on OTP's models: the share of requests the cheapest model handles (slide 7).
+**B. Labelled data in OTP's classes.** Every task carries a scope label from one rubric (size of the
+work; `eval/conformance_eval/scope.py`):
 
-## 2. Solution in one diagram
-
-`routing-flow.png`: request → Conformance gateway (identity, one strict data rule set) → router
-(difficulty class with calibrated probabilities, quality dial τ) → model registry (cheapest model that
-serves the class) → Azure AI Foundry or local model through LiteLLM → answer. Every decision is logged.
-One step; no re-routing.
-
-## 3. Router: difficulty class, calibrated probabilities, τ (innovation)
-
-- The router does not pick a model. It predicts the **difficulty class** of the request (light, medium,
-  heavy) with **probabilities**, for example light 0.72, medium 0.21, heavy 0.07.
-- **τ is the bank's quality dial.** The router picks the smallest class whose probability of being
-  enough reaches τ. Raise τ and more requests go to larger models; lower it and more go to cheaper
-  ones. One number, set by the bank, recalibrated on the bank's own data.
-- **Model-agnostic labels.** A task's class is the smallest price step that solves it. At OTP the same
-  classes map to OTP's models, and τ is recalibrated on OTP's data. Whether classes learned on one set
-  of models carry over to another is measured at OTP, not assumed.
-- Features come only from the request itself (instruction, code, task type), so the router applies to
-  requests it has never seen.
-
-## 4. Model registry: OTP's models plug in without code changes (scalability)
-
-- One configuration file lists each model: which classes it may serve and its price.
-- The registry sends each class to the **cheapest model allowed for it**. Swapping, adding or repricing a
-  model is a config change.
-- Example with Azure's public prices: GPT-6.1 Sol is cheaper per token than GPT-5.6 Terra, so the
-  registry automatically sends medium requests to GPT-6.1 Sol. Nobody has to notice that by hand.
-- Ships with `registry.otp.yaml` for GPT-5.6 Luna, Terra and Sol, GPT-6.1, and the local 27B, 180B and
-  320B models. OTP's own prices stay empty until OTP provides them.
-
-## 5. What is new compared with existing routers
-
-| | Conformance Router | Azure AI Foundry model router | LiteLLM complexity_router (beta) | LangSmith |
+| Source | Label from | Light | Medium | Heavy |
 |---|---|---|---|---|
-| What it decides | Difficulty class per request, learned from the bank's own task results | Model per request: ranks the eligible models in its pool by the request text | Tier per request: weighted keyword and length rules, or a bundled success model (heuristic_v2), or an LLM or custom classifier | Not a router: tracing and evaluation (to verify) |
-| Quality control | Continuous dial τ on calibrated probabilities | Three routing modes: Balanced (default), Quality, Cost; per-request override in preview | Score boundaries, or a success threshold (0.75 by default) for heuristic_v2 | n/a |
-| Which models | Any model LiteLLM reaches: Azure AI Foundry and the bank's local models | Models in its pool (45 as of 18 Nov 2026), or a subset the bank chooses | Any LiteLLM deployment | n/a |
-| Trained on the bank's tasks | Yes, and τ recalibrated on them | Trained by Microsoft; recalibrates when the bank picks a subset | No (heuristic_v2 uses a bundled public dataset) | n/a |
-| What is logged per request | Class, probabilities, τ, model and cost, in the governance console | The `model` field names the model that answered; with a preview header also the mode and the models tried | Tier and cause; heuristic_v2 also its four probabilities | Traces |
-| Data rules before the model | Secrets and personal data masked at the gateway | One content filter per deployment | Through LiteLLM guardrails, if configured | n/a |
-| Extra fee | None | Routing fee per 1M input tokens | None | n/a |
+| SWE-bench (2,294 real GitHub issues, MIT licence) | size of the real fix | 1,254 | 652 | 388 |
+| HumanEval+, MBPP+, BigCodeBench-Hard, LiveCodeBench | reference solution | 509 | 200 | 0 |
+| Bank tickets (46 English, 46 Hungarian) | reference solution | 36 | 56 | 0 |
+| Hand-written heavy tasks (library MVPs, major refactors, rewrites) | written as heavy | 0 | 0 | 40 |
 
-**We do not replace LiteLLM.** Our router is also packaged as a LiteLLM classifier plugin, so OTP can run
-it inside its existing LiteLLM gateway (slide 8).
+156 LiveCodeBench tasks have no reference and no passing answer, so they have no label.
 
-Sources: Microsoft Learn, [What is model router?](https://learn.microsoft.com/azure/foundry/openai/concepts/model-router)
-and [How model router works](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-router-how-it-works),
-both dated 18 Nov 2026; LiteLLM 1.109.1 source, `router_strategy/complexity_router/README.md`. The
-LangSmith column is not yet checked against its documentation.
+The rubric tracks human judgement: on SWE-bench Verified's 500 human time estimates, every task
+estimated at more than 4 hours is heavy, and 187 of 194 "under 15 minutes" fixes are light (agreement
+54.0%, Cohen's kappa 0.24).
 
-## 6. Pilot evidence (preliminary)
+**C. The router: generalisation is the current work.** OTP will test on tasks we have not seen, so the
+only router number we report is **leave-one-source-out**: trained without a source, tested on it.
+Pooled over all held-out sources the router is at 37.9% accuracy (macro-F1 0.30), below always
+predicting light (57.7%); LiteLLM's heuristic_v2 is at 40.2%. With the text features we have, scope does
+not yet transfer from one source to another; even within SWE-bench, issue text barely predicts the size
+of the fix (accuracy 55.1% against 54.7% for always light). Next: the LLM-as-judge baseline (run
+approved, about USD 1) and training on OTP's labelled data at the final.
 
-Setup: 97 coding tasks (HumanEval+, MBPP+, LiveCodeBench, BigCodeBench-Hard, 20 bank tickets in English
-and Hungarian), 7 models on Amazon Bedrock EU, one answer each, graded by running real tests in an
-isolated sandbox.
-
-**Cheap models solve most tasks** (all 97 tasks, including 8 that no model solves):
-
-| Always this model | Pass rate (95% CI) | Cost per 1,000 tasks |
-|---|---|---|
-| gpt-oss-20b | 77.3% (69.1 to 84.5) | USD 0.44 |
-| gpt-oss-120b | 81.4% (73.2 to 88.7) | USD 0.76 |
-| Claude Sonnet 4.6 | 80.4% (72.2 to 87.6) | USD 9.50 |
-
-**Upper bound, not a strategy:** picking the best of all 7 models for each task, with the answers
-already known, passes 87.6% (80.4 to 93.8) at USD 0.75 per 1,000 tasks.
-
-**The development ladder, ordered by price:** light = gpt-oss-20b, medium = gpt-oss-120b, heavy =
-Sonnet 4.6. A task's label is the cheapest step that solves it.
-
-| Suite | Light | Medium | Needs heavy | Solved only by a model outside the ladder | Solved by no model | Total |
-|---|---|---|---|---|---|---|
-| BigCodeBench-Hard | 6 | 2 | 2 | 2 | 7 | 19 |
-| HumanEval+ | 18 | 0 | 0 | 2 | 0 | 20 |
-| LiveCodeBench | 17 | 1 | 0 | 1 | 1 | 20 |
-| MBPP+ | 17 | 1 | 0 | 0 | 0 | 18 |
-| Bank tickets | 17 | 2 | 1 | 0 | 0 | 20 |
-| **All** | **75** | **6** | **3** | **5** | **8** | **97** |
-
-On the 84 tasks the ladder solves (the 13 others fail under every ladder strategy and are left out):
-
-| Strategy | Pass rate | Cost per 1,000 tasks |
-|---|---|---|
-| Always light (gpt-oss-20b) | 89.3% | USD 0.42 |
-| Always medium (gpt-oss-120b) | 94.0% | USD 0.73 |
-| Always heavy (Sonnet 4.6) | 92.9% | USD 6.36 |
-| LiteLLM complexity_router, heuristic (default settings) | 94.0% | USD 1.37 |
-| LiteLLM complexity_router, heuristic_v2 (default settings) | 91.7% | USD 0.64 |
-| Our router v0, τ 0.7 | 94.0% | USD 0.96 |
-| Perfect 3-step router (labels known; upper bound) | 100% | USD 0.62 |
-
-**Reading:** on these tasks no router yet beats "always medium" (94.0% at USD 0.73). Neither LiteLLM
-classifier nor our router v0 is worth using here: the pilot has too few tasks that need more than the
-cheapest model (9 of 84). Our router v0 fails its own checks (accuracy 81.0%, 95% CI 72.6 to 89.3,
-against 89.3% for always light), so it stays out of the slides; τ was also chosen on the same tasks.
-For speaker notes only: "the pilot shows the cheap model is enough for most tasks; the labelling run
-adds the bug-fix and refactor tasks where the classes separate".
+Speaker note: "We built the measurement first, and it tells us the router is not ready. That is why we
+trust it: the same harness will score the router on OTP's labels."
 
 ## 7. Business case: a sensitivity scenario, to be measured on OTP's models
 
-Savings depend on one unknown: the share of requests the cheapest OTP model (GPT-5.6 Luna) handles as
-well as the strongest one. Requests it cannot handle stay on the strongest model. Azure EU list prices
-(retrieved 30 Nov 2026); 4,000 input and 800 output tokens per request; 21 working days. The pilot
-shares are not used: they come from other models.
+Savings depend on one unknown: the share of requests the cheapest model handles as well as the
+strongest. The rest stays on the strongest model. Azure AI Foundry EU list prices; every token billed,
+reasoning included; 4,000 input and 800 output tokens per request; 21 working days.
 
-| Share handled by GPT-5.6 Luna | Saved vs always GPT-6.1 Sol | Saved vs always GPT-5.6 Sol |
+| Share sent to the cheapest model | Saved, cloud-only (GPT-5.6 Luna) | Saved, with local models (local 180B) |
 |---|---|---|
-| 50% | 45% | 47% |
-| 65% | 58% | 61% |
-| 75% | 67% | 71% |
+| 50% | 45% | 46% |
+| 65% | 58% | 60% |
+| 75% | 67% | 69% |
 
-1,000 developers, baseline GPT-6.1 Sol, EUR per year saved:
+Against always GPT-6.1 Sol. The local 180B is priced as gpt-oss-120b on Azure AI Foundry (assumption).
+
+1,000 developers, cloud-only, EUR per year saved:
 
 | Use | Requests per developer per day | Always GPT-6.1 Sol | Saved at 50% | Saved at 65% | Saved at 75% |
 |---|---|---|---|---|---|
@@ -164,46 +149,41 @@ shares are not used: they come from other models.
 | Mixed | 100 | 434,347 | 195,275 | 253,857 | 292,912 |
 | Agentic coding | 300 | 1,303,042 | 585,824 | 761,572 | 878,737 |
 
-Headline for the slide: **if GPT-5.6 Luna can handle half of the requests, routing saves 45% of the
-model spend against always GPT-6.1 Sol; at 75%, 67%. The share is what we measure on OTP's models.**
-Not priced: quality lost by misrouting (measured in the evaluation) and local models (OTP's
-infrastructure). All assumptions are in `business-case.md`.
+Headline: **if half of the requests can go to GPT-5.6 Luna, routing saves 45% of the model spend against
+always GPT-6.1 Sol; at 75%, 67%. That share is what we measure on OTP's models.**
 
 ## 8. Integration into OTP (feasibility)
 
-- **Inside OTP's existing LiteLLM gateway**: our router is packaged as a LiteLLM classifier plugin
-  (`deploy/litellm/plugins/`). Checked with the LiteLLM 1.109.1 package (mock answers, no network): the
-  plugin loads from the proxy config, passes LiteLLM's plugin check, and requests reach the tier it
-  chose. A plugin fault sends the request to the strongest tier. Not yet run in a live proxy.
-- **Azure AI Foundry and Azure OpenAI** through LiteLLM, with API key and Entra ID (service principal)
-  authentication. Status: being built; live test pending an Azure AI Foundry resource.
-- **Local models** (27B, 180B, 320B) through the same LiteLLM, registered in the model registry.
-- **Data adapter**: `make otp-run` loads OTP's dataset from a mapping file and produces the accuracy and
-  cost report at the final.
+- **`make otp-run`**: reads OTP's file through a mapping (id, description, the light/medium/heavy
+  label column), routes every task, and reports accuracy, macro-F1, ROC-AUC, precision and recall per
+  difficulty level, and the model each class goes to in both scenarios. Built and rehearsed on a mock
+  file; no model calls.
+- **Inside OTP's existing LiteLLM gateway**: the router as a LiteLLM classifier plugin. Checked with the
+  LiteLLM 1.109.1 package; a plugin fault sends the request to the strongest tier. Not yet run in a live
+  proxy.
+- **Azure AI Foundry** through LiteLLM, API key and Entra ID: being built; live test pending an Azure
+  resource.
 - **Shadow mode first**: the router decides and logs, traffic is unchanged until OTP switches it on.
-- Or with the full Conformance gateway: one strict data rule set, signed audit log, OpenTelemetry traces.
+- **Costs** count every token, reasoning included, in the gateway and in the evaluation.
 
 ## 9. Evaluation plan to the final
 
-- **Task types first**: bug fixes, refactors and new features (bank tickets plus about 30 new multi-file
-  ones, HumanEvalFix, CanItEdit); contest problems reduced to a small slice.
-- **Labelling run** on the rebalanced set from 7 December (capped at USD 15), three answers per task.
-- **Baselines**: always cheapest, always strongest, LiteLLM complexity_router, and Foundry's model router
-  once an Azure resource exists.
-- **Metrics**: routing accuracy, macro-F1, ROC-AUC, calibration (ECE, Brier), cost saved and quality kept
-  against always the strongest model. Tasks no model solves are reported apart.
-- **Generalisation**: leave-one-suite-out, the router tested on kinds of tasks it was not trained on.
-- **At the final**: τ recalibrated on OTP's models and data.
-- **Code quality**, one line: answers are also scanned with Bandit.
+- **OTP's metric first:** accuracy, macro-F1 and per-level precision and recall against OTP's light,
+  medium and heavy labels, on English descriptions.
+- **Generalisation is the headline:** leave-one-source-out, never only cross-validation.
+- **Baselines:** always light, LiteLLM complexity_router, an LLM judge reading the same text.
+- **More heavy and realistic data:** SWE-bench issues and hand-written heavy tasks are in; more to come.
+- **At the final:** retrain and recalibrate τ on OTP's labelled data, then `make otp-run`.
+- **Cost:** all tokens, reasoning included, × public Azure AI Foundry prices, for both scenarios.
 
 ## 10. Roadmap to 21 January and team
 
 | When | What |
 |---|---|
 | 6 Dec | Round 2 deck |
-| 7 to 20 Dec | Labelling run, new tickets and editing benchmarks, router v1 |
-| 21 Dec to 10 Jan | Azure AI Foundry and Entra ID, data adapter and `make otp-run`, plugin in a live LiteLLM proxy, rehearsal on a mock template |
+| 7 to 20 Dec | LLM judge baseline, router features that transfer across sources, more heavy tasks |
+| 21 Dec to 10 Jan | Azure AI Foundry and Entra ID, plugin in a live LiteLLM proxy, rehearsal with `make otp-run` |
 | 10 to 20 Jan | Console pages for routing, documentation, freeze |
-| 21 Jan | Final: `make otp-run` on OTP's dataset with OTP's models |
+| 21 Jan | Final: train on OTP's labels, `make otp-run` on OTP's dataset with OTP's models |
 
 Team Parity AI: (add names and roles).

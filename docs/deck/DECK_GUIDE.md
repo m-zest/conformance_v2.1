@@ -1,5 +1,9 @@
 # Round 2 deck guide: Conformance Router (team Parity AI)
 
+> **Updated 1 Dec:** where this guide differs from `CONTENT_PACK.md`, the content pack wins. It uses
+> OTP's framing (light/medium/heavy by scope, routing accuracy against OTP's labels, cost from all
+> tokens at Azure AI Foundry prices) and reports router numbers only as leave-one-source-out.
+
 The story, slide by slide, for the 10-slide deck. Every number is from `CONTENT_PACK.md` and the
 reports behind it. Nothing here is a promise we cannot show.
 

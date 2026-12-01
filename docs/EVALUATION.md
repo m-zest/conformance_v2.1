@@ -167,7 +167,11 @@ public Azure AI Foundry prices.
   labelling run's `tasks.json` carries `label_success` (cheapest ladder step that solved it) and
   `label_scope` side by side.
 - **Router on the scope label** (`make eval-router`, report `reports/latest-router-scope/`). Primary
-  target. English tasks are the main set (repeated 5-fold cross-validation, leave-one-suite-out); the
+  target. The headline metric is **leave-one-source-out** (trained without a source, tested on it,
+  pooled); cross-validation within sources is shown only as an optimistic reference. Sources: the
+  benchmark suites, SWE-bench issues labelled by the size of the real fix (description only, MIT
+  licence), and 40 hand-written heavy tasks (`router/corpus.py`). The report also shows which features
+  identify the source and the router with and without them. English is the main set; the
   Hungarian tickets are an extra test. Accuracy, macro-F1, ROC-AUC, calibration, precision and recall
   per class; baselines: majority class, LiteLLM complexity_router, LLM judge. Also: agreement of the
   scope label with the model-success label and with the ticket authors' difficulty (Cohen's kappa).
