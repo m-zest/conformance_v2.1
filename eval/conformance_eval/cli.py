@@ -371,6 +371,45 @@ def router_study(config: EvalConfig, run: str) -> None:
     out(f"Router report (model-success label): {path.relative_to(config.root)}/report.md")
 
 
+JUDGE_GROUPS = ("cand-gpt-oss-20b", "cand-qwen3-coder-30b", "cand-haiku-4-5")
+
+
+def judge_command(config: EvalConfig, group: str | None, yes: bool) -> None:
+    """LLM-as-judge baseline. Without --yes: a cost estimate only, no model call."""
+    from .router import judge
+    from .router.scope_study import scope_labels
+
+    prices, _ = load_groups(config.tiers_file)
+    out("Tasks:")
+    all_tasks = {t.uid: t for items in load_tasks(config).values() for t in items}
+    store = Store(config.cache_dir).load()
+    labels = scope_labels(all_tasks, store)
+    tasks = [t for uid, t in all_tasks.items() if t.lang == "en" and labels[uid].label is not None]
+    out(f"Judge tasks: {len(tasks)} English tasks with a scope label (the router's evaluation set).")
+    groups = [group] if group else [g for g in JUDGE_GROUPS if g in prices]
+    for g in groups:
+        ratio = judge.chars_per_token(store, g, all_tasks) or 3.5
+        e = judge.estimate(tasks, prices[g], ratio)
+        cost = ", ".join(
+            f"{s['output_tokens_per_call']} output tokens per call: ${s['usd']:.2f}" for s in e["scenarios"]
+        )
+        out(
+            f"  {g} ({e['model']}): {e['calls']} calls, {e['input_tokens']:,} input tokens "
+            f"(measured {e['chars_per_token']} characters per token). {cost}"
+        )
+    if not yes:
+        out("Estimate only: no model was called. To run: make eval-judge-run GROUP=<group> (asks for a cap).")
+        return
+    if not group:
+        raise SystemExit("Name the judge model with --group.")
+    cap = config.max_usd
+    out(f"Running the judge with {group}, spending cap ${cap:.2f}.")
+    path = asyncio.run(
+        judge.run(tasks, group, prices[group], config.litellm_url, config.litellm_key, config.reports_dir, cap)
+    )
+    out(f"Judge verdicts: {path.relative_to(config.root)}/verdicts.json. Rerun the router study to compare.")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="conformance_eval", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -389,6 +428,7 @@ def main(argv: list[str] | None = None) -> int:
             "quick",
             "inspect",
             "router",
+            "judge",
         ],
     )
     parser.add_argument("--run", default="pilot", choices=["pilot", "full", "quick"], help="for report: which run")
@@ -430,6 +470,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     elif args.command == "router":
         router_study(config, args.run)
+    elif args.command == "judge":
+        judge_command(config, args.group, args.yes)
     elif args.command == "inspect":
         asyncio.run(inspect_run(config, args.run, args.group, args.local_sandbox))
     elif args.command == "check-cache":

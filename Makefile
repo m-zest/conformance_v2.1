@@ -75,6 +75,12 @@ eval-report:  ## Rebuild a report from the cache without calling any model (RUN=
 eval-router:  ## Train and evaluate the difficulty router on a run's labels, no model calls (RUN=pilot|full)
 	$(EVAL) router --run $(RUN)
 
+eval-judge:  ## LLM-as-judge baseline: cost estimate only, no model call
+	$(EVAL) judge
+
+eval-judge-run:  ## LLM-as-judge baseline, paid: GROUP=cand-... YES=1, capped by EVAL_MAX_USD
+	$(EVAL) judge --group $(GROUP) $(CONFIRM)
+
 eval-inspect:  ## Evidence for a model's failed answers, from the cache (RUN=pilot|full, GROUP=cand-...)
 	$(EVAL) inspect --run $(RUN) $(if $(GROUP),--group $(GROUP),)
 
@@ -88,5 +94,5 @@ eval-test:  ## Evaluation and sandbox tests, lint and type checks (no Docker nee
 	cd eval && python -m pytest -q tests --cov=conformance_eval --cov=sandbox_server --cov-report=term --cov-fail-under=90
 	cd eval && ruff check conformance_eval tests ../sandbox/sandbox_server && python -m mypy conformance_eval
 
-.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test eval-build eval-check eval-inspect eval-router \
+.PHONY: help up down reset logs ps guard examples verify test routing-up routing-test eval-build eval-check eval-inspect eval-router eval-judge eval-judge-run \
 	eval-fetch eval-selfcheck openlit-password eval-pilot eval-label eval-report eval-quick eval-check-cache eval-test
