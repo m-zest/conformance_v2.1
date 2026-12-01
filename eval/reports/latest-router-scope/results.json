@@ -1,5 +1,5 @@
 {
- "generated_at": "20261201T164228Z",
+ "generated_at": "20261201T164753Z",
  "target": "scope",
  "rubric": {
   "edit_light": 12,
@@ -704,7 +704,7 @@
   "always_light": {
    "n": 96,
    "pass_rate": 0.78125,
-   "cost_per_1000": 0.4324792708333334,
+   "cost_per_1000": 0.4328636458333333,
    "mix": {
     "light": 96
    }

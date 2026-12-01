@@ -94,7 +94,7 @@ Same label on 63.0% of 46 tasks; Cohen's kappa 0.32.
 
 | Strategy | Pass rate | Cost per 1,000 requests | Mix (light/medium/heavy) |
 |---|---|---|---|
-| always light | 78.1% | $0.432 | 96/0/0 |
+| always light | 78.1% | $0.433 | 96/0/0 |
 | always medium | 82.3% | $0.739 | 0/96/0 |
 | always heavy | 81.2% | $9.265 | 0/0/96 |
 | route by the scope label itself | 81.2% | $0.655 | 52/44/0 |

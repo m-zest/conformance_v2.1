@@ -24,11 +24,15 @@ def test_shipped_registries_load_and_route_every_class():
         assert set(routes) == set(CLASSES)
 
 
-def test_otp_registry_has_no_invented_prices():
+def test_otp_registry_prices_are_public_azure_prices_or_marked_assumptions():
     otp = load(REGISTRY / "registry.otp.yaml")
-    assert all(m.input_per_mtok is None and m.output_per_mtok is None for m in otp.models)
-    assert otp.choose("light").rule == "order" and otp.choose("light").model.alias == "otp-local-27b"
-    assert otp.choose("heavy").model.alias == "otp-local-320b"
+    assert otp.currency == "EUR" and all(m.priced for m in otp.models)
+    for m in otp.models:
+        if m.provider == "local":
+            assert m.price_source.startswith("ASSUMPTION: priced as")
+        else:
+            assert m.price_source.startswith("Azure AI Foundry list price, Data Zone EU")
+    assert all(otp.choose(c).rule == "price" for c in CLASSES)
 
 
 def test_bedrock_registry_takes_prices_from_litellm():

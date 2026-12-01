@@ -22,8 +22,25 @@ class GroupPrice:
     price_confirmed: bool
     price_source: str
 
-    def cost(self, input_tokens: int, output_tokens: int) -> float:
-        return (input_tokens * self.input_per_mtok + output_tokens * self.output_per_mtok) / _MILLION
+    def cost(self, input_tokens: int, output_tokens: int, reasoning_tokens: int = 0) -> float:
+        """Every token is billed; reasoning tokens are output tokens (see billed_output_tokens)."""
+        output = billed_output_tokens(output_tokens, reasoning_tokens)
+        return (input_tokens * self.input_per_mtok + output * self.output_per_mtok) / _MILLION
+
+    def cost_of(self, record: dict[str, Any]) -> float:
+        """Cost of one cached response record."""
+        return self.cost(
+            int(record.get("input_tokens") or 0),
+            int(record.get("output_tokens") or 0),
+            int(record.get("reasoning_tokens") or 0),
+        )
+
+
+def billed_output_tokens(output_tokens: int, reasoning_tokens: int = 0) -> int:
+    """Output tokens to bill. Providers count reasoning inside the completion tokens; when a provider
+    reports more reasoning than completion tokens (LiteLLM estimates reasoning for some models), the
+    larger number is billed, so reasoning is never left out and never counted twice."""
+    return max(int(output_tokens), int(reasoning_tokens))
 
 
 def load_groups(path: str | Path) -> tuple[dict[str, GroupPrice], str]:

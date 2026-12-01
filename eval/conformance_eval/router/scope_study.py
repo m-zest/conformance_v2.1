@@ -96,7 +96,7 @@ def _run_rows(config: EvalConfig, report_dir: Path) -> tuple[dict[str, dict[str,
     for r in store.data["responses"].values():
         if r.get("error") or r.get("group") not in prices:
             continue
-        cost = prices[r["group"]].cost(int(r.get("input_tokens") or 0), int(r.get("output_tokens") or 0))
+        cost = prices[r["group"]].cost_of(r)
         spent[(f"{r['suite']}/{r['task']}", r["group"])].append(cost)
     out = {}
     for row in rows:

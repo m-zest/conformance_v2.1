@@ -69,6 +69,7 @@ class Registry:
     models: tuple[ModelEntry, ...]
     reference_tokens: tuple[int, int] = (1500, 500)   # input, output: for comparing prices
     path: str = ""
+    currency: str = "USD"                             # of every price in the file
 
     def eligible(self, difficulty: str) -> list[ModelEntry]:
         if difficulty not in RANK:
@@ -101,7 +102,7 @@ class Registry:
         return [m.alias for m in self.models if m.available and m.alias not in known]
 
     def public(self) -> dict[str, Any]:
-        return {"name": self.name, "path": self.path, "classes": list(CLASSES),
+        return {"name": self.name, "path": self.path, "classes": list(CLASSES), "currency": self.currency,
                 "models": [m.public() for m in self.models],
                 "routes": {c: self.choose(c).model.alias for c in CLASSES}}
 
@@ -145,7 +146,7 @@ def parse(raw: Any, path: str = "") -> Registry:
     tokens = raw.get("reference_tokens") or {}
     registry = Registry(name=str(raw.get("name") or Path(path).stem or "registry"), models=tuple(entries),
                         reference_tokens=(int(tokens.get("input", 1500)), int(tokens.get("output", 500))),
-                        path=path)
+                        path=path, currency=str(raw.get("currency") or "USD"))
     for difficulty in CLASSES:
         if not registry.eligible(difficulty):
             raise RegistryError(f"{path or 'registry'}: no available model serves {difficulty}")

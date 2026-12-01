@@ -241,13 +241,13 @@ async def run_all(
                     store.put("responses", task.suite, group, record)
                     called = True
                     if budget is not None:
-                        actual = price.cost(completion.input_tokens, completion.output_tokens) if price else 0.0
+                        actual = (
+                            price.cost(completion.input_tokens, completion.output_tokens, completion.reasoning_tokens)
+                            if price
+                            else 0.0
+                        )
                         budget.settle(estimate, actual)
-        cost = (
-            price.cost(int(record.get("input_tokens") or 0), int(record.get("output_tokens") or 0))
-            if (record and price)
-            else 0.0
-        )
+        cost = price.cost_of(record) if (record and price) else 0.0
         graded = None
         if record is not None and not record.get("error"):
             code = extract_code(str(record.get("text") or ""), task.language, task.entry_point)

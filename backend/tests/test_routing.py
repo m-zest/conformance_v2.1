@@ -541,3 +541,11 @@ def test_span_attributes():
     attrs = span_attributes(row)
     assert attrs["conformance.route.tier"] == "light" and attrs["conformance.route.saved_usd"] == 0.019
     assert attrs["conformance.route.answered_tier"] == "medium" and "conformance.route.p_success" not in attrs
+
+
+def test_gateway_bills_reasoning_tokens_as_output():
+    from app.gateway.adapters import billed_output_tokens
+
+    assert billed_output_tokens({"completion_tokens": 900, "completion_tokens_details": {"reasoning_tokens": 700}}) == 900
+    assert billed_output_tokens({"completion_tokens": 100, "completion_tokens_details": {"reasoning_tokens": 700}}) == 700
+    assert billed_output_tokens({"prompt_tokens": 5}) is None

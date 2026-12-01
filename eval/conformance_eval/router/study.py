@@ -72,9 +72,7 @@ def build(config: EvalConfig, report_dir: Path, tasks: dict[str, Task]) -> tuple
         if r.get("error") or r.get("group") not in prices:
             continue
         price = prices[r["group"]]
-        spent[(f"{r['suite']}/{r['task']}", r["group"])].append(
-            price.cost(int(r.get("input_tokens") or 0), int(r.get("output_tokens") or 0))
-        )
+        spent[(f"{r['suite']}/{r['task']}", r["group"])].append(price.cost_of(r))
     examples = []
     unsolved: Counter[str] = Counter()
     unsolved_by_any: Counter[str] = Counter()

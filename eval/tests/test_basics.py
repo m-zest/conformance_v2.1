@@ -161,3 +161,14 @@ def test_hugging_face_rows_are_saved_and_pinned(root: Path, monkeypatch: pytest.
     path.write_text('{"changed": true}\n')
     with pytest.raises(fetch.FetchError, match="checksum"):
         fetch.ensure_hf_rows("demo", "org/data", "v0.1.4", "demo.jsonl", root / "datasets")
+
+
+def test_reasoning_tokens_are_billed_as_output() -> None:
+    from conformance_eval.prices import GroupPrice, billed_output_tokens
+
+    assert billed_output_tokens(500, 300) == 500  # reasoning already inside the completion tokens
+    assert billed_output_tokens(16000, 16123) == 16123  # a provider reporting more reasoning than output
+    price = GroupPrice("g", "m", 1.0, 10.0, {}, False, "")
+    assert price.cost_of({"input_tokens": 1000, "output_tokens": 100, "reasoning_tokens": 2000}) == pytest.approx(
+        (1000 * 1.0 + 2000 * 10.0) / 1_000_000
+    )

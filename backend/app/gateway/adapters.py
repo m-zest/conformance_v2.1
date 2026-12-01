@@ -112,6 +112,18 @@ def _openai_error(status: int, kind: str, message: str, headers: dict | None = N
                         status_code=status, headers=headers)
 
 
+def billed_output_tokens(usage: dict) -> int | None:
+    """Output tokens to bill: reasoning tokens are output tokens. Chat Completions counts them inside
+    completion_tokens; a provider that reports more reasoning than completion tokens is billed for
+    the larger number, so reasoning is never left out."""
+    completion = usage.get("completion_tokens")
+    details = usage.get("completion_tokens_details") or {}
+    reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
+    if completion is None:
+        return reasoning if isinstance(reasoning, int) else None
+    return max(int(completion), int(reasoning or 0))
+
+
 class _ChatStream(StreamParser):
     def handle(self, event: dict) -> None:
         self.model = event.get("model") or self.model
@@ -122,7 +134,8 @@ class _ChatStream(StreamParser):
         usage = event.get("usage")
         if isinstance(usage, dict):
             self.input_tokens = usage.get("prompt_tokens", self.input_tokens)
-            self.output_tokens = usage.get("completion_tokens", self.output_tokens)
+            billed = billed_output_tokens(usage)
+            self.output_tokens = billed if billed is not None else self.output_tokens
 
 
 class OpenAIChatAdapter(Adapter):
@@ -152,7 +165,7 @@ class OpenAIChatAdapter(Adapter):
         text = "".join((c.get("message") or {}).get("content") or "" for c in data.get("choices") or []
                        if isinstance((c.get("message") or {}).get("content"), str))
         usage = data.get("usage") or {}
-        return text, usage.get("prompt_tokens"), usage.get("completion_tokens")
+        return text, usage.get("prompt_tokens"), billed_output_tokens(usage)
 
     def stream_parser(self) -> StreamParser:
         return _ChatStream()

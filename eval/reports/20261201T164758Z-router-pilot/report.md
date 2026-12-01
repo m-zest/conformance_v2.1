@@ -45,14 +45,14 @@ Pass rate and cost from the run's measured answers. Tau is chosen here on the sa
 |---|---|---|---|
 | always large | 92.9% | $6.356 | 0/0/84 |
 | always medium | 94.0% | $0.726 | 0/84/0 |
-| always small | 89.3% | $0.418 | 84/0/0 |
+| always small | 89.3% | $0.419 | 84/0/0 |
 | perfect router | 100.0% | $0.618 | 75/6/3 |
 | router, tau 0.5 | 94.0% | $0.770 | 69/10/5 |
-| router, tau 0.6 | 94.0% | $0.857 | 67/11/6 |
+| router, tau 0.6 | 94.0% | $0.858 | 67/11/6 |
 | router, tau 0.7 | 94.0% | $0.958 | 62/14/8 |
-| router, tau 0.8 | 91.7% | $1.163 | 56/17/11 |
-| router, tau 0.85 | 91.7% | $1.365 | 38/33/13 |
-| router, tau 0.9 | 90.5% | $2.220 | 29/39/16 |
+| router, tau 0.8 | 91.7% | $1.164 | 56/17/11 |
+| router, tau 0.85 | 91.7% | $1.366 | 38/33/13 |
+| router, tau 0.9 | 90.5% | $2.221 | 29/39/16 |
 | router, tau 0.95 | 92.9% | $2.516 | 23/36/25 |
 
 ## Baseline: LiteLLM complexity_router
@@ -72,7 +72,7 @@ The router is trained without a suite and tested on it: how it does on a kind of
 |---|---|---|---|---|---|---|
 | bigcodebench_hard | 10 | 60.0% | light | 60.0% | 80.0% / $0.652 | 70.0% / $7.086 |
 | humaneval_plus | 18 | 100.0% | light | 100.0% | 100.0% / $0.208 | 94.4% / $3.623 |
-| livecodebench | 18 | 83.3% | light | 94.4% | 94.4% / $1.001 | 94.4% / $12.858 |
+| livecodebench | 18 | 83.3% | light | 94.4% | 94.4% / $1.003 | 94.4% / $12.858 |
 | mbpp_plus | 18 | 94.4% | light | 94.4% | 94.4% / $0.142 | 100.0% / $1.205 |
 | tickets | 20 | 80.0% | light | 85.0% | 85.0% / $0.469 | 95.0% / $7.237 |
 
