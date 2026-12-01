@@ -2,9 +2,9 @@
  "kind": "ordinal-logistic",
  "version": 1,
  "classes": [
-  "small",
+  "light",
   "medium",
-  "large"
+  "heavy"
  ],
  "c": 0.5,
  "tau": 0.7,

@@ -10,7 +10,7 @@ from pathlib import Path
 from statistics import mean
 from typing import Any
 
-from . import HARNESS_VERSION, metrics, strategies
+from . import HARNESS_VERSION, metrics, scope, strategies
 from .config import EvalConfig
 from .labels import NONE_LABEL, Cell, complete, label, table
 from .prices import GroupPrice
@@ -200,6 +200,8 @@ def build(
                 "lang": t.lang,
                 "split": splits.get(t.uid),
                 "label": labels.get(t.uid),
+                "label_success": labels.get(t.uid),
+                "label_scope": scope.label(t).label,
                 "pass_rate": {g: round(cells.get(t.uid, {}).get(g, Cell()).pass_rate, 4) for g in groups},
                 "prompt_chars": len(t.prompt),
             }

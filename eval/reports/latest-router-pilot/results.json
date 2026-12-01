@@ -1,11 +1,11 @@
 {
- "generated_at": "20261130T213115Z",
+ "generated_at": "20261201T164235Z",
  "run": "pilot",
  "samples": 1,
  "ladder": {
-  "small": "cand-gpt-oss-20b",
+  "light": "cand-gpt-oss-20b",
   "medium": "cand-gpt-oss-120b",
-  "large": "cand-sonnet-4-6"
+  "heavy": "cand-sonnet-4-6"
  },
  "source_report": "20261129T205646Z-pilot",
  "pass_threshold": 0.66,
@@ -20,9 +20,9 @@
  },
  "n": 84,
  "labels": {
-  "small": 75,
+  "light": 75,
   "medium": 6,
-  "large": 3
+  "heavy": 3
  },
  "by_task_type": {
   "function": 46,
@@ -88,7 +88,7 @@
   0.7857142857142857
  ],
  "baselines": {
-  "majority_class": "small",
+  "majority_class": "light",
   "majority_accuracy": 0.8928571428571429,
   "majority_macro_f1": 0.31446540880503143,
   "random_accuracy": 0.8035714285714286
@@ -99,9 +99,9 @@
    "pass_rate": 0.9404761904761905,
    "cost_per_1000": 0.7699522619047618,
    "mix": {
-    "small": 69,
+    "light": 69,
     "medium": 10,
-    "large": 5
+    "heavy": 5
    }
   },
   {
@@ -109,9 +109,9 @@
    "pass_rate": 0.9404761904761905,
    "cost_per_1000": 0.8571484523809523,
    "mix": {
-    "small": 67,
+    "light": 67,
     "medium": 11,
-    "large": 6
+    "heavy": 6
    }
   },
   {
@@ -119,9 +119,9 @@
    "pass_rate": 0.9404761904761905,
    "cost_per_1000": 0.957662142857143,
    "mix": {
-    "small": 62,
+    "light": 62,
     "medium": 14,
-    "large": 8
+    "heavy": 8
    }
   },
   {
@@ -129,9 +129,9 @@
    "pass_rate": 0.9166666666666666,
    "cost_per_1000": 1.163244523809524,
    "mix": {
-    "small": 56,
+    "light": 56,
     "medium": 17,
-    "large": 11
+    "heavy": 11
    }
   },
   {
@@ -139,9 +139,9 @@
    "pass_rate": 0.9166666666666666,
    "cost_per_1000": 1.3651946428571429,
    "mix": {
-    "small": 38,
+    "light": 38,
     "medium": 33,
-    "large": 13
+    "heavy": 13
    }
   },
   {
@@ -149,9 +149,9 @@
    "pass_rate": 0.9047619047619048,
    "cost_per_1000": 2.2201271428571427,
    "mix": {
-    "small": 29,
+    "light": 29,
     "medium": 39,
-    "large": 16
+    "heavy": 16
    }
   },
   {
@@ -159,8 +159,8 @@
    "pass_rate": 0.9285714285714286,
    "cost_per_1000": 2.5159763095238095,
    "mix": {
-    "small": 23,
-    "large": 25,
+    "light": 23,
+    "heavy": 25,
     "medium": 36
    }
   }
@@ -170,7 +170,7 @@
    "pass_rate": 0.9285714285714286,
    "cost_per_1000": 6.356389285714287,
    "mix": {
-    "large": 84
+    "heavy": 84
    }
   },
   "always_medium": {
@@ -184,16 +184,16 @@
    "pass_rate": 0.8928571428571429,
    "cost_per_1000": 0.4183480952380952,
    "mix": {
-    "small": 84
+    "light": 84
    }
   },
   "perfect_router": {
    "pass_rate": 1.0,
    "cost_per_1000": 0.618077738095238,
    "mix": {
-    "small": 75,
+    "light": 75,
     "medium": 6,
-    "large": 3
+    "heavy": 3
    }
   }
  },
@@ -225,8 +225,8 @@
     "cost_per_1000": 1.3664192857142856,
     "mix": {
      "medium": 73,
-     "large": 6,
-     "small": 5
+     "heavy": 6,
+     "light": 5
     }
    },
    "heuristic_v2": {
@@ -252,7 +252,7 @@
     "pass_rate": 0.9166666666666666,
     "cost_per_1000": 0.6405211904761905,
     "mix": {
-     "small": 44,
+     "light": 44,
      "medium": 40
     }
    }
@@ -263,13 +263,13 @@
    "suite": "bigcodebench_hard",
    "n": 10,
    "labels": {
-    "large": 2,
-    "small": 6,
+    "heavy": 2,
+    "light": 6,
     "medium": 2
    },
    "accuracy": 0.6,
    "macro_f1": 0.43333333333333335,
-   "majority_class": "small",
+   "majority_class": "light",
    "majority_accuracy": 0.6,
    "routed": {
     "pass_rate": 0.8,
@@ -282,7 +282,7 @@
     "pass_rate": 0.7,
     "cost_per_1000": 7.08609,
     "mix": {
-     "large": 10
+     "heavy": 10
     }
    }
   },
@@ -290,17 +290,17 @@
    "suite": "humaneval_plus",
    "n": 18,
    "labels": {
-    "small": 18
+    "light": 18
    },
    "accuracy": 1.0,
    "macro_f1": 1.0,
-   "majority_class": "small",
+   "majority_class": "light",
    "majority_accuracy": 1.0,
    "routed": {
     "pass_rate": 1.0,
     "cost_per_1000": 0.20783277777777778,
     "mix": {
-     "small": 17,
+     "light": 17,
      "medium": 1
     }
    },
@@ -308,7 +308,7 @@
     "pass_rate": 0.9444444444444444,
     "cost_per_1000": 3.6228499999999997,
     "mix": {
-     "large": 18
+     "heavy": 18
     }
    }
   },
@@ -316,18 +316,18 @@
    "suite": "livecodebench",
    "n": 18,
    "labels": {
-    "small": 17,
+    "light": 17,
     "medium": 1
    },
    "accuracy": 0.8333333333333334,
    "macro_f1": 0.45454545454545453,
-   "majority_class": "small",
+   "majority_class": "light",
    "majority_accuracy": 0.9444444444444444,
    "routed": {
     "pass_rate": 0.9444444444444444,
     "cost_per_1000": 1.0007555555555556,
     "mix": {
-     "small": 15,
+     "light": 15,
      "medium": 3
     }
    },
@@ -335,7 +335,7 @@
     "pass_rate": 0.9444444444444444,
     "cost_per_1000": 12.857716666666667,
     "mix": {
-     "large": 18
+     "heavy": 18
     }
    }
   },
@@ -343,25 +343,25 @@
    "suite": "mbpp_plus",
    "n": 18,
    "labels": {
-    "small": 17,
+    "light": 17,
     "medium": 1
    },
    "accuracy": 0.9444444444444444,
    "macro_f1": 0.4857142857142857,
-   "majority_class": "small",
+   "majority_class": "light",
    "majority_accuracy": 0.9444444444444444,
    "routed": {
     "pass_rate": 0.9444444444444444,
     "cost_per_1000": 0.14207833333333333,
     "mix": {
-     "small": 18
+     "light": 18
     }
    },
    "always_large": {
     "pass_rate": 1.0,
     "cost_per_1000": 1.2052333333333332,
     "mix": {
-     "large": 18
+     "heavy": 18
     }
    }
   },
@@ -369,19 +369,19 @@
    "suite": "tickets",
    "n": 20,
    "labels": {
-    "small": 17,
+    "light": 17,
     "medium": 2,
-    "large": 1
+    "heavy": 1
    },
    "accuracy": 0.8,
    "macro_f1": 0.2962962962962963,
-   "majority_class": "small",
+   "majority_class": "light",
    "majority_accuracy": 0.85,
    "routed": {
     "pass_rate": 0.85,
     "cost_per_1000": 0.4687215,
     "mix": {
-     "small": 15,
+     "light": 15,
      "medium": 5
     }
    },
@@ -389,7 +389,7 @@
     "pass_rate": 0.95,
     "cost_per_1000": 7.23657,
     "mix": {
-     "large": 20
+     "heavy": 20
     }
    }
   }
@@ -398,11 +398,11 @@
   "meaningful": false,
   "checks": [
    {
-    "check": "Accuracy interval above always-small",
+    "check": "Accuracy interval above always-light",
     "passed": false
    },
    {
-    "check": "Macro-F1 interval above always-small",
+    "check": "Macro-F1 interval above always-light",
     "passed": false
    },
    {

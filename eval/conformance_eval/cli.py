@@ -352,17 +352,23 @@ def labelling_runs(config: EvalConfig, run: str) -> list[Path]:
 
 
 def router_study(config: EvalConfig, run: str) -> None:
-    from .router import study
+    """Primary: the router against the scope label on every task. Secondary: against the
+    model-success label of the latest labelling run."""
+    from .router import scope_study, study
 
+    full = config
     if run in ("pilot", "quick"):
         config = config.for_pilot()
     runs = labelling_runs(config, run)
     if not runs:
         raise SystemExit(f"No {run} report yet. Run the {run} first.")
     out("Tasks:")
+    all_tasks = {t.uid: t for items in load_tasks(full).values() for t in items}
+    path = scope_study.run(config, all_tasks, runs[-1], config.reports_dir)
+    out(f"Router report (scope label): {path.relative_to(config.root)}/report.md")
     tasks = {t.uid: t for items in load_tasks(config).values() for t in items}
     path = study.run(config, runs[-1], tasks, config.reports_dir)
-    out(f"Router report: {path.relative_to(config.root)}/report.md")
+    out(f"Router report (model-success label): {path.relative_to(config.root)}/report.md")
 
 
 def main(argv: list[str] | None = None) -> int:
