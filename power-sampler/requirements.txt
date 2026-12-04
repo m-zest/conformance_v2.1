@@ -1,1 +1,3 @@
 nvidia-ml-py==12.570.86
+# CPU and RAM energy (MIT licence). Pinned: a release older than two weeks when added.
+codecarbon==3.3.2

@@ -422,9 +422,52 @@ class RequestImpact(Base):
     adpe_kg_max: Mapped[float | None] = mapped_column(Float)
     pe_mj_min: Mapped[float | None] = mapped_column(Float)
     pe_mj_max: Mapped[float | None] = mapped_column(Float)
+    # The installation's own energy by component before PUE (kWh), how each part was obtained, and the PUE.
+    energy_gpu_kwh: Mapped[float | None] = mapped_column(Float)
+    energy_cpu_kwh: Mapped[float | None] = mapped_column(Float)
+    energy_ram_kwh: Mapped[float | None] = mapped_column(Float)
+    gpu_energy_method: Mapped[str | None] = mapped_column(String(20))
+    cpu_energy_method: Mapped[str | None] = mapped_column(String(20))
+    ram_energy_method: Mapped[str | None] = mapped_column(String(20))
+    pue: Mapped[float | None] = mapped_column(Float)
+    embodied_method: Mapped[str | None] = mapped_column(String(255))
+    # Market-based CO2e, only with a company-provided market-based factor.
+    market_gco2e_per_kwh: Mapped[float | None] = mapped_column(Float)
+    market_source: Mapped[str | None] = mapped_column(String(255))
+    market_year: Mapped[int | None] = mapped_column(Integer)
+    gwp_market_kg_min: Mapped[float | None] = mapped_column(Float)
+    gwp_market_kg_max: Mapped[float | None] = mapped_column(Float)
     ecologits_version: Mapped[str | None] = mapped_column(String(20))
     model_key: Mapped[str | None] = mapped_column(String(160))
     size_source: Mapped[str | None] = mapped_column(String(255))
     warnings: Mapped[list] = mapped_column(JSON, default=list)
     tokens_estimated: Mapped[bool] = mapped_column(Boolean, default=False)
+    computed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class PlatformFootprint(Base):
+    """Energy and CO2e of the machine that runs Conformance itself (gateway, database, observability), per
+    period, read by CodeCarbon (and NVML if the host has a GPU). Kept apart from request figures and never
+    added to them."""
+
+    __tablename__ = "platform_footprint"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    period_start: Mapped[datetime] = mapped_column(UTCDateTime, index=True)
+    period_end: Mapped[datetime] = mapped_column(UTCDateTime)
+    cpu_kwh: Mapped[float] = mapped_column(Float, default=0.0)
+    ram_kwh: Mapped[float] = mapped_column(Float, default=0.0)
+    gpu_kwh: Mapped[float] = mapped_column(Float, default=0.0)
+    pue: Mapped[float] = mapped_column(Float, default=1.0)
+    energy_kwh: Mapped[float] = mapped_column(Float, default=0.0)     # (cpu + ram + gpu) x pue
+    cpu_method: Mapped[str] = mapped_column(String(20), default="estimated")
+    cpu_detail: Mapped[str] = mapped_column(String(255), default="")
+    ram_detail: Mapped[str] = mapped_column(String(255), default="")
+    zone: Mapped[str | None] = mapped_column(String(8))
+    grid_gco2e_per_kwh: Mapped[float | None] = mapped_column(Float)
+    grid_source: Mapped[str | None] = mapped_column(String(255))
+    grid_year: Mapped[int | None] = mapped_column(Integer)
+    co2e_kg: Mapped[float | None] = mapped_column(Float)
+    market_gco2e_per_kwh: Mapped[float | None] = mapped_column(Float)
+    market_source: Mapped[str | None] = mapped_column(String(255))
+    co2e_market_kg: Mapped[float | None] = mapped_column(Float)
     computed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

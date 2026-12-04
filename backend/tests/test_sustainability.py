@@ -197,9 +197,15 @@ def test_company_provided_grid_factor() -> None:
 
 def test_measured_local_gpu() -> None:
     p = make_profile(installation={"country": "NLD"})
-    r = run("qwen2.5-coder:1.5b", profile=p, measurement=Measurement(energy_kwh=0.002, detail="NVML, test GPU"))
+    r = run("qwen2.5-coder:1.5b", profile=p,
+            measurement=Measurement(gpu_kwh=0.002, gpu_detail="NVML, test GPU", gpu_hours=0.01))
     assert r.method == "measured" and r.energy_kwh_min == r.energy_kwh_max == 0.002
-    assert r.gwp_kg_max == pytest.approx(0.002 * reference.grid_factors()["NLD"].gco2e_per_kwh / 1000)
+    assert r.gpu_energy_method == "measured" and r.cpu_energy_method is None and "cpu-ram-not-included" in r.warnings
+    assert r.pue == 1.0 and "pue-not-set" in r.warnings
+    usage = 0.002 * reference.grid_factors()["NLD"].gco2e_per_kwh / 1000
+    embodied = 0.01 * (5700 / 8 + 273) / (3 * 365 * 24)    # EcoLogits' hardware model per GPU-hour
+    assert r.gwp_embodied_kg_max == pytest.approx(embodied) and "GPU-seconds" in r.embodied_method
+    assert r.gwp_kg_max == pytest.approx(usage + embodied)
 
 
 def test_local_gpu_without_a_reading_is_estimated_and_labelled() -> None:
@@ -302,8 +308,9 @@ async def test_power_sampler_client() -> None:
         return httpx.Response(200, json={"device": "Test GPU", "samples": [[2.0, 100], [1.0, 90]]})
 
     sampler = PowerSampler("http://sampler/", httpx.AsyncClient(transport=httpx.MockTransport(handler)))
-    points, device = await sampler.samples(datetime.now(UTC), datetime.now(UTC))
-    assert points == [(1.0, 90.0), (2.0, 100.0)] and device == "Test GPU"
+    reading = await sampler.reading(datetime.now(UTC), datetime.now(UTC))
+    assert reading.gpu == [(1.0, 90.0), (2.0, 100.0)] and reading.device == "Test GPU" and reading.gpu_count == 1
+    assert not reading.has_cpu_ram
 
 
 # ---- storage, telemetry, recompute, measurement ---------------------------------------------------------
@@ -410,7 +417,8 @@ async def test_measured_replaces_the_estimate(client, monkeypatch):
     assert await sustainability.measure_due(datetime.now(UTC) + timedelta(seconds=1)) == 1
     row = await _impact(rid)
     assert row.method == "measured" and "Test GPU" in row.method_detail and row.energy_kwh_min > 0
-    assert row.zone == "NLD" and row.gwp_kg_min == pytest.approx(row.energy_kwh_min * row.grid_gco2e_per_kwh / 1000)
+    assert row.zone == "NLD" and row.gwp_embodied_kg_min > 0
+    assert row.gwp_kg_min == pytest.approx(row.energy_kwh_min * row.grid_gco2e_per_kwh / 1000 + row.gwp_embodied_kg_min)
 
 
 # ---- API ---------------------------------------------------------------------------------------------------

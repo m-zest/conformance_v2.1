@@ -15,11 +15,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
 from ..db import get_session
-from ..models import Admin, Application, CopilotUsageDaily, RequestImpact, RequestLog, UseCase, User
+from ..models import Admin, Application, CopilotUsageDaily, PlatformFootprint, RequestImpact, RequestLog, UseCase, User
 from ..security import admin_only, analyst_or_admin, any_role
 from ..sustainability import METHODS, reference
 from ..sustainability.impacts import ecologits_version
-from ..sustainability.profile import ProfileError
+from ..sustainability import sampler as sampler_mod
+from ..sustainability.profile import PUE_SUGGESTED, ProfileError
 from ..sustainability.service import sustainability
 from .common import iso, window
 
@@ -27,13 +28,15 @@ router = APIRouter(prefix="/api/sustainability", tags=["sustainability"])
 I, R = RequestImpact, RequestLog
 
 BASIS = ("Location-based: energy x the average emission factor of the grid where the model runs. "
-         "Market-based figures (green-energy contracts, certificates) are not included.")
+         "Market-based figures (green-energy contracts, certificates) are not included, except where the "
+         "company provided a market-based factor: then they are shown next to the location-based figure.")
 RANGE_FIELDS = (("energy_kwh", "energy_kwh"), ("co2e_kg", "gwp_kg"), ("co2e_usage_kg", "gwp_usage_kg"),
                 ("co2e_embodied_kg", "gwp_embodied_kg"), ("water_l", "water_l"))
 
 
 def _zero() -> dict[str, Any]:
-    return {"requests": 0, "output_tokens": 0, "methods": dict.fromkeys(METHODS, 0),
+    return {"requests": 0, "output_tokens": 0, "methods": dict.fromkeys(METHODS, 0), "market_requests": 0,
+            "co2e_market_kg": {"min": 0.0, "max": 0.0},
             **{name: {"min": 0.0, "max": 0.0} for name, _ in RANGE_FIELDS}}
 
 
@@ -46,6 +49,10 @@ def _add(acc: dict[str, Any], imp: RequestImpact, output_tokens: int) -> None:
     for name, column in RANGE_FIELDS:
         acc[name]["min"] += getattr(imp, f"{column}_min") or 0.0
         acc[name]["max"] += getattr(imp, f"{column}_max") or 0.0
+    if imp.gwp_market_kg_max is not None:
+        acc["market_requests"] += 1
+        acc["co2e_market_kg"]["min"] += imp.gwp_market_kg_min or 0.0
+        acc["co2e_market_kg"]["max"] += imp.gwp_market_kg_max or 0.0
 
 
 def _per_1k(acc: dict[str, Any]) -> dict[str, float] | None:
@@ -68,6 +75,13 @@ def _status() -> dict[str, Any]:
         "hourly_grid": sustainability.hourly is not None, "power_sampler": sustainability.sampler is not None,
         "cpu_server_watts": prof.cpu_server_watts, "company_factors": sorted(prof.company_factors),
         "ecologits_version": ecologits_version(), "basis": BASIS,
+        "pue": prof.pue, "pue_set": prof.pue_set, "pue_suggested": PUE_SUGGESTED,
+        "platform_meter": sustainability.platform_meter is not None, "platform_status": sustainability.platform_status,
+        "market_factors": len(prof.market_factors),
+        "embodied": None if prof.embodied is None else {
+            "source": prof.embodied.source, "g_per_gpu_hour": prof.embodied.kg_per_gpu_hour * 1000,
+            "g_per_cpu_server_hour": (prof.embodied.kg_per_cpu_server_hour or 0) * 1000 or None,
+            "lifetime_years": prof.embodied.lifetime_years},
     }
 
 
@@ -125,6 +139,10 @@ async def summary(range: str = "30d", _: Admin = Depends(any_role), session: Asy
                                  "models", "requests": int(observed), "observed": True}] if observed else [])
     names = {**{z: f.name for z, f in reference.grid_factors().items()}, "EU27": "EU-27 average", "WORLD": "World average"}
     estimable = total["requests"] - total["methods"]["not_estimable"]
+    prof = sustainability.profile()
+    home = None if isinstance(prof, ProfileError) else prof.country
+    everyday = reference.everyday((total["energy_kwh"]["min"], total["energy_kwh"]["max"]),
+                                  (total["co2e_kg"]["min"], total["co2e_kg"]["max"]), home or "EU27")
     return {
         "range": range, "start": iso(start), "end": iso(end), "unit": unit, "status": _status(),
         "totals": {**total, "co2e_per_1k_requests": _per_1k(total)},
@@ -140,6 +158,68 @@ async def summary(range: str = "30d", _: Admin = Depends(any_role), session: Asy
                          for z in zones.values()), key=lambda z: -z["requests"]),
         "gaps": sorted([*({"reason": k, "requests": v, "observed": False} for k, v in gaps.items()), *observed_gaps],
                        key=lambda g: -g["requests"]),
+        "everyday": everyday,
+        "comparison": _comparison(rows),
+        "platform": await _platform(session, start, end),
+    }
+
+
+# What makes two models' figures comparable: the same parts of the footprint are included.
+def _not_comparable(imp: RequestImpact) -> str | None:
+    warns = set(imp.warnings or [])
+    if imp.method == "company_provided":
+        return "Company-provided energy: hardware manufacturing is not included"
+    if not imp.gwp_embodied_kg_max:
+        return "Hardware manufacturing is not included"
+    if "pue-not-set" in warns:
+        return "Data-centre overhead (PUE) is not set for your own servers"
+    if "cpu-ram-not-included" in warns:
+        return "Only the GPU was read; CPU and memory are missing"
+    return None
+
+
+def _comparison(rows) -> list[dict[str, Any]]:
+    """CO2e per 1,000 requests for each model, and whether its figures can be compared with the others'."""
+    models: dict[str, dict[str, Any]] = {}
+    for imp, _app, _user, model, out_tokens, _in in rows:
+        if imp.method == "not_estimable":
+            continue
+        m = models.setdefault(model or "?", {**_zero(), "local": False, "reasons": defaultdict(int)})
+        _add(m, imp, out_tokens or 0)
+        m["local"] = m["local"] or imp.provider == "local"
+        reason = _not_comparable(imp)
+        if reason:
+            m["reasons"][reason] += 1
+    out = []
+    for name, m in models.items():
+        reasons = sorted(m["reasons"], key=lambda r: -m["reasons"][r])
+        methods = {k: v for k, v in m["methods"].items() if v}
+        out.append({"model": name, "kind": "own servers" if m["local"] else "cloud", "requests": m["requests"],
+                    "co2e_per_1k_requests": _per_1k(m), "methods": methods, "comparable": not reasons,
+                    "not_comparable_because": reasons[0] if reasons else None})
+    out.sort(key=lambda x: (not x["comparable"], (x["co2e_per_1k_requests"] or {"max": 0})["max"]))
+    return out
+
+
+async def _platform(session: AsyncSession, start: datetime, end: datetime) -> dict[str, Any]:
+    rows = (await session.execute(select(PlatformFootprint).where(PlatformFootprint.period_start >= start,
+                                                                  PlatformFootprint.period_start < end))).scalars().all()
+    configured = sustainability.platform_meter is not None
+    if not rows:
+        return {"configured": configured, "periods": 0, "status": sustainability.platform_status}
+    market = [r for r in rows if r.co2e_market_kg is not None]
+    first, last = min(r.period_start for r in rows), max(r.period_end for r in rows)
+    return {
+        "configured": configured, "periods": len(rows), "status": sustainability.platform_status,
+        "from": iso(first), "to": iso(last), "hours": sum((r.period_end - r.period_start).total_seconds()
+                                                          for r in rows) / 3600,
+        "energy_kwh": sum(r.energy_kwh for r in rows), "co2e_kg": sum(r.co2e_kg or 0.0 for r in rows),
+        "co2e_market_kg": sum(r.co2e_market_kg or 0.0 for r in market) if market else None,
+        "cpu_kwh": sum(r.cpu_kwh for r in rows), "ram_kwh": sum(r.ram_kwh for r in rows),
+        "gpu_kwh": sum(r.gpu_kwh for r in rows), "pue": rows[-1].pue,
+        "cpu_methods": sorted({r.cpu_method for r in rows}), "cpu_detail": rows[-1].cpu_detail,
+        "ram_detail": rows[-1].ram_detail, "zone": rows[-1].zone, "grid_gco2e_per_kwh": rows[-1].grid_gco2e_per_kwh,
+        "grid_source": rows[-1].grid_source, "grid_year": rows[-1].grid_year,
     }
 
 
@@ -193,9 +273,11 @@ EXPORT_COLUMNS = (
     "request_id", "ts", "tool", "team", "model", "use_cases", "deployment", "provider", "zone", "zone_basis",
     "zone_note", "method", "method_detail", "reason", "input_tokens", "output_tokens", "tokens_estimated",
     "energy_kwh_min", "energy_kwh_max", "co2e_kg_min", "co2e_kg_max", "co2e_usage_kg_min", "co2e_usage_kg_max",
-    "co2e_embodied_kg_min", "co2e_embodied_kg_max", "water_l_min", "water_l_max", "grid_basis",
-    "grid_gco2e_per_kwh", "grid_source", "grid_year", "grid_time", "ecologits_version", "model_key",
-    "size_source", "warnings", "co2e_basis",
+    "co2e_embodied_kg_min", "co2e_embodied_kg_max", "embodied_method", "water_l_min", "water_l_max",
+    "energy_gpu_kwh", "energy_cpu_kwh", "energy_ram_kwh", "gpu_energy_method", "cpu_energy_method",
+    "ram_energy_method", "pue", "grid_basis", "grid_gco2e_per_kwh", "grid_source", "grid_year", "grid_time",
+    "market_gco2e_per_kwh", "market_source", "market_year", "co2e_market_kg_min", "co2e_market_kg_max",
+    "ecologits_version", "model_key", "size_source", "warnings", "co2e_basis",
 )
 
 
@@ -222,7 +304,15 @@ async def export(format: str = Query("csv", pattern="^(csv|json)$"), range: str 
             "co2e_kg_min": imp.gwp_kg_min, "co2e_kg_max": imp.gwp_kg_max,
             "co2e_usage_kg_min": imp.gwp_usage_kg_min, "co2e_usage_kg_max": imp.gwp_usage_kg_max,
             "co2e_embodied_kg_min": imp.gwp_embodied_kg_min, "co2e_embodied_kg_max": imp.gwp_embodied_kg_max,
-            "water_l_min": imp.water_l_min, "water_l_max": imp.water_l_max, "grid_basis": imp.grid_basis,
+            "embodied_method": imp.embodied_method,
+            "water_l_min": imp.water_l_min, "water_l_max": imp.water_l_max,
+            "energy_gpu_kwh": imp.energy_gpu_kwh, "energy_cpu_kwh": imp.energy_cpu_kwh,
+            "energy_ram_kwh": imp.energy_ram_kwh, "gpu_energy_method": imp.gpu_energy_method,
+            "cpu_energy_method": imp.cpu_energy_method, "ram_energy_method": imp.ram_energy_method, "pue": imp.pue,
+            "market_gco2e_per_kwh": imp.market_gco2e_per_kwh, "market_source": imp.market_source,
+            "market_year": imp.market_year, "co2e_market_kg_min": imp.gwp_market_kg_min,
+            "co2e_market_kg_max": imp.gwp_market_kg_max,
+            "grid_basis": imp.grid_basis,
             "grid_gco2e_per_kwh": imp.grid_gco2e_per_kwh, "grid_source": imp.grid_source, "grid_year": imp.grid_year,
             "grid_time": imp.grid_time, "ecologits_version": imp.ecologits_version, "model_key": imp.model_key,
             "size_source": imp.size_source, "warnings": ";".join(imp.warnings or []), "co2e_basis": "location-based",
@@ -269,6 +359,103 @@ async def method(_: Admin = Depends(any_role)):
                               for name, c in PROVIDER_CONFIG_MAP.items() if name != "huggingface_hub"},
         "deployments": deployments,
     }
+
+
+@router.get("/sources")
+async def sources(_: Admin = Depends(any_role)):
+    """Every data source behind the figures, with what it provides, how often it updates and its state here."""
+    prof = sustainability.profile()
+    factors = reference.grid_factors()
+    years = sorted({f.year for f in factors.values()})
+    sampler_health = platform_health = None
+    if not isinstance(prof, ProfileError):
+        if prof.power_sampler_url:
+            sampler_health = await sampler_mod.health(prof.power_sampler_url)
+        if prof.platform_meter_url:
+            platform_health = await sampler_mod.health(prof.platform_meter_url)
+    first = next(iter(factors.values()))
+    eq = reference.equivalents()
+    return {
+        "ecologits_version": ecologits_version(),
+        "grid": {"source": first.source, "source_url": first.source_url, "years": years,
+                 "hourly": sustainability.hourly is not None},
+        "power_sampler": {"configured": sampler_health is not None or (not isinstance(prof, ProfileError)
+                                                                        and bool(prof.power_sampler_url)),
+                          "health": sampler_health},
+        "platform_meter": {"configured": not isinstance(prof, ProfileError) and bool(prof.platform_meter_url),
+                           "health": platform_health},
+        "open_models": 0 if isinstance(prof, ProfileError) else len(prof.models),
+        "company": {} if isinstance(prof, ProfileError) else {
+            "grid_factors": sorted(prof.company_factors), "market_factors": len(prof.market_factors),
+            "energy_deployments": [d.get("name") for d in prof.deployments if d.get("company_energy")]},
+        "embodied": None if isinstance(prof, ProfileError) or prof.embodied is None else prof.embodied.source,
+        "equivalents": {"car": {k: eq["car"][k] for k in ("label", "gco2e_per_km", "year", "source", "source_url")},
+                        "electricity": {k: eq["electricity_per_person"][k] for k in ("label", "source", "source_url")},
+                        "retrieved": str(eq.get("retrieved"))},
+    }
+
+
+def _step(label: str, text: str, value: Any = None, unit: str = "") -> dict[str, Any]:
+    return {"label": label, "text": text, "value": value, "unit": unit}
+
+
+def _rng(lo: float | None, hi: float | None) -> dict[str, float | None]:
+    return {"min": lo, "max": hi}
+
+
+@router.get("/examples")
+async def examples(_: Admin = Depends(any_role), session: AsyncSession = Depends(get_session)):
+    """One cloud and one local request from this installation, calculated step by step from stored data."""
+    out: dict[str, Any] = {"cloud": None, "local": None}
+    for kind in ("cloud", "local"):
+        query = (select(I, R).join(R, R.id == I.request_id).where(I.method != "not_estimable",
+                                                                   I.energy_kwh_max.is_not(None))
+                 .order_by(I.ts.desc()).limit(1))
+        query = query.where(I.provider == "local") if kind == "local" else query.where(I.provider != "local")
+        if kind == "cloud":
+            query = query.where(I.method == "estimated")
+        found = None
+        if kind == "local":   # prefer a request read from the hardware
+            found = (await session.execute(query.where(I.pue.is_not(None)))).first()
+        found = found or (await session.execute(query)).first()
+        if found is None:
+            continue
+        imp, req = found
+        grid = imp.grid_gco2e_per_kwh or 0.0
+        steps = [_step("The request", f"{req.model}: {req.input_tokens or 0} input and {req.output_tokens or 0} output "
+                                      f"tokens on {iso(imp.ts)}",
+                       {"output_tokens": req.output_tokens, "input_tokens": req.input_tokens})]
+        if kind == "cloud":
+            steps.append(_step("Energy used", f"{imp.method_detail}: EcoLogits estimates the energy of generating "
+                                              f"{req.output_tokens} tokens with this model, including the data "
+                                              "centre's overhead", _rng(imp.energy_kwh_min, imp.energy_kwh_max), "kWh"))
+        else:
+            parts = [(n, getattr(imp, f"energy_{n}_kwh"), getattr(imp, f"{n}_energy_method")) for n in ("gpu", "cpu", "ram")]
+            parts = [(n, v, m) for n, v, m in parts if v is not None]
+            it = sum(v for _, v, _ in parts)
+            for n, v, m in parts:
+                steps.append(_step(f"{n.upper()} energy", f"{n.upper()}: {m}", v, "kWh"))
+            if parts:
+                steps.append(_step("Energy of the hardware", " + ".join(n.upper() for n, _, _ in parts), it, "kWh"))
+            if imp.pue is None:
+                steps.append(_step("Energy used", f"{imp.method_detail}: estimated by EcoLogits, including its "
+                                                  "data-centre overhead (no power reading for this request)",
+                                   _rng(imp.energy_kwh_min, imp.energy_kwh_max), "kWh"))
+            else:
+                steps.append(_step("Data-centre overhead",
+                                   f"x PUE {imp.pue:g}" + ("" if "pue-not-set" not in (imp.warnings or [])
+                                                           else " (not set: no overhead added)"),
+                                   _rng(imp.energy_kwh_min, imp.energy_kwh_max), "kWh"))
+        steps.append(_step("How clean the electricity is",
+                           f"{grid:g} g CO2e per kWh in {imp.zone} ({imp.grid_source}, {imp.grid_year})", grid, "g/kWh"))
+        steps.append(_step("CO2e from electricity", f"energy x {grid:g} / 1000",
+                           _rng(imp.gwp_usage_kg_min, imp.gwp_usage_kg_max), "kg"))
+        steps.append(_step("Manufacturing of the hardware", imp.embodied_method or "Not included for this request",
+                           _rng(imp.gwp_embodied_kg_min, imp.gwp_embodied_kg_max), "kg"))
+        steps.append(_step("Total", "electricity + manufacturing", _rng(imp.gwp_kg_min, imp.gwp_kg_max), "kg"))
+        out[kind] = {"request_id": imp.request_id, "method": imp.method, "model": req.model, "zone": imp.zone,
+                     "steps": steps}
+    return out
 
 
 @router.post("/recompute")

@@ -2,13 +2,20 @@
 
 Paths, decided per request:
   company_provided  the deployment declares its own energy per 1,000 output tokens
-  measured          a local GPU model with a power sampler reading
+  measured          a local model whose main processor's power was read: GPU board power (NVML) for a GPU
+                    deployment, CPU power from hardware counters (CodeCarbon with RAPL) for a CPU-only one.
+                    CPU and RAM parts that CodeCarbon could only estimate keep that label per component.
   estimated         EcoLogits for models in its repository; EcoLogits' formula with the published size
-                    for open-weight models; duration x configured power for CPU-only local inference
+                    for open-weight models; CodeCarbon's estimate (CPU load x rated power) or duration x
+                    configured power for CPU-only local inference
   not_estimable     everything else, with the reason
 
-Usage CO2e is energy x the grid factor chosen in grid.py, so the factor (and its source and year) is the
-one stored and shown. Embodied CO2e (hardware manufacturing) comes from EcoLogits where it applies.
+Energy of the installation's own servers (measured and CPU-only estimates) is multiplied by the profile's
+PUE; EcoLogits estimates keep EcoLogits' own PUE. Usage CO2e is energy x the grid factor chosen in grid.py,
+so the factor (and its source and year) is the one stored and shown. Embodied CO2e (hardware
+manufacturing) comes from EcoLogits for cloud and estimated requests, and from EcoLogits' hardware model
+per GPU-hour (or the configured CPU server) for local requests. A company-provided market-based factor,
+when the profile has one, gives a second CO2e figure next to the location-based one.
 """
 from __future__ import annotations
 
@@ -65,10 +72,25 @@ class RequestFacts:
 
 @dataclass
 class Measurement:
-    """Energy read from a power sampler for one request (already shared out between overlapping requests)."""
+    """Energy read from a power sampler for one request (already shared out between overlapping requests).
 
-    energy_kwh: float
-    detail: str
+    Components that could not be read are None. Machine hours are the request's share of the time the
+    hardware was busy, used to spread hardware manufacturing.
+    """
+
+    gpu_kwh: float | None = None
+    cpu_kwh: float | None = None
+    ram_kwh: float | None = None
+    gpu_detail: str = ""
+    cpu_method: str | None = None          # measured | estimated (CodeCarbon)
+    cpu_detail: str = ""
+    ram_detail: str = ""
+    gpu_hours: float = 0.0                 # GPU-hours: busy hours x number of GPUs
+    server_hours: float = 0.0              # machine hours, for a CPU-only server
+
+    @property
+    def it_kwh(self) -> float:
+        return sum(v for v in (self.gpu_kwh, self.cpu_kwh, self.ram_kwh) if v is not None)
 
 
 @dataclass
@@ -101,6 +123,21 @@ class Impact:
     adpe_kg_max: float | None = None
     pe_mj_min: float | None = None
     pe_mj_max: float | None = None
+    # The installation's own energy, by component, before PUE (kWh), and how each part was obtained.
+    energy_gpu_kwh: float | None = None
+    energy_cpu_kwh: float | None = None
+    energy_ram_kwh: float | None = None
+    gpu_energy_method: str | None = None
+    cpu_energy_method: str | None = None
+    ram_energy_method: str | None = None
+    pue: float | None = None             # applied to the installation's own energy; EcoLogits keeps its own
+    embodied_method: str | None = None
+    # Market-based CO2e: only with a company-provided market-based factor.
+    market_gco2e_per_kwh: float | None = None
+    market_source: str | None = None
+    market_year: int | None = None
+    gwp_market_kg_min: float | None = None
+    gwp_market_kg_max: float | None = None
     ecologits_version: str | None = None
     model_key: str | None = None
     size_source: str | None = None
@@ -119,7 +156,7 @@ def _range(value: Any) -> tuple[float, float]:
     return float(value), float(value)
 
 
-def _apply_grid(impact: Impact, grid: GridFactor) -> None:
+def _apply_grid(impact: Impact, grid: GridFactor, market: dict[str, Any] | None = None) -> None:
     impact.grid_basis, impact.grid_gco2e_per_kwh = grid.basis, grid.gco2e_per_kwh
     impact.grid_source, impact.grid_year, impact.grid_note, impact.grid_time = grid.source, grid.year, grid.note, grid.time
     lo, hi = impact.energy_kwh_min or 0.0, impact.energy_kwh_max or 0.0
@@ -127,6 +164,42 @@ def _apply_grid(impact: Impact, grid: GridFactor) -> None:
     emb_lo, emb_hi = impact.gwp_embodied_kg_min or 0.0, impact.gwp_embodied_kg_max or 0.0
     impact.gwp_kg_min = impact.gwp_usage_kg_min + emb_lo
     impact.gwp_kg_max = impact.gwp_usage_kg_max + emb_hi
+    if market is not None:
+        factor = float(market["gco2e_per_kwh"]) / 1000
+        impact.market_gco2e_per_kwh, impact.market_source = float(market["gco2e_per_kwh"]), str(market["source"])
+        impact.market_year = market.get("year")
+        impact.gwp_market_kg_min = lo * factor + emb_lo
+        impact.gwp_market_kg_max = hi * factor + emb_hi
+
+
+def _own_energy(base: Impact, it_kwh: float, profile: Profile) -> None:
+    """Energy of the installation's own servers: IT energy x PUE."""
+    base.pue = profile.pue
+    base.energy_kwh_min = base.energy_kwh_max = it_kwh * profile.pue
+    if not profile.pue_set:
+        base.warnings.append("pue-not-set")
+
+
+def _local_embodied(base: Impact, profile: Profile, gpu_hours: float = 0.0, server_hours: float = 0.0) -> None:
+    """Hardware manufacturing of the installation's own servers for this request: EcoLogits' hardware model
+    per GPU-hour, or the configured CPU-only server per machine hour. Always an estimate."""
+    emb = profile.embodied
+    if emb is None:
+        base.warnings.append("embodied-not-included")
+        return
+    if gpu_hours > 0:
+        kg = gpu_hours * emb.kg_per_gpu_hour
+        base.embodied_method = (f"Estimated: {gpu_hours * 3600:.3g} GPU-seconds x {emb.kg_per_gpu_hour * 1000:.4g} g "
+                                f"CO2e per GPU-hour ({emb.source}, {emb.lifetime_years:g}-year lifetime)")
+    elif server_hours > 0 and emb.kg_per_cpu_server_hour:
+        kg = server_hours * emb.kg_per_cpu_server_hour
+        base.embodied_method = (f"Estimated: {server_hours * 3600:.3g} server-seconds x "
+                                f"{emb.kg_per_cpu_server_hour * 1000:.4g} g CO2e per server-hour ({emb.source}, "
+                                f"{emb.lifetime_years:g}-year lifetime)")
+    else:
+        base.warnings.append("embodied-not-included")
+        return
+    base.gwp_embodied_kg_min = base.gwp_embodied_kg_max = kg
 
 
 def _candidates(name: str) -> list[str]:
@@ -214,6 +287,15 @@ def _fill(base: Impact, out: Any) -> None:
 def compute(facts: RequestFacts, placement: Placement, profile: Profile, grid: GridFactor | None,
             measurement: Measurement | None = None) -> Impact | None:
     """The impact of one request, or None for a request that never reached a model (blocked)."""
+    impact = _compute(facts, placement, profile, grid, measurement)
+    if impact is not None and impact.method != "not_estimable" and impact.embodied_method is None and \
+            impact.gwp_embodied_kg_max:
+        impact.embodied_method = f"Estimated by EcoLogits {impact.ecologits_version} (share of GPU and server manufacturing)"
+    return impact
+
+
+def _compute(facts: RequestFacts, placement: Placement, profile: Profile, grid: GridFactor | None,
+             measurement: Measurement | None = None) -> Impact | None:
     if facts.action == "blocked":
         return None
     base = Impact(method="not_estimable", deployment=placement.deployment, provider=placement.provider,
@@ -235,25 +317,24 @@ def compute(facts: RequestFacts, placement: Placement, profile: Profile, grid: G
                              f"({placement.company_energy['source']})"
         base.energy_kwh_min = base.energy_kwh_max = energy
         base.warnings.append("embodied-not-included")
-        _apply_grid(base, grid)
+        _apply_grid(base, grid, profile.market_factor(placement))
         return base
+
+    market = profile.market_factor(placement)
+    if placement.provider == "local" and measurement is not None and measurement.it_kwh > 0:
+        return _measured(base, placement, profile, grid, market, measurement)
 
     if placement.provider == "local" and placement.hardware == "cpu":
         if not profile.cpu_server_watts or facts.latency_s <= 0:
-            return _not_estimable(base, "CPU-only local inference needs installation.cpu_server_watts in the profile")
-        energy = profile.cpu_server_watts * facts.latency_s / 3_600_000
+            return _not_estimable(base, "CPU-only local inference needs installation.cpu_server_watts in the profile, "
+                                        "or the power sampler")
+        it_kwh = profile.cpu_server_watts * facts.latency_s / 3_600_000
         base.method = "estimated"
         base.method_detail = f"Request duration x configured server power ({profile.cpu_server_watts:g} W)"
-        base.energy_kwh_min = base.energy_kwh_max = energy
-        base.warnings.append("embodied-not-included")
-        _apply_grid(base, grid)
-        return base
-
-    if placement.provider == "local" and measurement is not None:
-        base.method, base.method_detail = "measured", measurement.detail
-        base.energy_kwh_min = base.energy_kwh_max = measurement.energy_kwh
-        base.warnings.append("embodied-not-included")
-        _apply_grid(base, grid)
+        base.energy_cpu_kwh, base.cpu_energy_method = it_kwh, "estimated"
+        _own_energy(base, it_kwh, profile)
+        _local_embodied(base, profile, server_hours=facts.latency_s / 3600)
+        _apply_grid(base, grid, market)
         return base
 
     found = find_in_ecologits(name, placement.ecologits_provider)
@@ -269,5 +350,33 @@ def compute(facts: RequestFacts, placement: Placement, profile: Profile, grid: G
         return result
     if placement.provider == "local":
         result.warnings.append("local-estimated-without-power-reading")
-    _apply_grid(result, grid)
+    _apply_grid(result, grid, market)
     return result
+
+
+def _measured(base: Impact, placement: Placement, profile: Profile, grid: GridFactor, market: dict[str, Any] | None,
+              m: Measurement) -> Impact:
+    gpu_deployment = placement.hardware != "cpu"
+    base.energy_gpu_kwh, base.energy_cpu_kwh, base.energy_ram_kwh = m.gpu_kwh, m.cpu_kwh, m.ram_kwh
+    base.gpu_energy_method = "measured" if m.gpu_kwh is not None else None
+    base.cpu_energy_method = m.cpu_method if m.cpu_kwh is not None else None
+    base.ram_energy_method = "estimated" if m.ram_kwh is not None else None
+    main_measured = m.gpu_kwh is not None if gpu_deployment else m.cpu_method == "measured"
+    base.method = "measured" if main_measured else "estimated"
+    parts = []
+    if m.gpu_kwh is not None:
+        parts.append(f"GPU measured ({m.gpu_detail})")
+    if m.cpu_kwh is not None:
+        parts.append(f"CPU {m.cpu_method} ({m.cpu_detail})")
+    if m.ram_kwh is not None:
+        parts.append(f"RAM estimated ({m.ram_detail})")
+    if m.cpu_kwh is None:
+        base.warnings.append("cpu-ram-not-included")
+    base.method_detail = "; ".join(parts)[:255]
+    _own_energy(base, m.it_kwh, profile)
+    if gpu_deployment:
+        _local_embodied(base, profile, gpu_hours=m.gpu_hours)
+    else:
+        _local_embodied(base, profile, server_hours=m.server_hours)
+    _apply_grid(base, grid, market)
+    return base

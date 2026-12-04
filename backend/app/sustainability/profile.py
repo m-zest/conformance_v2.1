@@ -71,6 +71,49 @@ class Placement:
     warnings: tuple[str, ...] = ()
 
 
+PUE_RANGE = (1.0, 3.0)        # accepted values; typical data centres are between 1.1 and 1.6
+PUE_SUGGESTED = "1.1 to 1.6"
+
+
+@dataclass(frozen=True)
+class Embodied:
+    """Hardware manufacturing emissions of the installation's own servers, spread over their lifetime.
+
+    Defaults are EcoLogits' hardware model (the same numbers it applies to cloud requests): one GPU
+    273 kg CO2e, an 8-GPU server 5,700 kg CO2e, a 3-year lifetime. A CPU-only server has no default:
+    set cpu_server_kgco2e from the vendor's product carbon footprint.
+    """
+
+    gpu_kgco2e: float
+    gpu_server_kgco2e: float
+    gpu_server_gpus: int
+    cpu_server_kgco2e: float | None
+    lifetime_years: float
+    source: str
+
+    @property
+    def lifetime_hours(self) -> float:
+        return self.lifetime_years * 365 * 24
+
+    @property
+    def kg_per_gpu_hour(self) -> float:
+        return (self.gpu_server_kgco2e / self.gpu_server_gpus + self.gpu_kgco2e) / self.lifetime_hours
+
+    @property
+    def kg_per_cpu_server_hour(self) -> float | None:
+        return self.cpu_server_kgco2e / self.lifetime_hours if self.cpu_server_kgco2e else None
+
+
+def ecologits_embodied_defaults() -> dict[str, Any]:
+    from importlib.metadata import version
+
+    from ecologits.impacts import llm
+
+    return {"gpu_kgco2e": float(llm.GPU_EMBODIED_IMPACT_GWP), "gpu_server_kgco2e": float(llm.SERVER_EMBODIED_IMPACT_GWP),
+            "gpu_server_gpus": int(llm.SERVER_GPUS), "lifetime_years": llm.HARDWARE_LIFESPAN / (365 * 24 * 3600),
+            "source": f"EcoLogits {version('ecologits')} hardware model (GPU and server life-cycle data)"}
+
+
 @dataclass
 class Profile:
     path: str
@@ -84,6 +127,23 @@ class Profile:
     regions: dict[str, dict[str, Any]]
     models: tuple[OpenModel, ...]
     problems: list[str] = field(default_factory=list)   # configuration warnings shown in the console
+    pue: float = 1.0                     # data-centre overhead applied to the installation's own energy
+    pue_set: bool = False                # False: not configured, 1.0 used, with a warning
+    platform_meter_url: str | None = None
+    embodied: Embodied | None = None
+    market_factors: list[dict[str, Any]] = field(default_factory=list)
+
+    def market_factor(self, placement: Placement) -> dict[str, Any] | None:
+        """The company-provided market-based factor for a placement, if the profile has one."""
+        for item in self.market_factors:
+            if item["provider"] not in ("*", placement.provider):
+                continue
+            if item.get("region") and item["region"] != placement.region:
+                continue
+            if item.get("zone") and item["zone"] != placement.zone:
+                continue
+            return item
+        return None
 
     def region_table(self, provider: str) -> dict[str, Any]:
         return self.regions.get(provider) or {}
@@ -195,6 +255,25 @@ def validate(raw: dict[str, Any], path: str) -> Profile:
     watts = inst.get("cpu_server_watts")
     if watts is not None and float(watts) <= 0:
         raise ProfileError(f"{path}: installation.cpu_server_watts must be positive")
+    pue_value = inst.get("pue")
+    if pue_value is not None:
+        pue_value = float(pue_value)
+        if not PUE_RANGE[0] <= pue_value <= PUE_RANGE[1]:
+            raise ProfileError(f"{path}: installation.pue must be between {PUE_RANGE[0]} and {PUE_RANGE[1]} "
+                               f"(typical data centres: {PUE_SUGGESTED})")
+    embodied = _embodied(inst.get("embodied") or {}, path)
+
+    market: list[dict[str, Any]] = []
+    for i, item in enumerate(grid.get("market_factors") or []):
+        where = f"{path}: grid.market_factors[{i}]"
+        if not isinstance(item, dict) or not item.get("provider") or not item.get("source"):
+            raise ProfileError(f"{where} needs provider (or *) and a source")
+        if float(item.get("gco2e_per_kwh", -1)) < 0:
+            raise ProfileError(f"{where} needs gco2e_per_kwh (>= 0)")
+        market.append({"provider": str(item["provider"]), "region": item.get("region"),
+                       "zone": str(item["zone"]).upper() if item.get("zone") else None,
+                       "gco2e_per_kwh": float(item["gco2e_per_kwh"]), "source": str(item["source"]),
+                       "year": item.get("year")})
 
     company: dict[str, dict[str, Any]] = {}
     for zone, item in (grid.get("company_factors") or {}).items():
@@ -231,12 +310,43 @@ def validate(raw: dict[str, Any], path: str) -> Profile:
             problems.append("The installation country is not configured: local and on-premises models use the "
                             "EU-27 average, labelled. Set installation.country in the profile.")
     models = (*reference.open_models(), *(reference.open_model_entry(m) for m in raw.get("models") or []))
+    local = any(d.get("provider") == "local" for d in deployments)
+    if local and pue_value is None:
+        problems.append(f"PUE not set: the installation's own energy is not increased for data-centre overhead "
+                        f"(cooling, power supply). Set installation.pue (typically {PUE_SUGGESTED}).")
+    if local and any(d.get("hardware") == "cpu" for d in deployments) and not embodied.cpu_server_kgco2e:
+        problems.append("Hardware manufacturing of CPU-only servers is not included: set "
+                        "installation.embodied.cpu_server_kgco2e from the vendor's product carbon footprint.")
     return Profile(path=path, country=country, cpu_server_watts=float(watts) if watts else None,
+                   pue=pue_value if pue_value is not None else 1.0, pue_set=pue_value is not None,
+                   platform_meter_url=inst.get("platform_meter_url") or None, embodied=embodied,
+                   market_factors=market,
                    power_sampler_url=inst.get("power_sampler_url") or None, hourly=str(grid.get("hourly", "auto")),
                    company_factors=company,
                    electricitymaps_zones={str(k).upper(): str(v) for k, v in (grid.get("electricitymaps_zones") or {}).items()},
                    deployments=deployments, regions=regions, models=tuple(models),
                    problems=sorted(set(problems)))
+
+
+def _embodied(raw: dict[str, Any], path: str) -> Embodied:
+    values = ecologits_embodied_defaults()
+    custom = {k: raw[k] for k in ("gpu_kgco2e", "gpu_server_kgco2e", "gpu_server_gpus", "lifetime_years")
+              if raw.get(k) is not None}
+    for key, value in custom.items():
+        if float(value) <= 0:
+            raise ProfileError(f"{path}: installation.embodied.{key} must be positive")
+    if custom and not raw.get("source"):
+        raise ProfileError(f"{path}: installation.embodied needs a source when it replaces EcoLogits' values")
+    cpu = raw.get("cpu_server_kgco2e")
+    if cpu is not None and float(cpu) <= 0:
+        raise ProfileError(f"{path}: installation.embodied.cpu_server_kgco2e must be positive")
+    source = values["source"] if not custom else str(raw["source"])
+    if cpu is not None:
+        source += f"; CPU-only server: {raw.get('cpu_source') or raw.get('source') or 'company-provided'}"
+    values.update({k: float(v) if k != "gpu_server_gpus" else int(v) for k, v in custom.items()})
+    return Embodied(gpu_kgco2e=values["gpu_kgco2e"], gpu_server_kgco2e=values["gpu_server_kgco2e"],
+                    gpu_server_gpus=int(values["gpu_server_gpus"]), cpu_server_kgco2e=float(cpu) if cpu else None,
+                    lifetime_years=float(values["lifetime_years"]), source=source)
 
 
 def default_path() -> Path:

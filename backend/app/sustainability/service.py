@@ -10,13 +10,21 @@ from typing import Any
 from sqlalchemy import delete, select
 
 from ..config import settings
-from ..models import Application, RequestImpact, RequestLog
+from ..models import Application, PlatformFootprint, RequestImpact, RequestLog
 from . import grid as grid_mod
-from . import impacts
+from . import impacts, platform
 from . import profile as profile_mod
-from .impacts import Impact, Measurement, RequestFacts
+from .impacts import Impact, RequestFacts
 from .profile import Profile, ProfileError
-from .sampler import Interval, MeasuredQueue, PowerSampler, energy_shares
+from .sampler import (
+    Interval,
+    MeasuredQueue,
+    PowerSampler,
+    Reading,
+    busy_seconds,
+    energy_shares,
+    window_shares,
+)
 
 log = logging.getLogger("conformance.sustainability")
 
@@ -49,8 +57,11 @@ class SustainabilityService:
         self.queue = MeasuredQueue()
         self.hourly: grid_mod.HourlyGrid | None = None
         self.sampler: PowerSampler | None = None
+        self.platform_meter: PowerSampler | None = None
+        self.platform_status: dict[str, Any] = {}
         self.failed = 0
         self._task: asyncio.Task | None = None
+        self._platform_task: asyncio.Task | None = None
 
     # ---- configuration ----------------------------------------------------------------------------------
 
@@ -65,15 +76,20 @@ class SustainabilityService:
             self.hourly = grid_mod.HourlyGrid(settings.electricitymaps_api_key, zones=prof.electricitymaps_zones)
         if prof.power_sampler_url:
             self.sampler = PowerSampler(prof.power_sampler_url)
+        if prof.platform_meter_url:
+            self.platform_meter = PowerSampler(prof.platform_meter_url)
 
     def start(self) -> None:
         self.configure()
         if self.sampler is not None and (self._task is None or self._task.done()):
             self._task = asyncio.create_task(self._measure_loop(), name="power-measurements")
+        if self.platform_meter is not None and (self._platform_task is None or self._platform_task.done()):
+            self._platform_task = asyncio.create_task(self._platform_loop(), name="platform-footprint")
 
     async def stop(self) -> None:
-        if self._task:
-            self._task.cancel()
+        for task in (self._task, self._platform_task):
+            if task:
+                task.cancel()
 
     # ---- one request ------------------------------------------------------------------------------------
 
@@ -92,7 +108,7 @@ class SustainabilityService:
             self.failed += 1
             log.exception("impact calculation failed for %s", facts.request_id)
             return None
-        if impact and placed.provider == "local" and placed.hardware == "gpu" and self.sampler is not None:
+        if impact and placed.provider == "local" and self.sampler is not None and impact.method != "company_provided":
             end = ts + timedelta(seconds=max(facts.latency_s, 0.001))
             self.queue.add(Interval(facts.request_id, ts, end, facts.output_tokens))
             impact.warnings.append("measurement-pending")
@@ -116,8 +132,30 @@ class SustainabilityService:
                 log.exception("power measurement failed")
             await asyncio.sleep(15)
 
+    @staticmethod
+    def measurement_for(request_id: str, reading: Reading, group: list[Interval]) -> impacts.Measurement:
+        """One request's share of a sampler reading: GPU, CPU and RAM energy and busy machine time."""
+        gpu_kwh = cpu_kwh = ram_kwh = None
+        gpu_hours = server_hours = 0.0
+        if reading.has_gpu:
+            gpu_kwh = energy_shares(reading.gpu, group).get(request_id, 0.0) / 3_600_000
+            t0, t1 = reading.gpu[0][0], reading.gpu[-1][0]
+            gpu_hours = busy_seconds(t0, t1, group).get(request_id, 0.0) * max(reading.gpu_count, 1) / 3600
+        if reading.has_cpu_ram:
+            cpu_kwh = window_shares([(a, b, c * 3_600_000) for a, b, c, _ in reading.cpu_ram], group
+                                    ).get(request_id, 0.0) / 3_600_000
+            ram_kwh = window_shares([(a, b, r * 3_600_000) for a, b, _, r in reading.cpu_ram], group
+                                    ).get(request_id, 0.0) / 3_600_000
+            t0, t1 = reading.cpu_ram[0][0], reading.cpu_ram[-1][1]
+            server_hours = busy_seconds(t0, t1, group).get(request_id, 0.0) / 3600
+        return impacts.Measurement(
+            gpu_kwh=gpu_kwh, cpu_kwh=cpu_kwh, ram_kwh=ram_kwh,
+            gpu_detail=f"NVML board power of {reading.device}, {len(reading.gpu)} readings" if reading.has_gpu else "",
+            cpu_method=reading.cpu_method, cpu_detail=reading.cpu_detail or "", ram_detail=reading.ram_detail or "",
+            gpu_hours=gpu_hours, server_hours=server_hours)
+
     async def measure_due(self, now: datetime | None = None) -> int:
-        """Replace the estimate of every local GPU request that is due with its measured energy."""
+        """Replace the estimate of every local request that is due with its measured energy."""
         if self.sampler is None:
             return 0
         from ..db import SessionLocal
@@ -127,11 +165,9 @@ class SustainabilityService:
         for interval in due:
             group = self.queue.overlapping(interval)
             start, end = min(i.start for i in group), max(i.end for i in group)
-            found = await self.sampler.samples(start - timedelta(seconds=1), end + timedelta(seconds=1))
-            if found is None:
-                continue   # sampler unreachable: the estimate stays, with its measurement-pending warning
-            points, device = found
-            joules = energy_shares(points, group).get(interval.request_id, 0.0)
+            reading = await self.sampler.reading(start - timedelta(seconds=1), end + timedelta(seconds=1))
+            if reading is None or not (reading.has_gpu or reading.has_cpu_ram):
+                continue   # sampler unreachable or empty: the estimate stays, with its measurement-pending warning
             async with SessionLocal() as session, session.begin():
                 row = (await session.execute(select(RequestLog).where(RequestLog.id == interval.request_id))
                        ).scalar_one_or_none()
@@ -143,14 +179,58 @@ class SustainabilityService:
                     continue
                 placed = prof.place(row.model, row.protocol, tool)
                 grid = await grid_mod.factor(placed.zone, row.ts, prof, self.hourly) if placed.zone else None
-                measured = Measurement(energy_kwh=joules / 3_600_000,
-                                       detail=f"Measured: NVML board power of {device}, {len(points)} readings")
+                measured = self.measurement_for(interval.request_id, reading, group)
                 impact = impacts.compute(self.facts_from_row(row, tool), placed, prof, grid, measured)
                 if impact is not None:
                     await session.execute(delete(RequestImpact).where(RequestImpact.request_id == row.id))
                     session.add(to_row(row.id, row.ts, impact))
                     done += 1
         return done
+
+    # ---- the platform's own footprint ---------------------------------------------------------------------
+
+    async def _platform_loop(self) -> None:
+        while True:
+            try:
+                await self.record_platform()
+            except Exception:
+                log.exception("platform footprint failed")
+            await asyncio.sleep(platform.PERIOD_SECONDS)
+
+    async def record_platform(self, now: datetime | None = None) -> PlatformFootprint | None:
+        """Store the energy of the Conformance host since the last stored period."""
+        if self.platform_meter is None:
+            return None
+        from ..db import SessionLocal
+
+        prof = self.profile()
+        if isinstance(prof, ProfileError):
+            return None
+        now = now or datetime.now(UTC)
+        async with SessionLocal() as session:
+            last = (await session.execute(select(PlatformFootprint.period_end)
+                                          .order_by(PlatformFootprint.period_end.desc()).limit(1))).scalar_one_or_none()
+        start = max(last or now - timedelta(seconds=platform.PERIOD_SECONDS), now - timedelta(minutes=25))
+        end = now - timedelta(seconds=2)
+        if end <= start:
+            return None
+        reading = await self.platform_meter.reading(start, end)
+        if reading is None:
+            self.platform_status = {"ok": False, "error": "The platform meter could not be reached"}
+            return None
+        totals = platform.totals(reading, start.timestamp(), end.timestamp())
+        if totals is None:
+            self.platform_status = {"ok": False, "error": "The platform meter returned no readings yet"}
+            return None
+        zone = prof.country or grid_mod.EU_AVERAGE
+        grid = await grid_mod.factor(zone, start, prof, self.hourly)
+        market = prof.market_factor(profile_mod.Placement(deployment="Conformance platform", provider="local",
+                                                          zone=zone, zone_basis="installation", zone_note=""))
+        row = platform.to_row(totals, start, end, prof, zone, grid, market)
+        async with SessionLocal() as session, session.begin():
+            session.add(row)
+        self.platform_status = {"ok": True, "error": None}
+        return row
 
     # ---- history ----------------------------------------------------------------------------------------
 

@@ -189,6 +189,23 @@ services:
       retries: 12
       start_period: 60s
 
+  # Energy of the Conformance host itself (gateway, database, observability), read with CodeCarbon and
+  # shown on the Sustainability page as "Footprint of this governance platform", never mixed into the
+  # figures of AI requests. Same image as the GPU power sampler; no GPU is needed. CPU power is labelled
+  # "measured" only where the host exposes Intel RAPL counters to the container (see
+  # docs/SUSTAINABILITY.md); otherwise CodeCarbon estimates it and the console says so.
+  platform-meter:
+    <<: *restart
+    build:
+      context: power-sampler
+    image: conformance-power-sampler:2
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      KEEP_SECONDS: "1800"
+
   # ----- everything below is for testing and demos only -----
 
   simulator:

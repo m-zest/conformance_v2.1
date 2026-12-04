@@ -72,3 +72,31 @@ def open_model_entry(raw: dict[str, Any]) -> OpenModel:
 @lru_cache(maxsize=1)
 def open_models() -> tuple[OpenModel, ...]:
     return tuple(open_model_entry(m) for m in _read("models.yaml").get("models") or [])
+
+
+@lru_cache(maxsize=1)
+def equivalents() -> dict[str, Any]:
+    """Cited conversion factors for everyday comparisons (data/equivalents.yaml)."""
+    return _read("equivalents.yaml")
+
+
+def everyday(energy_kwh: tuple[float, float], co2e_kg: tuple[float, float], zone: str | None) -> dict[str, Any]:
+    """Energy as days of one person's electricity demand, CO2e as km driven in a petrol car, with the factors."""
+    data = equivalents()
+    table = data["electricity_per_person"]["kwh_per_year"]
+    area = zone if zone in table else "EU27"
+    person = table[area]
+    per_day = float(person["kwh"]) / 365
+    car = data["car"]
+    return {
+        "person_days": {"min": energy_kwh[0] / per_day, "max": energy_kwh[1] / per_day,
+                        "kwh_per_day": per_day, "area": area, "area_name": person["name"], "year": person["year"],
+                        "fallback": area != zone,
+                        "label": data["electricity_per_person"]["label"],
+                        "source": data["electricity_per_person"]["source"],
+                        "source_url": data["electricity_per_person"]["source_url"]},
+        "car_km": {"min": co2e_kg[0] * 1000 / float(car["gco2e_per_km"]), "max": co2e_kg[1] * 1000 / float(car["gco2e_per_km"]),
+                   "gco2e_per_km": float(car["gco2e_per_km"]), "year": car["year"], "label": car["label"],
+                   "note": car["note"], "source": car["source"], "source_url": car["source_url"]},
+        "retrieved": str(data.get("retrieved")),
+    }

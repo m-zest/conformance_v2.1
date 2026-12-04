@@ -12,14 +12,19 @@ services:
               count: all
               capabilities: [gpu]
 
-  # Reads GPU board power for measured energy figures (docs/SUSTAINABILITY.md). Set
-  # installation.power_sampler_url: http://power-sampler:9100 in the sustainability profile.
+  # Reads GPU board power (NVML) and CPU and RAM energy (CodeCarbon) of the model server for measured
+  # energy figures (docs/SUSTAINABILITY.md). Set installation.power_sampler_url: http://power-sampler:9100
+  # in the sustainability profile. For measured CPU power, the host's Intel RAPL counters must be readable
+  # in the container: most kernels allow that only to root, so on a dedicated model server add
+  #   user: "0"
+  # here; without it CodeCarbon estimates CPU power and the console labels it "estimated".
   power-sampler:
     build:
       context: power-sampler
-    image: conformance-power-sampler:1
+    image: conformance-power-sampler:2
     restart: unless-stopped
     read_only: true
+    tmpfs: [/tmp]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     deploy:
