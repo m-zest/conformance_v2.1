@@ -149,8 +149,10 @@ export default function Sustainability() {
                     Company reporting usually shows both.</InfoTip></span>
               ) : undefined} />
             <Headline title="Requests with a figure" value={cov.requests_pct == null ? "None" : pct(cov.requests_pct, 0)} tipLabel="About this figure" anchor="not-included"
-              sentence={<>{num(cov.requests_with_figures)} of {num(cov.requests_forwarded)} requests have a figure; the rest can't be estimated{" "}
-                (<a href="#gaps">see why</a>).</>}
+              sentence={cov.requests_forwarded > 0 && cov.requests_with_figures >= cov.requests_forwarded
+                ? <>All {num(cov.requests_forwarded)} requests have a figure.</>
+                : <>{num(cov.requests_with_figures)} of {num(cov.requests_forwarded)} requests have a figure; the rest can't be estimated{" "}
+                  (<a href="#gaps">see why</a>).</>}
               tip={<>A request has no figure when something a published method needs is missing, for example the number of words the
                 model wrote. We show no number rather than a guess.</>} />
           </div>
