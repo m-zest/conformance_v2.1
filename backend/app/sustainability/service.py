@@ -185,6 +185,8 @@ class SustainabilityService:
                     await session.execute(delete(RequestImpact).where(RequestImpact.request_id == row.id))
                     session.add(to_row(row.id, row.ts, impact))
                     done += 1
+        if due:
+            log.info("power readings: %d of %d due requests updated", done, len(due))
         return done
 
     # ---- the platform's own footprint ---------------------------------------------------------------------

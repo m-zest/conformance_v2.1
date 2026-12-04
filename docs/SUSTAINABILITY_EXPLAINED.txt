@@ -32,8 +32,12 @@ Example from the live installation:
      |  Frankfurt = Germany; Groq = not published, so world average)
      v
   Energy (kWh)
-     |  Calculated by EcoLogits from the model's size and the number of
-     |  tokens it generated. Given as a low and a high value.
+     |  Cloud models: calculated by EcoLogits from the model's size and the
+     |  number of tokens it generated, given as a low and a high value.
+     |  Own servers: read from the hardware while the request runs (GPU
+     |  power through NVML; processor and memory through CodeCarbon), then
+     |  increased by the data centre's overhead for cooling and power
+     |  supply (PUE, set by the company).
      v
   CO2e (kg)
      |  Energy x emission factor of the electricity grid in that country,
@@ -78,6 +82,24 @@ never slows a request down.
   Optional: GPU power        The NVIDIA GPU's own power sensor, read   Measured
   (own servers only)         10 times a second during the request
 
+  Optional: processor and    CodeCarbon (open source, MIT licence),    Measured
+  memory power (own          once a second. The processor is MEASURED  where the
+  servers, and the server    only where the server exposes its energy  server
+  running Conformance)       counters (Intel RAPL, usually on          allows it;
+                             physical servers); otherwise CodeCarbon   otherwise
+                             estimates it from how busy the processor  estimated
+                             is. Memory is always estimated.
+
+  Manufacturing of own       EcoLogits' published hardware data: one   Estimate
+  hardware                   GPU 273 kg CO2e, an 8-GPU server 5,700
+                             kg CO2e, 3-year life = 37.5 g CO2e per
+                             GPU-hour of use
+
+  Everyday comparisons       Car: UK government conversion factors     Published
+  on the dashboard           2022 (petrol car, 170 g CO2e per km).     data
+                             Electricity per person: Ember (2026).
+                             Both via Our World in Data.
+
   Optional: company          The company's own figures, entered in     Company-
   figures                    the profile with their source             provided
 
@@ -87,10 +109,16 @@ never slows a request down.
 
 Every figure is labelled with how it was made:
 
-  Measured           Read from the GPU's power sensor (own servers).
-  Estimated          Calculated with EcoLogits; shown as a low and high value.
-  Company-provided   The company's own energy or emission figure.
-  Not estimable      A required input is missing (for example Microsoft 365
+  Measured           The main processor's power was read from the hardware
+                     of our own servers (GPU, or CPU on a CPU-only server).
+                     Smaller parts (memory, and the CPU where its counters
+                     cannot be read) are labelled estimated, part by part.
+  Estimated          Calculated with a published method (EcoLogits for cloud
+                     models, CodeCarbon's estimate for own servers without
+                     readable counters); cloud figures are a low and high value.
+  Company-provided   The company's own energy or emission figure, including
+                     factors from its electricity contracts.
+  Can't be estimated A required input is missing (for example Microsoft 365
                      Copilot logs have no token counts). Counted as a gap with
                      the reason. Never guessed.
 
@@ -168,15 +196,30 @@ legal team. This file is an explanation, not legal advice.
 - Grid factors are national yearly averages unless hourly data is enabled.
 - Providers may route requests between data centres; the profile records
   the configured region, not the provider's internal routing.
-- Measured GPU figures cover the GPU board only, not CPU, cooling or
-  manufacturing.
+- Own-server figures cover the GPU, the processor and memory; cooling and
+  power supply come in through the PUE the company sets. Without a PUE,
+  nothing is added for them and the console says "PUE not set".
+- Processor power is measured only where the server exposes its energy
+  counters; memory is always estimated. Each figure says which.
+- Manufacturing of CPU-only servers is included only when the company
+  enters the server's footprint from the vendor.
+- The running of Conformance itself is a separate line ("Footprint of this
+  governance platform"), never added to the AI requests.
+- Market-based figures (based on electricity contracts) appear only where
+  the company provides its contract factors.
 
 
 9. WHERE TO SEE IT
 ------------------
 
-  Console > Sustainability     Totals, trend, breakdowns, grid factors,
-                               gaps, CSV and JSON export
+  Console > Sustainability     Plain-language headline figures with everyday
+                               comparisons, the four labels, bars by team,
+                               tool, model and use case, model comparison,
+                               the platform's own footprint, trend, gaps,
+                               CSV and JSON export
+  Console > Sustainability >   A five-minute read: one diagram, every data
+  Where the numbers come from  source, two worked examples from real
+                               requests, what is not included, reporting
   Console > Sustainability >   Methods, all factors with source and year,
   Methodology                  model sizes with links
   Console > Activity           The figure for each single request

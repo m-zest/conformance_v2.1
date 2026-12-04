@@ -120,10 +120,10 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 const METHOD_HELP: Record<string, string> = {
-  measured: "Read from GPU power sensors during the request",
-  estimated: "Calculated with a published method, shown as a range",
-  company_provided: "Your organisation's own measured energy or emission factor",
-  not_estimable: "No figure: the inputs a published method needs are missing",
+  measured: "The power of our own server's main processor was read from the hardware while the request ran",
+  estimated: "Calculated with a published scientific method, because the provider does not share the real figure",
+  company_provided: "Based on a figure your organisation supplied, such as its own measured energy or supplier data",
+  not_estimable: "Some information a published method needs is missing, so we show no number rather than a guess",
 };
 
 export function MethodBadge({ method, count }: { method: string; count?: number }) {
@@ -132,7 +132,7 @@ export function MethodBadge({ method, count }: { method: string; count?: number 
   if (method === "measured") return <span className="badge good" title={title}><Gauge size={12} />Measured{suffix}</span>;
   if (method === "estimated") return <span className="badge outline" title={title}><Calculator size={12} />Estimated{suffix}</span>;
   if (method === "company_provided") return <span className="badge accent" title={title}><Building2 size={12} />Company-provided{suffix}</span>;
-  return <span className="badge" title={title}><CircleSlash size={12} />Not estimable{suffix}</span>;
+  return <span className="badge" title={title}><CircleSlash size={12} />Can't be estimated{suffix}</span>;
 }
 
 export function ModeBadge({ mode }: { mode: string | null | undefined }) {

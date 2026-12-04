@@ -22,6 +22,7 @@ import Audit from "./pages/Audit";
 import SettingsPage from "./pages/Settings";
 import Sustainability from "./pages/Sustainability";
 import SustainabilityMethod from "./pages/SustainabilityMethod";
+import SustainabilityExplained from "./pages/SustainabilityExplained";
 
 export interface Me { id: string; email: string; name: string; role: "admin" | "analyst" | "auditor"; default_password: boolean }
 const MeContext = createContext<Me | null>(null);
@@ -119,7 +120,7 @@ function crumbsFor(path: string): [string, string] {
   for (const group of NAV) {
     for (const item of group.items) {
       const match = item.end ? path === item.to : path === item.to || path.startsWith(item.to + "/");
-      if (match) return [group.label, path.startsWith("/people/") ? "Person" : path === "/sustainability/method" ? "Methodology" : item.text];
+      if (match) return [group.label, path.startsWith("/people/") ? "Person" : path === "/sustainability/method" ? "Methodology" : path === "/sustainability/explained" ? "Where the numbers come from" : item.text];
     }
   }
   return ["Monitor", "Overview"];
@@ -208,6 +209,7 @@ function Shell({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/sustainability" element={<Sustainability />} />
             <Route path="/sustainability/method" element={<SustainabilityMethod />} />
+            <Route path="/sustainability/explained" element={<SustainabilityExplained />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>

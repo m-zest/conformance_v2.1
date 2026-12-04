@@ -15,11 +15,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
 from ..db import get_session
-from ..models import Admin, Application, CopilotUsageDaily, PlatformFootprint, RequestImpact, RequestLog, UseCase, User
+from ..models import (
+    Admin,
+    Application,
+    CopilotUsageDaily,
+    PlatformFootprint,
+    RequestImpact,
+    RequestLog,
+    UseCase,
+    User,
+)
 from ..security import admin_only, analyst_or_admin, any_role
 from ..sustainability import METHODS, reference
-from ..sustainability.impacts import ecologits_version
 from ..sustainability import sampler as sampler_mod
+from ..sustainability.impacts import ecologits_version
 from ..sustainability.profile import PUE_SUGGESTED, ProfileError
 from ..sustainability.service import sustainability
 from .common import iso, window
@@ -71,7 +80,7 @@ def _status() -> dict[str, Any]:
         "country": prof.country, "country_configured": bool(prof.country),
         # The country only matters when the profile has local or on-premises deployments.
         "country_needed": any(d.get("provider") == "local" for d in prof.deployments),
-        "problems": prof.problems,
+        "problems": prof.problems, "problems_plain": [_plain(p) for p in prof.problems],
         "hourly_grid": sustainability.hourly is not None, "power_sampler": sustainability.sampler is not None,
         "cpu_server_watts": prof.cpu_server_watts, "company_factors": sorted(prof.company_factors),
         "ecologits_version": ecologits_version(), "basis": BASIS,
@@ -83,6 +92,25 @@ def _status() -> dict[str, Any]:
             "g_per_cpu_server_hour": (prof.embodied.kg_per_cpu_server_hour or 0) * 1000 or None,
             "lifetime_years": prof.embodied.lifetime_years},
     }
+
+
+PLAIN = (
+    ("Hardware manufacturing of CPU-only servers", ("The emissions from making your CPU-only servers are not included "
+                                                    "yet. An administrator can add the server maker's published figure "
+                                                    "in the sustainability settings.")),
+    ("No yearly grid factor for", ("There is no published electricity mix for your data-centre country, so the European "
+                                   "average is used. An administrator can add your supplier's figure in the "
+                                   "sustainability settings.")),
+    ("PUE not set", None),
+    ("The installation country is not configured", None),
+)
+
+
+def _plain(problem: str) -> str | None:
+    for prefix, text in PLAIN:
+        if problem.startswith(prefix):
+            return text
+    return "A sustainability setting needs attention. An administrator can see the details in Settings."
 
 
 async def _rows(session: AsyncSession, start: datetime, end: datetime):
@@ -218,7 +246,8 @@ async def _platform(session: AsyncSession, start: datetime, end: datetime) -> di
         "cpu_kwh": sum(r.cpu_kwh for r in rows), "ram_kwh": sum(r.ram_kwh for r in rows),
         "gpu_kwh": sum(r.gpu_kwh for r in rows), "pue": rows[-1].pue,
         "cpu_methods": sorted({r.cpu_method for r in rows}), "cpu_detail": rows[-1].cpu_detail,
-        "ram_detail": rows[-1].ram_detail, "zone": rows[-1].zone, "grid_gco2e_per_kwh": rows[-1].grid_gco2e_per_kwh,
+        "ram_detail": rows[-1].ram_detail, "zone": rows[-1].zone, "zone_name": _zone_name(rows[-1].zone),
+        "grid_gco2e_per_kwh": rows[-1].grid_gco2e_per_kwh,
         "grid_source": rows[-1].grid_source, "grid_year": rows[-1].grid_year,
     }
 
@@ -395,6 +424,23 @@ async def sources(_: Admin = Depends(any_role)):
     }
 
 
+def _zone_name(zone: str | None) -> str:
+    names = {**{z: f.name for z, f in reference.grid_factors().items()}, "EU27": "the EU (average)",
+             "WORLD": "the world (average)"}
+    return names.get(zone or "", zone or "an unknown place")
+
+
+def _component_text(part: str, method: str | None, detail: str) -> str:
+    if part == "gpu":
+        return "Read from the graphics card's power sensor (NVML)"
+    if part == "cpu" and detail.startswith("Request duration"):
+        return f"Estimated: {detail}"
+    if part == "cpu":
+        return ("Read from the processor's energy counters by CodeCarbon" if method == "measured"
+                else "Estimated by CodeCarbon from how busy the processor was and its rated power")
+    return "Estimated by CodeCarbon from the installed memory"
+
+
 def _step(label: str, text: str, value: Any = None, unit: str = "") -> dict[str, Any]:
     return {"label": label, "text": text, "value": value, "unit": unit}
 
@@ -422,11 +468,12 @@ async def examples(_: Admin = Depends(any_role), session: AsyncSession = Depends
             continue
         imp, req = found
         grid = imp.grid_gco2e_per_kwh or 0.0
+        where = _zone_name(imp.zone)
         steps = [_step("The request", f"{req.model}: {req.input_tokens or 0} input and {req.output_tokens or 0} output "
                                       f"tokens on {iso(imp.ts)}",
                        {"output_tokens": req.output_tokens, "input_tokens": req.input_tokens})]
         if kind == "cloud":
-            steps.append(_step("Energy used", f"{imp.method_detail}: EcoLogits estimates the energy of generating "
+            steps.append(_step("Energy used", f"EcoLogits {imp.ecologits_version} estimates the energy of generating "
                                               f"{req.output_tokens} tokens with this model, including the data "
                                               "centre's overhead", _rng(imp.energy_kwh_min, imp.energy_kwh_max), "kWh"))
         else:
@@ -434,7 +481,7 @@ async def examples(_: Admin = Depends(any_role), session: AsyncSession = Depends
             parts = [(n, v, m) for n, v, m in parts if v is not None]
             it = sum(v for _, v, _ in parts)
             for n, v, m in parts:
-                steps.append(_step(f"{n.upper()} energy", f"{n.upper()}: {m}", v, "kWh"))
+                steps.append(_step(f"{n.upper()} energy", _component_text(n, m, imp.method_detail or ""), v, "kWh"))
             if parts:
                 steps.append(_step("Energy of the hardware", " + ".join(n.upper() for n, _, _ in parts), it, "kWh"))
             if imp.pue is None:
@@ -447,13 +494,14 @@ async def examples(_: Admin = Depends(any_role), session: AsyncSession = Depends
                                                            else " (not set: no overhead added)"),
                                    _rng(imp.energy_kwh_min, imp.energy_kwh_max), "kWh"))
         steps.append(_step("How clean the electricity is",
-                           f"{grid:g} g CO2e per kWh in {imp.zone} ({imp.grid_source}, {imp.grid_year})", grid, "g/kWh"))
+                           f"{grid:g} g CO2e per kWh in {where} ({imp.grid_source}, {imp.grid_year})", grid, "g/kWh"))
         steps.append(_step("CO2e from electricity", f"energy x {grid:g} / 1000",
                            _rng(imp.gwp_usage_kg_min, imp.gwp_usage_kg_max), "kg"))
         steps.append(_step("Manufacturing of the hardware", imp.embodied_method or "Not included for this request",
                            _rng(imp.gwp_embodied_kg_min, imp.gwp_embodied_kg_max), "kg"))
         steps.append(_step("Total", "electricity + manufacturing", _rng(imp.gwp_kg_min, imp.gwp_kg_max), "kg"))
         out[kind] = {"request_id": imp.request_id, "method": imp.method, "model": req.model, "zone": imp.zone,
+                     "zone_name": where,
                      "steps": steps}
     return out
 

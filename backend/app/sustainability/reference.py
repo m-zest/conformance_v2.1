@@ -90,7 +90,8 @@ def everyday(energy_kwh: tuple[float, float], co2e_kg: tuple[float, float], zone
     car = data["car"]
     return {
         "person_days": {"min": energy_kwh[0] / per_day, "max": energy_kwh[1] / per_day,
-                        "kwh_per_day": per_day, "area": area, "area_name": person["name"], "year": person["year"],
+                        "kwh_per_day": per_day, "area": area,
+                        "area_name": {"EU27": "the EU", "WORLD": "the world"}.get(area, person["name"]), "year": person["year"],
                         "fallback": area != zone,
                         "label": data["electricity_per_person"]["label"],
                         "source": data["electricity_per_person"]["source"],

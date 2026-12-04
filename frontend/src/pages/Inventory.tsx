@@ -214,7 +214,7 @@ function UseCaseDetail({ id, meta, onChanged, onEdit }: { id: string; meta: any;
                 <>
                   <dt>CO₂e, location-based</dt>
                   <dd className="num">
-                    {u.impact.with_figures > 0 ? co2(u.impact.co2e_kg) : "Not estimable"}
+                    {u.impact.with_figures > 0 ? co2(u.impact.co2e_kg) : "Can't be estimated"}
                     {u.impact.with_figures > 0 && <span className="muted">, {kwh(u.impact.energy_kwh)}</span>}
                     {" "}<Link to={`/activity?range=30d&app_id=${uc.app.id}&impact_method=any`}>Requests</Link>
                     {" · "}<Link to="/sustainability?by=use_case&range=30d">Sustainability</Link>

@@ -16,8 +16,21 @@ installation:
   # Average power draw in watts of a server that runs local models on CPUs only. Used for the
   # CPU-only estimate (measured duration x this power). Not set: CPU-only requests are not estimable.
   cpu_server_watts: null
-  # URL of the GPU power sampler (see docs/SUSTAINABILITY.md). Not set: no measured figures.
+  # URL of the energy reader on your model servers (power-sampler/: GPU through NVML, CPU and RAM
+  # through CodeCarbon; see docs/SUSTAINABILITY.md). Not set: no measured figures.
   power_sampler_url: null
+  # Energy reader on the host that runs Conformance itself, for the separate "Footprint of this governance
+  # platform" line. The platform-meter service in docker-compose.yml. Not set: no platform line.
+  platform_meter_url: http://platform-meter:9100
+  # Data-centre overhead (PUE: total data-centre energy / IT energy) of your own servers, applied to
+  # measured and CPU-only figures. Typical data centres: 1.1 to 1.6. Not set: 1.0, with a warning.
+  # Cloud estimates keep EcoLogits' own PUE per provider.
+  pue: null
+  # Hardware manufacturing of your own servers, spread over their lifetime. The defaults are EcoLogits'
+  # hardware model (the same numbers it uses for cloud requests). A CPU-only server has no default: set
+  # cpu_server_kgco2e from the vendor's product carbon footprint, with its source.
+  #   embodied: {cpu_server_kgco2e: 1200, cpu_source: "Vendor PCF sheet, model X, 2025"}
+  embodied: {}
 
 grid:
   # Hourly grid intensity from Electricity Maps when ELECTRICITYMAPS_API_KEY is set; otherwise
@@ -27,6 +40,11 @@ grid:
   # "Company-provided". Example:
   #   DEU: {gco2e_per_kwh: 310, source: "Supplier disclosure 2025", year: 2025}
   company_factors: {}
+  # Market-based factors from your electricity contracts (supplier mix, guarantees of origin, PPAs), per
+  # provider and optionally region or zone. Shown next to the location-based figure, never instead of it.
+  #   - {provider: local, gco2e_per_kwh: 25, source: "Supplier residual-mix disclosure 2025", year: 2025}
+  #   - {provider: aws_bedrock, region: eu-central-1, gco2e_per_kwh: 0, source: "...", year: 2025}
+  market_factors: []
 
 # Where each model runs. The first deployment whose `match` fits a request is used. A match can
 # test `models` (glob patterns on the model name), `protocol` (openai or anthropic, the API style

@@ -44,6 +44,7 @@ Python and JavaScript dependencies are listed in `backend/requirements.txt`, `si
 | Lucide icons | ISC License |
 | EcoLogits (sustainability estimates, unmodified, installed from PyPI) | Mozilla Public License 2.0 |
 | NVIDIA Management Library bindings `nvidia-ml-py` (power sampler) | BSD License |
+| CodeCarbon 3.3.2 (CPU and RAM energy in the power sampler and platform meter, unmodified, installed from PyPI) | MIT License |
 | PyYAML | MIT License |
 | IBM Plex Sans and IBM Plex Mono fonts | SIL Open Font License 1.1 |
 
@@ -53,3 +54,5 @@ Python and JavaScript dependencies are listed in `backend/requirements.txt`, `si
 |---|---|---|
 | Yearly grid emission factors (`backend/app/sustainability/data/grid_factors.yaml`) | Ember (2026), with processing by Our World in Data, "Lifecycle carbon intensity of electricity generation" | CC BY 4.0 |
 | Open-weight model sizes (`backend/app/sustainability/data/models.yaml`) | The model cards linked in the file | Facts cited with their source |
+| Everyday comparisons (`backend/app/sustainability/data/equivalents.yaml`): car emissions per km | UK Government, Department for Energy Security and Net Zero, Greenhouse gas reporting conversion factors 2022, processed by Our World in Data | Open Government Licence v3.0; CC BY 4.0 (Our World in Data) |
+| Everyday comparisons: electricity demand per person | Ember (2026) and population data, processed by Our World in Data | CC BY 4.0 |
