@@ -48,3 +48,6 @@ profiles/local*.yaml
 backend/data/
 *.pem
 frontend/tsconfig.tsbuildinfo
+
+# Benchmark downloads of the routing evaluation (pinned by checksum in eval/datasets/lock.json)
+eval/datasets/raw/
